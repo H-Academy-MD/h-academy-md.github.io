@@ -1,1 +1,3 @@
-# h-academy-md.github.io
+# H-Academy MD 과정 2기 실습 사이트
+
+H-스토어 · H-펀딩랩 (수업 연습용 · 실제 판매 · 결제 없음)
