@@ -1,0 +1,502 @@
+/* H-스토어 · H-펀딩랩 — H-ACADEMY MD 과정 2기 (수업 연습용) */
+(() => {
+'use strict';
+const C = window.HCFG;
+const DEMO = !C.API;
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const won = n => (+n || 0).toLocaleString('ko-KR') + '원';
+const num = s => +String(s ?? '').replace(/[^0-9.-]/g, '') || 0;
+const safeUrl = u => (/^(https:\/\/|img\/)/.test(String(u || '')) ? String(u) : '');
+const ss = { get: k => { try { return JSON.parse(sessionStorage.getItem(k)); } catch (e) { return null; } }, set: (k, v) => { try { sessionStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+const CATC = { '패션': '#5B6B8C', '뷰티': '#B5577B', '식품': '#C27C2C', '리빙': '#3C8C6E', '잡화': '#7A6A55', '가전': '#4D5B66' };
+const teamInfo = t => t === 'ex' ? { t: 'ex', n: '하루온 텀블러', c: '리빙' } : C.TEAMS.find(x => x.t === t);
+const teamLabel = t => t === 'ex' ? '예시' : t + '조';
+const SEC7 = [
+  ['후킹', '첫 화면 — 대표 컷 · 변화 한 문장 · 숫자 하나'], ['공감', '고객 장면 · 고객이 한 말'],
+  ['제품 소개', '무엇이 · 누구에게 · 어떻게 다른지'], ['증명', '과정 · 사람 · 수치(근거 있을 때만)'],
+  ['판매 구성', '11/26 판매 구성표 그대로'], ['안심', '배송 일정 · 교환 · 환불 · 문의'], ['행동유도', '마지막 한 문장 + 버튼'],
+];
+
+/* ===== 예시(하루온) ===== */
+const EX_STORE = {
+  cat: '생활/건강 > 주방용품 > 텀블러', catShort: '리빙', name: '하루온 텀블러 500ml 보온 보냉 — 집 · 회사용 2개 세트', brand: '하루온 키친',
+  price: 29900, disc: '', stock: 300, optType: '선택형 · 단독형', optName: '구성',
+  options: [{ name: '첫 판매 가격 · 2개 세트 (30세트 한정)', add: 24000, stock: 30 }, { name: '기본 · 텀블러 1개', add: 0, stock: 90 }, { name: '묶음 · 2개 세트', add: 28000, stock: 25 }, { name: '한정 · 블루 2개 세트 + 빨대', add: 28000, stock: 50 }],
+  thumb: 'img/ex/thumb_store.jpg', extra: [],
+  detail: SEC7.map((s, i) => ({ sec: s[0], url: 'img/ex/d' + (i + 1) + '.jpg', alt: ['아침에 담은 커피, 점심까지', '하나 더 있으면 회사에 두고 쓸 텐데', '집에 하나, 회사에 하나 — 2개 세트', '만드는 과정과 사용 장면', '첫 판매 2개 세트 53,900원 · 30세트 한정', '오픈 후 7일 안에 발송 · 무료배송', '지금 알림 신청하면 첫 판매 가격으로'][i] })),
+  maker: '상품상세 참조', attr: '500ml · 스테인리스 · 4색', origin: '상품상세 참조', noticeGroup: '주방용품', notice: '상품상세 참조',
+  shipFee: '무료', bundle: '가능', retFee: 3000, exFee: 6000, asInfo: '상품상세 참조', addonName: '텀블러 세척솔', addonPrice: 2900, review: '텍스트 리뷰 500원', tags: '텀블러, 보온텀블러, 커플텀블러, 회사텀블러', sellerCode: '하루온 키친 · 공급가 12,600', display: '전시중',
+};
+const EX_FUND = {
+  type: '펀딩', goal: 7350000, openFrom: '2026-12-09', openTo: '2026-12-15', mainFrom: '2026-12-16',
+  title: '아침에 담은 커피, 점심까지 — 하루온 텀블러 2개 세트', thumb: 'img/ex/thumb_fund.jpg', intro: '아침에 담은 커피, 점심까지', cat: '리빙 · 주방', catShort: '리빙', tags: '텀블러, 보온텀블러, 회사텀블러',
+  story: EX_STORE.detail.map(x => ({ ...x })),
+  rewards: [
+    { name: '2개 세트 · 첫 판매 가격', badge: '슈퍼얼리버드', price: 53900, disc: 5900, desc: '텀블러 2개 · 색상 각각 선택 · 먼저 신청한 고객만', limit: 30, opt: '세트 구성' },
+    { name: '텀블러 1개', badge: '', price: 29900, disc: 0, desc: '색상 4종 중 선택', limit: 90, opt: '단일 옵션' },
+    { name: '2개 세트', badge: '', price: 57900, disc: 1900, desc: '텀블러 2개 · 집 · 회사에 하나씩', limit: 25, opt: '세트 구성' },
+    { name: '블루 2개 세트 + 빨대', badge: '', price: 57900, disc: 1900, desc: '블루 재고 한정 · 스테인리스 빨대 증정', limit: 50, opt: '옵션 없음' },
+  ],
+  shipPlan: '오픈 후 7일 안에 발송', shipFee: '무료', refund: '받은 날부터 7일 안에 · 단순 변심은 왕복 배송비 고객 부담', maker: '하루온 키친', sns: 'https://instagram.com/haruon.kitchen',
+};
+
+/* ===== 체험 모드 저장소 (API 없을 때) ===== */
+const demoDB = {
+  load() { try { return JSON.parse(localStorage.getItem('hdemo') || 'null'); } catch (e) { return null; } },
+  save(d) { try { localStorage.setItem('hdemo', JSON.stringify(d)); } catch (e) {} },
+  get() {
+    let d = this.load();
+    if (!d) { d = { items: {}, visit: [], alarm: [], cart: [] }; d.items['ex|store'] = { status: '공개', draft: EX_STORE, pub: EX_STORE, note: '' }; d.items['ex|fund'] = { status: '공개', draft: EX_FUND, pub: EX_FUND, note: '' }; this.save(d); }
+    return d;
+  },
+};
+function demoApi(a, p) {
+  const d = demoDB.get(); const key = p.team + '|' + p.site; const row = d.items[key] || { status: '작성 전', draft: null, pub: null, note: '' };
+  const cnt = (k, t) => d[k].filter(r => r.team === t).length;
+  const stats = () => { const s = {}; const b = (t, k, ch) => { s[t] = s[t] || { sv: 0, fv: 0, alarm: 0, cart: 0, ch: {} }; s[t][k]++; s[t].ch[ch] = s[t].ch[ch] || { sv: 0, fv: 0, alarm: 0, cart: 0 }; s[t].ch[ch][k]++; }; d.visit.forEach(r => b(r.team, r.site === 'store' ? 'sv' : 'fv', r.ch)); d.alarm.forEach(r => b(r.team, 'alarm', r.ch)); d.cart.forEach(r => b(r.team, 'cart', r.ch)); return s; };
+  const out = (() => {
+    switch (a) {
+      case 'list': return { items: Object.entries(d.items).filter(([k, v]) => k.endsWith('|' + p.site) && v.pub).map(([k, v]) => { const t = k.split('|')[0]; const x = v.pub; return { team: t, title: p.site === 'store' ? x.name : x.title, brand: x.brand || x.maker, price: +x.price || 0, thumb: x.thumb, cat: x.catShort, alarms: cnt('alarm', t) }; }).sort((x, y) => x.team === 'ex' ? -1 : y.team === 'ex' ? 1 : +x.team - +y.team) };
+      case 'item': return { item: row.pub ? { ...row.pub, team: p.team, alarms: cnt('alarm', p.team) } : null };
+      case 'visit': d.visit.push({ team: p.team, site: p.site, ch: p.ch || '직접' }); break;
+      case 'alarm': d.alarm.push({ team: p.team, ch: p.ch || '직접', nick: p.nick }); return { count: cnt('alarm', p.team) };
+      case 'cart': d.cart.push({ team: p.team, ch: p.ch || '직접' }); break;
+      case 'login': case 'adminLogin': if (!p.pw) throw new Error('비밀번호를 넣어 주세요'); return { token: a === 'login' ? 'demo-c' : 'demo-a' };
+      case 'load': return { row: { team: p.team, site: p.site, ...row } };
+      case 'mine': return { mine: { store: (d.items[p.team + '|store'] || {}).status || '작성 전', fund: (d.items[p.team + '|fund'] || {}).status || '작성 전', noteStore: (d.items[p.team + '|store'] || {}).note, noteFund: (d.items[p.team + '|fund'] || {}).note, stats: stats()[p.team] || {} } };
+      case 'save': case 'submit': row.draft = p.data; row.status = a === 'submit' ? '심사 요청' : (row.status === '공개' ? '공개(수정 중)' : row.status === '심사 요청' ? '심사 요청' : '작성 중'); d.items[key] = row; return { status: row.status };
+      case 'upload': return { url: 'data:' + p.mime + ';base64,' + p.b64 };
+      case 'adminList': return { rows: ['ex', ...C.TEAMS.map(x => x.t)].flatMap(t => ['store', 'fund'].map(s => { const r = d.items[t + '|' + s] || { status: '작성 전' }; return { team: t, site: s, status: r.status, hasDraft: !!r.draft, hasPub: !!r.pub, note: r.note, draft: r.draft }; })), stats: stats() };
+      case 'adminSet': if (p.status === '공개') { if (!row.draft) throw new Error('작성본이 없습니다'); row.pub = row.draft; row.status = '공개'; row.note = ''; } else if (p.status === '고칠 곳') { row.status = '고칠 곳 있음'; row.note = p.note; } else if (p.status === '내리기') { row.pub = null; row.status = '작성 중'; } d.items[key] = row; break;
+    }
+    return {};
+  })();
+  demoDB.save(d);
+  return { ok: true, ...out };
+}
+async function api(action, params = {}) {
+  if (DEMO) { await new Promise(r => setTimeout(r, 120)); return demoApi(action, params); }
+  const body = JSON.stringify({ action, ...params });
+  const res = await fetch(C.API, { method: 'POST', body, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, redirect: 'follow' });
+  const j = await res.json();
+  if (!j.ok) throw new Error(j.error || '처리하지 못했습니다');
+  return j;
+}
+
+/* ===== 공통 UI ===== */
+const view = $('#view');
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast._t); toast._t = setTimeout(() => { t.hidden = true; }, 2600); }
+function modal(html) {
+  const m = $('#modal'); m.innerHTML = `<div class="dim" id="dim"><div class="modal" role="dialog" aria-modal="true">${html}</div></div>`;
+  m.querySelector('#dim').addEventListener('click', e => { if (e.target.id === 'dim' || e.target.dataset.close !== undefined) m.innerHTML = ''; });
+  return m;
+}
+const closeModal = () => { $('#modal').innerHTML = ''; };
+const go = h => { location.hash = h; };
+const storeBar = () => `<div class="siteBar"><a class="logo st" href="#/store"><b>H-</b>스토어</a><nav><a class="back" href="#/">메인</a><a class="back" href="#/store">전체 상품</a></nav></div>`;
+const fundBar = () => `<div class="siteBar"><a class="logo" href="#/fund"><b>H-</b>펀딩랩</a><nav><a class="back" href="#/">메인</a><a class="back" href="#/fund">오픈예정</a></nav></div>`;
+const mgrBar = () => `<div class="siteBar"><a class="logo" href="#/manage">상품관리</a><nav><a class="back" href="#/">메인</a></nav></div>`;
+const ph = (t, big) => { const i = teamInfo(t) || { n: '상품', c: '리빙' }; return `<div class="ph" style="background:${CATC[i.c] || '#4D5B66'};${big ? 'border-radius:14px;aspect-ratio:1/1;' : ''}">${esc(i.n.split(' ')[0])}</div>`; };
+const img = (u, alt, cls = '') => safeUrl(u) || /^data:image\//.test(u || '') ? `<img class="${cls}" src="${esc(u)}" alt="${esc(alt)}" loading="lazy">` : '';
+const loading = () => { view.innerHTML = '<p class="meta" style="padding:40px 0;text-align:center">불러오는 중…</p>'; };
+const errBox = e => `<div class="hint" style="margin-top:20px">${esc(e.message || e)}</div>`;
+
+/* ===== 채널 · 방문 기록 ===== */
+const CH = (() => { const q = new URLSearchParams(location.search); const ch = (q.get('ch') || '').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 20); if (ch) ss.set('ch', ch); return ss.get('ch') || '직접'; })();
+(() => { const q = new URLSearchParams(location.search); const t = q.get('t'), s = q.get('s'); if (t && (s === 'store' || s === 'fund')) { history.replaceState(null, '', location.pathname + '#/' + s + '/' + t); } })();
+function logVisit(team, site) { const k = 'v_' + team + site; if (ss.get(k)) return; ss.set(k, 1); api('visit', { team, site, ch: CH }).catch(() => {}); }
+
+/* ===== 메인 ===== */
+function vHome() {
+  view.innerHTML = `
+  <div class="hm"><div class="hm-top"><p class="eyebrow">${esc(C.COURSE)}</p>
+    <h1>예비 MD들이 기획한 상품,<br>먼저 만나 보세요</h1>
+    <p class="hm-sub">마음에 드는 상품은 장바구니에, 기다려지는 프로젝트는 알림 신청으로 응원해 주세요</p></div>
+    <div class="tiles">
+      <a class="tile st" href="#/store"><span class="tn">H-스토어</span><span class="td">조별 상품 둘러보기</span><span class="ta" aria-hidden="true">→</span></a>
+      <a class="tile fd" href="#/fund"><span class="tn">H-펀딩랩</span><span class="td">오픈예정 프로젝트 알림 신청</span><span class="ta" aria-hidden="true">→</span></a>
+    </div>
+    <p class="hm-when">H-스토어 12/8 · H-펀딩랩 12/9 오픈</p></div>
+  <div class="foot"><span>수업 연습용 가상 사이트 — 실제 판매 · 결제 · 배송 없음</span><a href="#/manage">상품관리</a></div>`;
+}
+
+/* ===== 목록 ===== */
+async function vList(site) {
+  loading();
+  const st = site === 'store';
+  try {
+    const { items } = await api('list', { site });
+    const cards = items.map(it => `<a class="card pcard" href="#/${site}/${it.team}">
+      ${safeUrl(it.thumb) || /^data:/.test(it.thumb || '') ? `<div class="thumb ${st ? 'st' : ''}" style="padding:0">${img(it.thumb, it.title, 'cover')}</div>` : ph(it.team)}
+      <div class="in"><span class="pill ${it.team === 'ex' ? (st ? 'p-store' : 'p-fund') : 'p-gray'}" style="width:max-content">${it.team === 'ex' ? '예시' : esc(teamLabel(it.team) + (it.cat ? ' · ' + it.cat : ''))}</span>
+      <h3>${esc(it.title)}</h3>${it.brand ? `<div class="meta">${esc(it.brand)}</div>` : ''}
+      ${st ? `<div class="big num" style="font-size:18px">${won(it.price)}</div>` : `<div class="meta num"><b style="color:var(--fund)">${it.alarms}명</b> 알림 신청</div>`}</div></a>`).join('');
+    const empty = C.TEAMS.filter(t => !items.some(i => i.team === t.t)).map(t => `<div class="empty">${esc(t.t)}조 · ${esc(t.n)}<br>${st ? '12/8' : '12/9'} 공개 예정</div>`).join('');
+    view.innerHTML = `${st ? storeBar() : fundBar()}
+      <div class="lhead"><div><h1 style="font-size:24px">${st ? '전체 상품' : '오픈예정 프로젝트'}</h1><div class="meta">${st ? '예비 MD 9개 팀이 직접 등록한 상품' : '알림 신청하면 오픈 소식을 가장 먼저 받습니다'}</div></div></div>
+      <div class="grid3">${cards}${empty}</div>`;
+  } catch (e) { view.innerHTML = (st ? storeBar() : fundBar()) + errBox(e); }
+}
+
+/* ===== 상세 — H-스토어 ===== */
+let cartSel = { opt: -1, qty: 1, add: false, wish: false };
+function storeDetail(d, team, preview) {
+  const opts = d.options || [];
+  const o = opts[cartSel.opt];
+  const tot = (o ? (num(d.price) + num(o.add)) * cartSel.qty : 0) + (cartSel.add ? num(d.addonPrice) : 0);
+  const shipTxt = d.shipFee === '무료' || !d.shipFee ? '무료배송' : '배송비 ' + esc(d.shipFee);
+  return `${preview ? '' : storeBar()}${preview ? '' : `<div class="crumb"><a class="back" href="#/">← 메인</a> · <a class="back" href="#/store">전체 상품</a></div>`}
+  <div class="two">
+    <div class="hero st" style="padding:0;overflow:hidden">${img(d.thumb, d.name, 'cover') || ph(team, true)}</div>
+    <div class="stack" style="gap:14px">
+      <div class="meta">${esc(d.brand || '')}</div>
+      <h1 style="font-size:22px">${esc(d.name || '(상품명)')}</h1>
+      <div class="big num">${won(d.price)}</div>
+      <div class="meta">${shipTxt}${d.review ? ' · 리뷰 혜택: ' + esc(d.review) : ''}</div>
+      ${opts.length ? `<div class="f"><label for="opt">${esc(d.optName || '옵션')} 선택</label><select id="opt"><option value="-1">선택하세요</option>${opts.map((x, i) => `<option value="${i}" ${i === cartSel.opt ? 'selected' : ''}>${esc(x.name)} (${num(x.add) ? (num(x.add) > 0 ? '+' : '') + num(x.add).toLocaleString('ko-KR') + '원' : '기본'})</option>`).join('')}</select></div>` : ''}
+      ${o ? `<div class="rw"><div class="t"><span>${esc(o.name)}</span><span class="num">${won((num(d.price) + num(o.add)) * cartSel.qty)}</span></div><div style="display:flex;justify-content:flex-end"><div class="qty"><button id="qm" aria-label="수량 줄이기">−</button><span class="num">${cartSel.qty}</span><button id="qp" aria-label="수량 늘리기">+</button></div></div></div>` : ''}
+      ${d.addonName ? `<label class="chk"><input type="checkbox" id="addp" ${cartSel.add ? 'checked' : ''}> 추가상품 · ${esc(d.addonName)} (+${won(d.addonPrice)})</label>` : ''}
+      ${tot ? `<div class="tot"><span>총 상품 금액</span><span class="num">${won(tot)}</span></div>` : ''}
+      <div class="mbar"><div style="display:grid;grid-template-columns:56px 1fr;gap:10px"><button class="btn btn-line" id="wish" aria-label="찜하기" style="padding:0">${cartSel.wish ? '♥' : '♡'}</button><button class="btn btn-store" id="cart" ${preview ? 'disabled' : ''}>장바구니 담기</button></div></div>
+    </div>
+  </div>
+  <div class="sec story"><h2>상세정보</h2>${detailImgs(d.detail, team)}</div>
+  <div class="sec"><h2>상품정보 제공고시</h2><div class="kv"><div>품명 · 모델명</div><div>${esc(d.name || '')}</div><div>상품군</div><div>${esc(d.noticeGroup || '')}</div><div>제조사</div><div>${esc(d.maker || '상품상세 참조')}</div><div>원산지</div><div>${esc(d.origin || '상품상세 참조')}</div><div>A/S 안내</div><div>${esc(d.asInfo || '상품상세 참조')}</div></div></div>
+  <div class="sec"><h2>배송 · 교환 · 반품</h2><div class="kv"><div>배송비</div><div>${esc(d.shipFee || '무료')}</div><div>반품 배송비(편도)</div><div>${won(d.retFee)}</div><div>교환 배송비(왕복)</div><div>${won(d.exFee)}</div></div></div>`;
+}
+function detailImgs(list, team) {
+  const L = (list || []).filter(x => x && x.url);
+  if (!L.length) return `<div class="dimgs">${SEC7.map(s => `<div class="di slotimg"><p class="dk">${s[0]} 이미지</p><p class="ds">${esc(teamLabel(team))} 상세페이지 기획안의 '${s[0]}' 구간</p></div>`).join('')}</div>`;
+  return `<div class="dimgs real">${L.map(x => img(x.url, x.alt || x.sec)).join('')}</div>`;
+}
+
+/* ===== 상세 — H-펀딩랩 ===== */
+let ftab = 'story';
+function fundDetail(d, team, preview) {
+  const rw = d.rewards || [];
+  const pane = {
+    story: `<div class="story" style="margin-top:16px">${detailImgs(d.story, team)}</div>`,
+    reward: `<div class="stack" style="margin-top:16px">${rw.map(r => `<div class="rw"><div class="t"><span>${r.badge && r.badge !== '사용 안함' ? `<span class="badge">${esc(r.badge)}</span>` : ''}${esc(r.name)}</span><span class="num">${num(r.disc) ? `<span class="strike">${won(num(r.price) + num(r.disc))}</span>` : ''}${won(r.price)}</span></div><div class="d">${esc(r.desc || '')} · 제한 수량 ${num(r.limit)}개 · 배송비 ${esc(d.shipFee || '무료')}</div></div>`).join('') || '<p class="meta">리워드 준비 중</p>'}</div>`,
+    policy: `<div class="kv" style="margin-top:16px"><div>발송</div><div>${esc(d.shipPlan || '')}</div><div>배송비</div><div>${esc(d.shipFee || '무료')}</div><div>교환 · 환불</div><div>${esc(d.refund || '')}</div></div>`,
+    maker: `<div class="kv" style="margin-top:16px"><div>메이커명</div><div>${esc(d.maker || '')}</div><div>SNS</div><div>${safeUrl(d.sns) ? `<a href="${esc(d.sns)}" target="_blank" rel="noopener">${esc(d.sns)}</a>` : esc(d.sns || '')}</div></div>`,
+  }[ftab];
+  const date = s => s ? s.slice(5).replace('-', '/') : '';
+  return `${preview ? '' : fundBar()}${preview ? '' : `<div class="crumb"><a class="back" href="#/">← 메인</a> · <a class="back" href="#/fund">오픈예정 목록</a></div>`}
+  <div class="two">
+    <div class="hero" style="padding:0;overflow:hidden">${img(d.thumb, d.title, 'cover') || ph(team, true)}</div>
+    <div class="stack" style="gap:14px">
+      <span class="pill p-fund" style="width:max-content">오픈예정${d.mainFrom ? ' · ' + date(d.mainFrom) + ' 오픈' : ''}</span>
+      <h1 style="font-size:24px">${esc(d.title || '(프로젝트 제목)')}</h1>
+      <div class="meta">${esc(d.maker || '')}${d.cat ? ' · ' + esc(d.cat) : ''}</div>
+      <div class="goal"><div class="count num"><span>목표금액 <b>${won(d.goal)}</b></span></div>
+        <div class="count num"><span><b>${num(d.alarms)}</b>명 알림 신청</span>${d.openFrom ? `<span>오픈예정 ${date(d.openFrom)}~${date(d.openTo)}</span>` : ''}</div></div>
+      <div class="mbar"><button class="btn btn-fund" id="alarmBtn" ${preview ? 'disabled' : ''}>${ss.get('al_' + team) ? '알림 신청 완료' : '오픈 알림 신청하기'}</button></div>
+      ${rw[0] && rw[0].badge && rw[0].badge !== '사용 안함' ? `<div class="hint"><b>${esc(rw[0].badge)} ${num(rw[0].limit)}개</b> — ${esc(rw[0].name)} ${won(rw[0].price)}. 실제 결제는 없습니다.</div>` : ''}
+    </div>
+  </div>
+  <div class="ptabs">${[['story', '스토리'], ['reward', '리워드'], ['policy', '정책'], ['maker', '메이커 정보']].map(x => `<a href="#" data-pt="${x[0]}" class="${x[0] === ftab ? 'on' : ''}">${x[1]}</a>`).join('')}</div>${pane}`;
+}
+
+async function vItem(site, team) {
+  loading();
+  try {
+    const { item } = await api('item', { team, site });
+    if (!item) {
+      const i = teamInfo(team);
+      view.innerHTML = `${site === 'store' ? storeBar() : fundBar()}<div class="two">${ph(team, true)}<div class="stack" style="gap:12px"><span class="pill p-gray" style="width:max-content">${esc(teamLabel(team))}</span><h1 style="font-size:22px">${esc(i ? i.n : '')}</h1><div class="slot">아직 공개 전입니다 — ${site === 'store' ? '12/8' : '12/9'} 등록 · 강사 확인 뒤 열립니다</div></div></div>`;
+      return;
+    }
+    logVisit(team, site);
+    const draw = () => {
+      view.innerHTML = site === 'store' ? storeDetail(item, team) : fundDetail(item, team);
+      bindItem(site, team, item, draw);
+    };
+    cartSel = { opt: -1, qty: 1, add: false, wish: false }; ftab = 'story';
+    draw();
+  } catch (e) { view.innerHTML = (site === 'store' ? storeBar() : fundBar()) + errBox(e); }
+}
+function bindItem(site, team, d, draw) {
+  if (site === 'store') {
+    const opt = $('#opt'); if (opt) opt.onchange = e => { cartSel.opt = +e.target.value; cartSel.qty = 1; draw(); };
+    if ($('#qm')) $('#qm').onclick = () => { cartSel.qty = Math.max(1, cartSel.qty - 1); draw(); };
+    if ($('#qp')) $('#qp').onclick = () => { cartSel.qty = Math.min(99, cartSel.qty + 1); draw(); };
+    if ($('#addp')) $('#addp').onchange = e => { cartSel.add = e.target.checked; draw(); };
+    $('#wish').onclick = () => { cartSel.wish = !cartSel.wish; draw(); };
+    $('#cart').onclick = async () => {
+      if ((d.options || []).length && cartSel.opt < 0) { $('#opt').focus(); toast('옵션을 먼저 골라 주세요'); return; }
+      const o = (d.options || [])[cartSel.opt];
+      $('#cart').disabled = true;
+      try { await api('cart', { team, option: o ? o.name : '', qty: cartSel.qty, addon: cartSel.add ? d.addonName : '', ch: CH }); modal(`<div class="m1">장바구니에 담겼습니다.</div><div class="m2">교육용 실습으로 실제 구매는 진행되지 않습니다.</div><button class="btn btn-line" data-close>확인</button>`); }
+      catch (e) { toast(e.message); } finally { $('#cart') && ($('#cart').disabled = false); }
+    };
+  } else {
+    $$('[data-pt]').forEach(a => a.onclick = e => { e.preventDefault(); ftab = a.dataset.pt; draw(); });
+    $('#alarmBtn').onclick = () => {
+      if (ss.get('al_' + team)) { toast('이미 알림 신청을 하셨습니다'); return; }
+      modal(`<div class="m1">오픈 알림 신청</div><div class="f" style="text-align:left"><label for="nick">이름 또는 별명</label><input id="nick" maxlength="20" placeholder="예: 성신"></div>
+        <div class="f" style="text-align:left"><label for="want">관심 있는 리워드</label><select id="want">${(d.rewards || []).map(r => `<option>${esc((r.badge && r.badge !== '사용 안함' ? r.badge + ' · ' : '') + r.name)}</option>`).join('')}</select></div>
+        <div class="m2">연락처는 받지 않습니다 · 수업 연습용 가상 사전예약</div><button class="btn btn-fund" id="ok">신청하기</button>`);
+      $('#ok').onclick = async () => {
+        const nick = $('#nick').value.trim(); if (!nick) { $('#nick').focus(); return; }
+        $('#ok').disabled = true;
+        try { const r = await api('alarm', { team, nick, want: $('#want') ? $('#want').value : '', ch: CH }); ss.set('al_' + team, 1); d.alarms = r.count; closeModal(); draw();
+          modal(`<div class="m1">알림 신청이 완료되었습니다.</div><div class="m2">교육용 실습으로 실제 오픈 · 결제는 진행되지 않습니다.</div><button class="btn btn-line" data-close>닫기</button>`); }
+        catch (e) { toast(e.message); $('#ok').disabled = false; }
+      };
+    };
+  }
+}
+
+/* ===== 상품관리 — 입장 ===== */
+const auth = { get c() { return ss.get('tok_c'); }, get a() { return ss.get('tok_a'); } };
+function gate(kind, next) {
+  view.innerHTML = `${mgrBar()}<form class="card gate" id="gf"><h2 style="font-size:20px">${kind === 'a' ? '강사 비밀번호' : '우리 반 비밀번호'}</h2>
+    <p class="meta" style="margin:0">${kind === 'a' ? '관리자 메뉴는 강사만 들어갑니다.' : '상품관리는 H-Academy 수강생만 들어갑니다. 비밀번호는 디스코드 공지에서 확인하세요.'}</p>
+    <div class="f"><label for="pw">비밀번호</label><input id="pw" type="password" inputmode="numeric" autocomplete="off" required></div>
+    <button class="btn btn-fund" type="submit">입장</button>${DEMO ? '<p class="cap" style="margin:0">체험 모드 — 아무 값이나 넣으면 들어갑니다</p>' : ''}</form>`;
+  $('#gf').onsubmit = async e => {
+    e.preventDefault(); const b = $('#gf button'); b.disabled = true;
+    try { const r = await api(kind === 'a' ? 'adminLogin' : 'login', { pw: $('#pw').value }); ss.set('tok_' + kind, r.token); if (kind === 'a') ss.set('tok_c', r.token); next(); }
+    catch (err) { toast(err.message); b.disabled = false; }
+  };
+}
+const myTeam = () => ss.get('team') || '';
+async function vManage() {
+  if (!auth.c) return gate('c', vManage);
+  const tm = myTeam();
+  const opts = `<option value="">우리 조를 고르세요</option><option value="ex" ${tm === 'ex' ? 'selected' : ''}>예시 — 하루온 키친</option>${C.TEAMS.map(t => `<option value="${t.t}" ${tm === t.t ? 'selected' : ''}>${t.t}조 — ${esc(t.n)}</option>`).join('')}`;
+  view.innerHTML = `${mgrBar()}<div class="lhead"><h1 style="font-size:22px">우리 조 상품관리</h1><div class="f" style="min-width:230px"><select id="teamSel" aria-label="조 선택">${opts}</select></div></div><div id="mg"></div>`;
+  $('#teamSel').onchange = e => { ss.set('team', e.target.value); vManage(); };
+  const box = $('#mg');
+  if (!tm) { box.innerHTML = '<div class="hint">먼저 위에서 우리 조를 고르세요. 다른 조 상품은 고치지 않습니다.</div>'; return; }
+  box.innerHTML = '<p class="meta">불러오는 중…</p>';
+  try {
+    const { mine } = await api('mine', { token: auth.c, team: tm });
+    const s = mine.stats || {}; const pc = (a, b) => b ? (a / b * 100).toFixed(1) + '%' : '—';
+    const base = location.origin + location.pathname;
+    box.innerHTML = `<div class="mgr">
+      <a class="mbtn" href="#/manage/store"><b>H-스토어 상품 등록</b><span>스마트스토어 상품 등록과 같은 순서 · 12/8</span><span class="pill ${pill(mine.store)}" style="width:max-content">${esc(mine.store)}</span></a>
+      <a class="mbtn" href="#/manage/fund"><b>H-펀딩랩 프로젝트 만들기</b><span>와디즈 프로젝트 만들기와 같은 메뉴 · 12/9</span><span class="pill ${pill(mine.fund)}" style="width:max-content">${esc(mine.fund)}</span></a>
+      <a class="mbtn adm" href="#/admin"><b>관리자 메뉴</b><span>강사 전용 · 심사 · 공개 · 집계</span></a></div>
+      ${mine.noteStore || mine.noteFund ? `<div class="hint" style="margin-top:12px"><b>강사가 돌려준 고칠 곳</b>${mine.noteStore ? '<br>H-스토어 — ' + esc(mine.noteStore) : ''}${mine.noteFund ? '<br>H-펀딩랩 — ' + esc(mine.noteFund) : ''}</div>` : ''}
+      <div class="sec"><h2>${esc(teamLabel(tm))} 반응</h2><div class="kpi">
+        <div class="card"><div class="l">H-스토어 방문</div><div class="v num">${s.sv || 0}</div></div>
+        <div class="card"><div class="l">장바구니 담기 전환율</div><div class="v num">${pc(s.cart || 0, s.sv || 0)}</div></div>
+        <div class="card"><div class="l">H-펀딩랩 방문</div><div class="v num">${s.fv || 0}</div></div>
+        <div class="card"><div class="l">알림 신청 전환율</div><div class="v num">${pc(s.alarm || 0, s.fv || 0)}</div></div></div></div>
+      <div class="sec"><h2>공유 링크 — 채널마다 다른 주소</h2><div class="card" style="padding:4px 16px">
+        ${[['인스타 게시물', 'insta'], ['인스타 프로필 링크', 'bio'], ['카카오톡 · 지인', 'kakao'], ['메타 광고(연습)', 'ad']].flatMap(c => ['fund', 'store'].map(si => { const u = `${base}?s=${si}&t=${tm}&ch=${c[1]}`; return `<div class="chl"><span>${si === 'fund' ? 'H-펀딩랩' : 'H-스토어'} · ${c[0]}</span><code>${esc(u)}</code><button class="btn btn-line copy" data-u="${esc(u)}" style="width:auto;padding:6px 12px;font-size:12.5px">복사</button></div>`; })).join('')}
+      </div><p class="cap">※ 어느 채널에서 몇 명이 들어와 담았는지 · 신청했는지가 조별로 따로 집계됨</p></div>`;
+    $$('.copy').forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.u); toast('복사했습니다'); } catch (e) { toast('주소를 길게 눌러 복사하세요'); } });
+  } catch (e) { if (/입장/.test(e.message)) { sessionStorage.removeItem('tok_c'); return gate('c', vManage); } box.innerHTML = errBox(e); }
+}
+const pill = s => s === '공개' ? 'p-ok' : /심사|고칠/.test(s) ? 'p-warn' : 'p-gray';
+
+/* ===== 등록 양식 (스마트스토어 · 와디즈 순서) ===== */
+const NA = '<span class="tag">연습에서는 입력 안 함</span>';
+const STORE_SEC = [
+  ['cat', '카테고리', [['cat', 'text', '카테고리', '예: 생활/건강 > 주방용품 > 텀블러 · 스마트스토어 카테고리 이름 그대로', 1], ['catShort', 'select', '분류(목록 표시용)', '', 1, ['패션', '뷰티', '식품', '리빙', '잡화', '가전']]]],
+  ['name', '상품명', [['name', 'text', '상품명', '브랜드 + 상품 + 특징 + 구성 · 30자 안팎', 1], ['brand', 'text', '브랜드명', '조가 정한 브랜드명', 1]]],
+  ['price', '판매가', [['price', 'number', '판매가', '판매 구성표의 기본 가격', 1, null, '판매 구성표'], ['disc', 'text', '즉시할인', '설정 안 하면 비워 둠 · 최저 판매가 아래로 내리지 않기']]],
+  ['stock', '재고수량', [['stock', 'number', '재고수량', '옵션을 쓰면 옵션 재고 합계 · 가합의 수량과 같게', 1]]],
+  ['opt', '옵션', [['optType', 'radio', '옵션 형태', '', 1, ['선택형 · 단독형', '선택형 · 조합형', '직접입력형']], ['optName', 'text', '옵션명', '예: 구성 · 옵션명은 최대 3개', 1], ['options', 'options', '옵션값', '판매 구성표 4단계 · 옵션가 = 그 구성 가격 − 판매가', 1, null, '판매 구성표']]],
+  ['img', '상품이미지', [['thumb', 'image', '대표이미지', '정사각형 · 직접 찍은 사진이나 업체 제공 사진만', 1], ['extra', 'images', '추가이미지(최대 9장)', '']]],
+  ['detail', '상세설명', [['detail', 'detail7', '상세 이미지 7구간', '11/30 기획안 · 12/7 최종 이미지 — 글은 이미지 안에', 1]]],
+  ['main', '상품주요정보', [['maker', 'text', '제조사', '모르면 상품상세 참조'], ['attr', 'text', '상품속성', '용량 · 재질 · 색상'], ['origin', 'text', '원산지', '모르면 상품상세 참조'], ['_kc', 'na', 'KC인증', '인증 대상이면 실제로는 꼭 입력']]],
+  ['notice', '상품정보제공고시', [['noticeGroup', 'text', '상품군', '예: 주방용품 · 화장품 · 의류', 1], ['notice', 'text', '항목 입력', '예: 상품상세 참조로 전체 입력'], ['_as', 'na', 'A/S 책임자 · 전화번호', '']]],
+  ['ship', '배송', [['shipFee', 'select', '배송비', '손익표 배송비는 판매자 부담이면 무료', 1, ['무료', '유료 3,000원', '조건부 무료']], ['bundle', 'select', '묶음배송', '', 0, ['가능', '불가']], ['_courier', 'na', '택배사 · 출고지 주소', '']]],
+  ['ret', '반품/교환', [['retFee', 'number', '반품배송비(편도)', ''], ['exFee', 'number', '교환배송비(왕복)', ''], ['_retaddr', 'na', '반품/교환지 주소', '']]],
+  ['as', 'A/S, 특이사항', [['asInfo', 'text', 'A/S 안내', '예: 상품상세 참조'], ['_astel', 'na', 'A/S 전화번호', '']]],
+  ['addon', '추가상품', [['addonName', 'text', '추가상품명', '없으면 비워 둠'], ['addonPrice', 'number', '추가상품 판매가', '']]],
+  ['benefit', '구매/혜택 조건', [['review', 'text', '리뷰 포인트', '예: 텍스트 리뷰 500원 — 판매자 부담']]],
+  ['search', '검색설정', [['tags', 'text', '태그(최대 10개)', '쉼표로 나눔']]],
+  ['code', '판매자코드', [['sellerCode', 'text', '판매자코드', '판매자만 봄 · 매입처 · 매입가 메모']]],
+  ['display', '노출 채널 · 전시상태', [['display', 'radio', '전시상태', '', 0, ['전시중', '전시중지']]]],
+];
+const FUND_SEC = [
+  ['type', '유형 · 목표금액 · 일정', [['type', 'radio', '프로젝트 유형', '펀딩 = 새 제품을 처음 선보임 · 프리오더 = 이미 유통 중인 제품', 1, ['펀딩', '프리오더']], ['goal', 'number', '목표금액', '제작비 + 포장비 + 배송비 + 수수료 · 제반 비용 + 예비비 − 이미 확보한 자금', 1, null, '판매 구성표 · 손익표'], ['openFrom', 'date', '오픈예정 시작일', '7~25일 · 연습은 12/9부터', 1], ['openTo', 'date', '오픈예정 끝나는 날', '연습은 12/15 심사까지', 1], ['mainFrom', 'date', '본펀딩 시작 예정일', '연습에서는 열리지 않음']]],
+  ['basic', '기본 정보', [['title', 'text', '프로젝트 제목', '고객이 얻는 것 + 상품 · 12/4 카피에서', 1], ['thumb', 'image', '대표 이미지', '직접 찍은 사진이나 업체 제공 사진만', 1], ['intro', 'text', '한 줄 소개', ''], ['cat', 'select', '카테고리', '', 1, ['패션 · 잡화', '뷰티', '푸드', '리빙 · 주방', '가전 · 디지털']], ['catShort', 'select', '분류(목록 표시용)', '', 1, ['패션', '뷰티', '식품', '리빙', '잡화', '가전']], ['tags', 'text', '검색 태그', '쉼표로 나눔']]],
+  ['story', '스토리', [['story', 'detail7', '스토리 이미지 7구간', '11/30 상세페이지 기획안 → 이미지 — 글은 이미지 안에', 1]]],
+  ['reward', '리워드', [['rewards', 'rewards', '리워드', '판매 구성표 4단계 = 리워드 4개 · 단계 · 구성 · 가격 · 수량을 표와 같은 숫자로', 1, null, '판매 구성표']]],
+  ['policy', '정책', [['shipPlan', 'text', '발송 예정', '예: 오픈 후 7일 안에', 1], ['shipFee', 'select', '배송비', '', 1, ['무료', '유료 3,000원']], ['refund', 'textarea', '교환 · 환불', '', 1]]],
+  ['maker', '메이커 정보', [['maker', 'text', '메이커명', '조가 정한 브랜드명 · 실제 업체 이름 아님', 1], ['_mail', 'na', '문의 이메일 · 연락처', '실제 연락처 넣지 않음'], ['sns', 'text', '카카오톡 채널 · 홈페이지 · SNS', '12/10 만드는 조 인스타그램 주소']]],
+  ['settle', '대표자 · 정산 정보', [['_settle', 'na', '대표자 구분 · 사업자등록번호 · 정산 계좌', '실제 와디즈에서는 넣는 메뉴 — 연습에서는 화면만 봄']]],
+];
+
+let draft = {}, curSite = '', curSec = '';
+function fieldHtml(f) {
+  const [k, type, label, help, req, opts, from] = f;
+  const v = draft[k];
+  const lab = `<label for="f_${k}">${esc(label)}${req ? '<span class="req">*</span>' : ''}${from ? `<span class="from ${curSite === 'store' ? 'st' : ''}">${esc(from)}</span>` : ''}${type === 'na' ? NA : ''}</label>`;
+  const hp = help ? `<div class="help">${esc(help)}</div>` : '';
+  switch (type) {
+    case 'text': case 'number': case 'date':
+      return `<div class="f">${lab}<input id="f_${k}" data-k="${k}" type="${type === 'number' ? 'text' : type}" ${type === 'number' ? 'inputmode="numeric"' : ''} value="${esc(type === 'number' && v !== undefined && v !== '' ? num(v).toLocaleString('ko-KR') : v ?? '')}">${hp}</div>`;
+    case 'textarea': return `<div class="f">${lab}<textarea id="f_${k}" data-k="${k}">${esc(v ?? '')}</textarea>${hp}</div>`;
+    case 'select': return `<div class="f">${lab}<select id="f_${k}" data-k="${k}"><option value="">선택</option>${opts.map(o => `<option ${v === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>${hp}</div>`;
+    case 'radio': return `<div class="f">${lab}<div class="radio">${opts.map(o => `<label><input type="radio" name="r_${k}" data-k="${k}" value="${esc(o)}" ${v === o ? 'checked' : ''}> ${esc(o)}</label>`).join('')}</div>${hp}</div>`;
+    case 'na': return `<div class="f na">${lab}<input disabled placeholder="연습에서는 입력 안 함">${hp}</div>`;
+    case 'image': return `<div class="f">${lab}<div class="upone">${v ? img(v, label, 'upimg') : '<div class="upth">사진</div>'}<input type="file" accept="image/*" data-img="${k}" data-w="1000"></div>${hp}</div>`;
+    case 'images': return `<div class="f">${lab}<div class="upmany">${(v || []).map((u, i) => `<div class="upwrap">${img(u, label + (i + 1), 'upimg')}<button class="x" data-delimg="${k}" data-i="${i}" aria-label="삭제">×</button></div>`).join('')}${(v || []).length < 9 ? `<input type="file" accept="image/*" data-imgs="${k}" data-w="1000" multiple>` : ''}</div>${hp}</div>`;
+    case 'detail7': {
+      const list = v && v.length ? v : SEC7.map(s => ({ sec: s[0], url: '', alt: '' }));
+      return `<div class="hint">${esc(help)}</div>${list.map((x, i) => `<div class="uprow">${x.url ? img(x.url, x.sec, 'upth upimg') : `<div class="upth">${i + 1}</div>`}<div class="f" style="flex:1;min-width:0"><label>${i + 1}. ${esc(x.sec)}${i < 5 ? '<span class="req">*</span>' : ''}${x.sec === '판매 구성' ? `<span class="from ${curSite === 'store' ? 'st' : ''}">판매 구성표</span>` : ''}</label><input type="file" accept="image/*" data-d7="${k}" data-i="${i}" data-w="860"><input data-d7alt="${k}" data-i="${i}" placeholder="이미지 설명(대체 텍스트) — 이 구간의 핵심 문장" value="${esc(x.alt || '')}"><div class="help">${esc((SEC7[i] || [])[1] || '')}</div></div></div>`).join('')}<div class="help">가로폭은 모두 같게 · 휴대폰에서 글씨가 읽히는지 확인 · 직접 찍은 사진이나 업체 제공 사진만</div>`;
+    }
+    case 'options': {
+      const L = v && v.length ? v : [{ name: '', add: 0, stock: 0 }];
+      return `<div class="f">${lab}<div class="tblw"><table class="edt"><thead><tr><th>옵션값</th><th class="r">옵션가</th><th class="r">재고</th><th></th></tr></thead><tbody>${L.map((o, i) => `<tr><td><input data-row="${k}" data-i="${i}" data-c="name" value="${esc(o.name)}" placeholder="예: 첫 판매 가격 · 2개 세트"></td><td><input data-row="${k}" data-i="${i}" data-c="add" inputmode="numeric" value="${esc(o.add ?? '')}" style="text-align:right"></td><td><input data-row="${k}" data-i="${i}" data-c="stock" inputmode="numeric" value="${esc(o.stock ?? '')}" style="text-align:right"></td><td><button class="x" data-delrow="${k}" data-i="${i}" aria-label="줄 삭제">×</button></td></tr>`).join('')}</tbody></table></div><button class="btn btn-line" data-addrow="${k}" style="width:auto;padding:8px 14px;font-size:13px;margin-top:8px">+ 옵션 추가</button>${hp}<div class="help">재고 합계: <b class="num">${L.reduce((a, o) => a + num(o.stock), 0).toLocaleString('ko-KR')}개</b> · 스마트스토어는 옵션가에 판매가 기준 한도가 있음 — 넘으면 별도 상품으로</div></div>`;
+    }
+    case 'rewards': {
+      const L = v && v.length ? v : [{ name: '', badge: '사용 안함', price: '', disc: '', desc: '', limit: '', opt: '옵션 없음' }];
+      return `<div class="hint">${esc(help)}</div>${L.map((r, i) => `<div class="card rwed"><div class="rwh"><b>리워드 ${i + 1}</b><button class="x" data-delrow="${k}" data-i="${i}" aria-label="리워드 삭제">×</button></div>
+        <div class="row2"><div class="f"><label>리워드 금액<span class="req">*</span></label><input data-row="${k}" data-i="${i}" data-c="price" inputmode="numeric" value="${esc(r.price ?? '')}"></div><div class="f"><label>할인 표시(원)</label><input data-row="${k}" data-i="${i}" data-c="disc" inputmode="numeric" value="${esc(r.disc ?? '')}"><div class="help">정가 = 리워드 금액 + 할인</div></div></div>
+        <div class="row2"><div class="f"><label>리워드명<span class="req">*</span></label><input data-row="${k}" data-i="${i}" data-c="name" value="${esc(r.name)}"></div><div class="f"><label>얼리버드 혜택 뱃지</label><select data-row="${k}" data-i="${i}" data-c="badge">${['사용 안함', '얼리버드', '슈퍼얼리버드', '울트라얼리버드'].map(b => `<option ${r.badge === b ? 'selected' : ''}>${b}</option>`).join('')}</select></div></div>
+        <div class="f"><label>리워드 설명<span class="req">*</span></label><input data-row="${k}" data-i="${i}" data-c="desc" value="${esc(r.desc || '')}"></div>
+        <div class="row2"><div class="f"><label>제한 수량<span class="req">*</span></label><input data-row="${k}" data-i="${i}" data-c="limit" inputmode="numeric" value="${esc(r.limit ?? '')}"></div><div class="f"><label>리워드 구성 및 옵션</label><select data-row="${k}" data-i="${i}" data-c="opt">${['옵션 없음', '단일 옵션', '다중 옵션', '세트 구성', '직접 입력'].map(b => `<option ${r.opt === b ? 'selected' : ''}>${b}</option>`).join('')}</select></div></div></div>`).join('')}<button class="btn btn-line" data-addrow="${k}" style="width:auto;padding:8px 14px;font-size:13px">+ 리워드 추가</button>`;
+    }
+  }
+  return '';
+}
+const NUMK = ['price', 'stock', 'retFee', 'exFee', 'addonPrice', 'goal'];
+function bindForm(rerender) {
+  $$('[data-k]').forEach(el => {
+    const k = el.dataset.k;
+    const ev = el.type === 'radio' || el.tagName === 'SELECT' ? 'change' : 'input';
+    el.addEventListener(ev, () => { draft[k] = NUMK.includes(k) ? num(el.value) : el.value; dirty(true); });
+    if (NUMK.includes(k)) el.addEventListener('blur', () => { if (el.value) el.value = num(el.value).toLocaleString('ko-KR'); });
+  });
+  $$('[data-row]').forEach(el => el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', () => {
+    const k = el.dataset.row, i = +el.dataset.i, c = el.dataset.c;
+    draft[k] = draft[k] && draft[k].length ? draft[k] : [{}];
+    draft[k][i] = draft[k][i] || {};
+    draft[k][i][c] = ['add', 'stock', 'price', 'disc', 'limit'].includes(c) ? num(el.value) : el.value; dirty(true);
+  }));
+  $$('[data-addrow]').forEach(b => b.onclick = e => { e.preventDefault(); const k = b.dataset.addrow; draft[k] = draft[k] && draft[k].length ? draft[k] : [k === 'rewards' ? { badge: '사용 안함', opt: '옵션 없음' } : {}]; draft[k].push(k === 'rewards' ? { badge: '사용 안함', opt: '옵션 없음' } : { name: '', add: 0, stock: 0 }); dirty(true); rerender(); });
+  $$('[data-delrow]').forEach(b => b.onclick = e => { e.preventDefault(); const k = b.dataset.delrow; (draft[k] || []).splice(+b.dataset.i, 1); dirty(true); rerender(); });
+  $$('[data-delimg]').forEach(b => b.onclick = e => { e.preventDefault(); draft[b.dataset.delimg].splice(+b.dataset.i, 1); dirty(true); rerender(); });
+  $$('[data-d7alt]').forEach(el => el.addEventListener('input', () => { const k = el.dataset.d7alt; ensure7(k); draft[k][+el.dataset.i].alt = el.value; dirty(true); }));
+  $$('input[type=file]').forEach(el => el.addEventListener('change', async () => {
+    const files = [...el.files]; if (!files.length) return;
+    try {
+      for (const f of files) {
+        toast('이미지 올리는 중…');
+        const url = await uploadImg(f, +el.dataset.w || 1000);
+        if (el.dataset.img) draft[el.dataset.img] = url;
+        if (el.dataset.imgs) { const k = el.dataset.imgs; draft[k] = (draft[k] || []).concat(url).slice(0, 9); }
+        if (el.dataset.d7) { const k = el.dataset.d7; ensure7(k); draft[k][+el.dataset.i].url = url; }
+      }
+      dirty(true); toast('올렸습니다 — 저장을 눌러야 반영됩니다'); rerender();
+    } catch (e) { toast(e.message); }
+  }));
+}
+function ensure7(k) { if (!draft[k] || !draft[k].length) draft[k] = SEC7.map(s => ({ sec: s[0], url: '', alt: '' })); }
+async function uploadImg(file, maxW) {
+  if (!/^image\//.test(file.type)) throw new Error('이미지 파일만 올릴 수 있습니다');
+  const bmp = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error('이미지를 읽지 못했습니다')); im.src = URL.createObjectURL(file); });
+  const w = Math.min(maxW, bmp.naturalWidth); const h = Math.round(bmp.naturalHeight * w / bmp.naturalWidth);
+  if (h > 6000) throw new Error('이미지가 너무 깁니다 — 구간별로 나눠 올려 주세요');
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, w, h); cx.drawImage(bmp, 0, 0, w, h);
+  const b64 = cv.toDataURL('image/jpeg', 0.85).split(',')[1];
+  const r = await api('upload', { token: auth.c, team: myTeam(), name: file.name, mime: 'image/jpeg', b64 });
+  return r.url;
+}
+let isDirty = false;
+function dirty(v) { isDirty = v; const s = $('#saveState'); if (s) s.textContent = v ? '저장 안 됨' : '저장됨'; }
+window.addEventListener('beforeunload', e => { if (isDirty) { e.preventDefault(); e.returnValue = ''; } });
+
+function missing(site) {
+  const secs = site === 'store' ? STORE_SEC : FUND_SEC; const miss = [];
+  secs.forEach(([, title, fields]) => fields.forEach(f => {
+    if (!f[4]) return; const v = draft[f[0]];
+    const empty = f[1] === 'detail7' ? !(v || []).slice(0, 5).every(x => x && x.url) : f[1] === 'options' || f[1] === 'rewards' ? !(v || []).length || (v || []).some(x => !x.name) : v === undefined || v === '' || v === 0 && f[1] !== 'number';
+    if (empty) miss.push(title + ' · ' + f[2]);
+  }));
+  return miss;
+}
+
+async function vStudio(site) {
+  if (!auth.c) return gate('c', () => vStudio(site));
+  const tm = myTeam(); if (!tm) { go('#/manage'); return; }
+  curSite = site; loading();
+  try {
+    const { row } = await api('load', { token: auth.c, team: tm, site });
+    draft = row.draft || (tm === 'ex' ? JSON.parse(JSON.stringify(site === 'store' ? EX_STORE : EX_FUND)) : {});
+    const note = row.note; const status = row.status;
+    const secs = site === 'store' ? STORE_SEC : FUND_SEC;
+    curSec = curSec && secs.some(s => s[0] === curSec) ? curSec : secs[0][0];
+    const head = `${site === 'store' ? storeBar() : fundBar()}
+      <div class="lhead"><div><h1 style="font-size:22px">${site === 'store' ? '상품 등록' : '프로젝트 만들기'}</h1><div class="meta">${esc(teamLabel(tm))} · 상태 <span class="pill ${pill(status)}">${esc(status)}</span> · <span id="saveState">저장됨</span></div></div><a class="back" href="#/manage">← 상품관리</a></div>
+      ${note ? `<div class="hint" style="margin-bottom:12px"><b>강사가 돌려준 고칠 곳</b> — ${esc(note)}</div>` : ''}`;
+    const actions = `<div class="bar" style="margin-top:16px"><button class="btn btn-line" id="pv">미리보기</button><button class="btn btn-line" id="sv">저장</button><button class="btn ${site === 'store' ? 'btn-store' : 'btn-fund'}" id="sb">저장하고 심사 요청</button></div>
+      <p class="cap">※ 메뉴 이름 · 순서는 ${site === 'store' ? '스마트스토어 상품 등록' : '와디즈 프로젝트 만들기'} 기준 · 꼬리표 = 판매 구성표에서 옮겨 오는 칸 · 회색 = 연습에서는 입력 안 함 · 강사가 확인하고 공개하면 ${site === 'store' ? 'H-스토어' : 'H-펀딩랩'}에 보임</p>`;
+    const render = () => {
+      if (site === 'store') {
+        view.innerHTML = head + `<div class="stack st-from">${secs.map(([id, title, fields]) => `<details class="acc" data-sec="${id}" ${curSec === id ? 'open' : ''}><summary>${title}${fields.every(f => f[1] === 'na') ? '<span class="pill p-gray">연습 없음</span>' : ''}</summary><div class="bd">${fields.map(fieldHtml).join('')}</div></details>`).join('')}</div>` + actions;
+        $$('details.acc').forEach(d => d.addEventListener('toggle', () => { if (d.open) curSec = d.dataset.sec; }));
+      } else {
+        const sec = secs.find(s => s[0] === curSec);
+        view.innerHTML = head + `<div class="studio"><div class="card side">${secs.map(([id, title, f]) => `<a href="#" data-sec="${id}" class="${id === curSec ? 'on' : ''}"><span>${title}</span>${f.every(x => x[1] === 'na') ? '<span class="pill p-gray">—</span>' : ''}</a>`).join('')}</div>
+          <div class="card form"><h2 style="font-size:18px">${sec[1]}</h2>${sec[2].map(fieldHtml).join('')}</div></div>` + actions;
+        $$('.side a').forEach(a => a.onclick = e => { e.preventDefault(); curSec = a.dataset.sec; render(); });
+      }
+      bindForm(render); dirty(isDirty);
+      $('#sv').onclick = () => doSave(false);
+      $('#sb').onclick = () => { const m = missing(site); if (m.length) { modal(`<div class="m1">아직 비어 있는 칸</div><div style="text-align:left;font-size:14px;line-height:1.7">${m.map(x => '· ' + esc(x)).join('<br>')}</div><button class="btn btn-line" data-close>채우러 가기</button>`); return; } doSave(true); };
+      $('#pv').onclick = () => { const d = { ...draft, alarms: 0 }; modal(`<div style="text-align:left;max-height:75vh;overflow:auto">${site === 'store' ? storeDetail(d, tm, true) : fundDetail(d, tm, true)}</div><button class="btn btn-line" data-close>닫기</button>`).querySelector('.modal').classList.add('wide'); };
+    };
+    const doSave = async submit => {
+      const b = submit ? $('#sb') : $('#sv'); b.disabled = true;
+      try { const r = await api(submit ? 'submit' : 'save', { token: auth.c, team: tm, site, data: draft }); dirty(false); toast(submit ? '심사 요청을 보냈습니다' : '저장했습니다'); if (submit || r.status !== status) vStudio(site); }
+      catch (e) { if (/입장/.test(e.message)) { sessionStorage.removeItem('tok_c'); toast('다시 입장해 주세요 — 입력한 내용은 이 화면에 남아 있습니다'); } else toast(e.message); }
+      finally { b.disabled = false; }
+    };
+    isDirty = false; render();
+  } catch (e) { if (/입장/.test(e.message)) { sessionStorage.removeItem('tok_c'); return gate('c', () => vStudio(site)); } view.innerHTML = mgrBar() + errBox(e); }
+}
+
+/* ===== 관리자 ===== */
+async function vAdmin() {
+  if (!auth.a) return gate('a', vAdmin);
+  loading();
+  try {
+    const { rows, stats } = await api('adminList', { token: auth.a });
+    const pc = (a, b) => b ? (a / b * 100).toFixed(1) + '%' : '—';
+    const teams = ['ex', ...C.TEAMS.map(t => t.t)];
+    const R = (t, s) => rows.find(r => r.team === t && r.site === s) || { status: '작성 전' };
+    const tot = teams.reduce((a, t) => { const x = stats[t] || {}; a.sv += x.sv || 0; a.fv += x.fv || 0; a.cart += x.cart || 0; a.alarm += x.alarm || 0; return a; }, { sv: 0, fv: 0, cart: 0, alarm: 0 });
+    const cell = (t, s) => { const r = R(t, s); return `<span class="pill ${pill(r.status)}">${esc(r.status)}</span>${r.hasDraft ? ` <button class="btn btn-line sm" data-pv="${t}|${s}">보기</button> <button class="btn ${s === 'store' ? 'btn-store' : 'btn-fund'} sm" data-pub="${t}|${s}">공개</button> <button class="btn btn-line sm" data-fix="${t}|${s}">고칠 곳</button>` : ''}${r.hasPub ? ` <button class="btn btn-line sm" data-down="${t}|${s}">내리기</button>` : ''}`; };
+    view.innerHTML = `<div class="siteBar"><div class="logo">관리자</div><nav><a class="back" href="#/manage">상품관리</a><a class="back" href="#/">메인</a></nav></div>
+      <div class="kpi"><div class="card"><div class="l">공개 (스토어 · 펀딩랩)</div><div class="v num">${rows.filter(r => r.site === 'store' && r.hasPub).length} · ${rows.filter(r => r.site === 'fund' && r.hasPub).length}</div></div>
+      <div class="card"><div class="l">심사 요청</div><div class="v num">${rows.filter(r => r.status === '심사 요청').length}</div></div>
+      <div class="card"><div class="l">장바구니 담기 전환율(전체)</div><div class="v num">${pc(tot.cart, tot.sv)}</div></div>
+      <div class="card"><div class="l">알림 신청 전환율(전체)</div><div class="v num">${pc(tot.alarm, tot.fv)}</div></div></div>
+      <div class="sec"><h2>심사 · 공개</h2><div class="card tblw"><table><thead><tr><th>조</th><th>H-스토어</th><th>H-펀딩랩</th></tr></thead><tbody>${teams.map(t => `<tr><td><b>${esc(teamLabel(t))}</b> ${esc((teamInfo(t) || {}).n || '')}</td><td>${cell(t, 'store')}</td><td>${cell(t, 'fund')}</td></tr>`).join('')}</tbody></table></div></div>
+      <div class="sec"><h2>조별 반응</h2><div class="card tblw"><table><thead><tr><th>조</th><th class="r">스토어 방문</th><th class="r">장바구니</th><th class="r">전환율</th><th class="r">펀딩랩 방문</th><th class="r">알림 신청</th><th class="r">전환율</th><th>채널별</th></tr></thead><tbody>
+      ${teams.map(t => { const x = stats[t] || {}; const chs = Object.entries(x.ch || {}).map(([c, v]) => `${esc(c)} ${v.sv + v.fv}/${v.cart + v.alarm}`).join(' · '); return `<tr><td>${esc(teamLabel(t))}</td><td class="r num">${x.sv || 0}</td><td class="r num">${x.cart || 0}</td><td class="r num">${pc(x.cart || 0, x.sv || 0)}</td><td class="r num">${x.fv || 0}</td><td class="r num">${x.alarm || 0}</td><td class="r num">${pc(x.alarm || 0, x.fv || 0)}</td><td class="meta">${chs || '—'}</td></tr>`; }).join('')}
+      </tbody></table></div><p class="cap">※ 채널별 = 채널 방문/반응(장바구니 + 알림 신청) · 원본 기록은 구글 시트 방문 · 장바구니 · 알림신청 탭 · 12/14 중간 집계 · 12/15 심사 근거</p></div>`;
+    const act = async (key, status, note) => { const [team, site] = key.split('|'); try { await api('adminSet', { token: auth.a, team, site, status, note }); toast(status + ' 완료'); vAdmin(); } catch (e) { toast(e.message); } };
+    $$('[data-pub]').forEach(b => b.onclick = () => act(b.dataset.pub, '공개'));
+    $$('[data-down]').forEach(b => b.onclick = () => { modal(`<div class="m1">공개를 내릴까요?</div><div class="m2">사이트 목록에서 사라지고 작성본은 남습니다.</div><div class="bar" style="justify-content:center"><button class="btn btn-line" data-close>취소</button><button class="btn btn-fund" id="yes">내리기</button></div>`); $('#yes').onclick = () => { closeModal(); act(b.dataset.down, '내리기'); }; });
+    $$('[data-fix]').forEach(b => b.onclick = () => { modal(`<div class="m1">고칠 곳 한 줄</div><div class="f" style="text-align:left"><textarea id="note" maxlength="300" placeholder="예: 판매 구성 이미지의 첫 판매 가격이 판매 구성표와 다름"></textarea></div><div class="bar" style="justify-content:center"><button class="btn btn-line" data-close>취소</button><button class="btn btn-fund" id="yes">보내기</button></div>`); $('#yes').onclick = () => { const n = $('#note').value.trim(); if (!n) return; closeModal(); act(b.dataset.fix, '고칠 곳', n); }; });
+    $$('[data-pv]').forEach(b => b.onclick = () => { const [t, s] = b.dataset.pv.split('|'); const r = R(t, s); const d = { ...(r.draft || {}), alarms: 0 }; modal(`<div style="text-align:left;max-height:75vh;overflow:auto">${s === 'store' ? storeDetail(d, t, true) : fundDetail(d, t, true)}</div><button class="btn btn-line" data-close>닫기</button>`).querySelector('.modal').classList.add('wide'); });
+  } catch (e) { if (/입장/.test(e.message)) { sessionStorage.removeItem('tok_a'); return gate('a', vAdmin); } view.innerHTML = errBox(e); }
+}
+
+/* ===== 길 찾기 ===== */
+function route() {
+  closeModal();
+  const h = (location.hash || '#/').slice(1).split('/').filter(Boolean);
+  isDirty = false;
+  scrollTo(0, 0);
+  if (!h.length) return vHome();
+  if (h[0] === 'store' || h[0] === 'fund') return h[1] ? vItem(h[0], h[1]) : vList(h[0]);
+  if (h[0] === 'manage') return h[1] ? vStudio(h[1] === 'store' ? 'store' : 'fund') : vManage();
+  if (h[0] === 'admin') return vAdmin();
+  vHome();
+}
+if (DEMO) $('#demo').hidden = false;
+addEventListener('hashchange', route);
+route();
+})();

@@ -1,0 +1,230 @@
+/**
+ * H-Academy MD 과정 2기 — H-스토어 · H-펀딩랩 연결 통로 (Google Apps Script)
+ *
+ * 설치: 구글 시트 > 확장 프로그램 > Apps Script 에 이 파일 전체를 붙여 넣고
+ *       1) 함수 목록에서 setup 을 골라 한 번 실행(권한 허용)
+ *       2) 배포 > 새 배포 > 유형: 웹 앱 / 실행: 나 / 액세스: 모든 사용자 > 배포
+ *       3) 나온 웹 앱 URL 을 Claude 에게 알려 주기(사이트 config.js 에 넣음)
+ * 비밀번호는 시트 '설정' 탭에서 바꿀 수 있음(코드에는 비밀번호가 없음).
+ */
+
+const TEAMS = ['ex', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
+const SHEETS = {
+  set: ['설정', ['항목', '값', '설명']],
+  item: ['상품', ['조', '사이트', '상태', '작성본', '공개본', '고칠 곳', '수정 시각', '공개 시각']],
+  visit: ['방문', ['시각', '조', '사이트', '채널']],
+  alarm: ['알림신청', ['시각', '조', '이름(별명)', '관심 리워드', '채널']],
+  cart: ['장바구니', ['시각', '조', '옵션', '수량', '추가상품', '채널']],
+  log: ['기록', ['시각', '종류', '조', '내용']],
+};
+
+/* ---------- 처음 한 번 실행 ---------- */
+function setup() {
+  const ss = SpreadsheetApp.getActive();
+  Object.values(SHEETS).forEach(([name, head]) => {
+    let sh = ss.getSheetByName(name);
+    if (!sh) sh = ss.insertSheet(name);
+    if (sh.getLastRow() === 0) { sh.appendRow(head); sh.setFrozenRows(1); sh.getRange(1, 1, 1, head.length).setFontWeight('bold'); }
+  });
+  const set = ss.getSheetByName('설정');
+  const want = [
+    ['CLASS_PW', '', '우리 반 비밀번호 — 상품관리 입장 (여기에 직접 입력)'],
+    ['ADMIN_PW', '', '강사 비밀번호 — 관리자 메뉴 (여기에 직접 입력 · 반 비밀번호와 다르게)'],
+    ['DRIVE_FOLDER_ID', '', 'setup 이 자동으로 채움 — 상세 이미지 저장 폴더'],
+    ['STORE_OPEN', 'Y', 'H-스토어 등록 열기(Y/N)'],
+    ['FUND_OPEN', 'Y', 'H-펀딩랩 등록 열기(Y/N)'],
+  ];
+  const have = set.getDataRange().getValues().map(r => r[0]);
+  want.forEach(r => { if (have.indexOf(r[0]) < 0) set.appendRow(r); });
+  if (!cfg_('DRIVE_FOLDER_ID')) {
+    const f = DriveApp.createFolder('H-Academy 실습 사이트 이미지');
+    f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    setCfg_('DRIVE_FOLDER_ID', f.getId());
+  }
+  const item = ss.getSheetByName('상품');
+  if (item.getLastRow() < 2) TEAMS.forEach(t => ['store', 'fund'].forEach(s => item.appendRow([t, s, '작성 전', '', '', '', '', ''])));
+  const def = ss.getSheetByName('Sheet1') || ss.getSheetByName('시트1');
+  if (def && def.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(def);
+  return '설정 완료';
+}
+
+/* ---------- 요청 받기 ---------- */
+function doGet(e) { return handle_(e.parameter || {}); }
+function doPost(e) {
+  let p = {};
+  try { p = JSON.parse(e.postData.contents || '{}'); } catch (err) { p = {}; }
+  return handle_(p);
+}
+function handle_(p) {
+  let out;
+  try { out = route_(p); } catch (err) { out = { ok: false, error: String(err.message || err) }; }
+  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function route_(p) {
+  const a = p.action;
+  // 누구나 (지인 포함)
+  if (a === 'list') return { ok: true, items: listPublic_(p.site) };
+  if (a === 'item') return { ok: true, item: getPublic_(p.team, p.site) };
+  if (a === 'visit') { add_('visit', [now_(), team_(p.team), site_(p.site), ch_(p.ch)]); return { ok: true }; }
+  if (a === 'alarm') {
+    add_('alarm', [now_(), team_(p.team), clip_(p.nick, 20), clip_(p.want, 60), ch_(p.ch)]);
+    return { ok: true, count: count_('alarm', team_(p.team)) };
+  }
+  if (a === 'cart') { add_('cart', [now_(), team_(p.team), clip_(p.option, 60), Math.max(1, Math.min(99, +p.qty || 1)), clip_(p.addon, 40), ch_(p.ch)]); return { ok: true }; }
+  // 수강생 (반 비밀번호)
+  if (a === 'login') return login_(p.pw, 'CLASS_PW', 'c');
+  if (a === 'load') { need_(p.token, 'c'); return { ok: true, row: rowOf_(team_(p.team), site_(p.site)) }; }
+  if (a === 'mine') { need_(p.token, 'c'); return { ok: true, mine: mine_(team_(p.team)) }; }
+  if (a === 'save') { need_(p.token, 'c'); return save_(team_(p.team), site_(p.site), p.data, false); }
+  if (a === 'submit') { need_(p.token, 'c'); return save_(team_(p.team), site_(p.site), p.data, true); }
+  if (a === 'upload') { need_(p.token, 'c'); return upload_(team_(p.team), p.name, p.mime, p.b64); }
+  // 강사 (강사 비밀번호)
+  if (a === 'adminLogin') return login_(p.pw, 'ADMIN_PW', 'a');
+  if (a === 'adminList') { need_(p.token, 'a'); return { ok: true, rows: adminRows_(), stats: stats_() }; }
+  if (a === 'adminSet') { need_(p.token, 'a'); return adminSet_(team_(p.team), site_(p.site), p.status, p.note); }
+  if (a === 'ping') return { ok: true, time: now_() };
+  throw new Error('알 수 없는 요청');
+}
+
+/* ---------- 비밀번호 · 입장권 ---------- */
+function login_(pw, key, kind) {
+  const cache = CacheService.getScriptCache();
+  const fails = +(cache.get('fail_' + kind) || 0);
+  if (fails >= 15) throw new Error('비밀번호를 여러 번 틀려 5분 동안 막혔습니다');
+  const right = String(cfg_(key) || '');
+  if (!right) throw new Error('설정 탭에 비밀번호가 아직 없습니다');
+  if (!pw || String(pw) !== right || (kind === 'a' && right === cfg_('CLASS_PW'))) {
+    cache.put('fail_' + kind, String(fails + 1), 300);
+    Utilities.sleep(800);
+    throw new Error(kind === 'a' && right === cfg_('CLASS_PW') ? '강사 비밀번호를 반 비밀번호와 다르게 바꿔 주세요(설정 탭)' : '비밀번호가 맞지 않습니다');
+  }
+  const token = Utilities.getUuid();
+  cache.put('tok_' + token, kind, 21600); // 6시간
+  return { ok: true, token: token };
+}
+function need_(token, kind) {
+  const k = token && CacheService.getScriptCache().get('tok_' + token);
+  if (!k || (kind === 'a' && k !== 'a')) throw new Error('다시 입장해 주세요');
+  if (kind === 'c' && k !== 'c' && k !== 'a') throw new Error('다시 입장해 주세요');
+}
+
+/* ---------- 상품 ---------- */
+function sh_(k) { return SpreadsheetApp.getActive().getSheetByName(SHEETS[k][0]); }
+function rows_() { return sh_('item').getDataRange().getValues(); }
+function rowIdx_(team, site) {
+  const v = rows_();
+  for (let i = 1; i < v.length; i++) if (String(v[i][0]) === team && v[i][1] === site) return i + 1;
+  sh_('item').appendRow([team, site, '작성 전', '', '', '', '', '']);
+  return sh_('item').getLastRow();
+}
+function rowOf_(team, site) {
+  const r = sh_('item').getRange(rowIdx_(team, site), 1, 1, 8).getValues()[0];
+  return { team: String(r[0]), site: r[1], status: r[2], draft: parse_(r[3]), pub: parse_(r[4]), note: r[5], updated: r[6], published: r[7] };
+}
+function save_(team, site, data, submit) {
+  if (cfg_(site === 'store' ? 'STORE_OPEN' : 'FUND_OPEN') === 'N') throw new Error('지금은 등록 기간이 아닙니다');
+  const s = JSON.stringify(data || {});
+  if (s.length > 45000) throw new Error('내용이 너무 깁니다(이미지는 업로드로 올려 주세요)');
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const i = rowIdx_(team, site);
+    const cur = sh_('item').getRange(i, 3).getValue();
+    const status = submit ? '심사 요청' : (cur === '공개' ? '공개(수정 중)' : (cur === '심사 요청' ? '심사 요청' : '작성 중'));
+    sh_('item').getRange(i, 3, 1, 2).setValues([[status, s]]);
+    sh_('item').getRange(i, 7).setValue(now_());
+    add_('log', [now_(), submit ? '심사 요청' : '저장', team, site]);
+    return { ok: true, status: status };
+  } finally { lock.releaseLock(); }
+}
+function listPublic_(site) {
+  site = site_(site);
+  const v = rows_(); const out = [];
+  for (let i = 1; i < v.length; i++) {
+    if (v[i][1] !== site || !v[i][4]) continue;
+    const d = parse_(v[i][4]); const team = String(v[i][0]);
+    out.push({
+      team: team, title: site === 'store' ? d.name : d.title, brand: d.brand || d.maker || '',
+      price: site === 'store' ? +d.price || 0 : 0, thumb: d.thumb || '', cat: d.catShort || '',
+      alarms: site === 'fund' ? count_('alarm', team) : 0,
+    });
+  }
+  out.sort((a, b) => (a.team === 'ex' ? -1 : b.team === 'ex' ? 1 : +a.team - +b.team));
+  return out;
+}
+function getPublic_(team, site) {
+  const r = rowOf_(team_(team), site_(site));
+  if (!r.pub) return null;
+  const d = r.pub; d.team = r.team;
+  if (r.site === 'fund') d.alarms = count_('alarm', r.team);
+  return d;
+}
+function mine_(team) {
+  return {
+    store: rowOf_(team, 'store').status, fund: rowOf_(team, 'fund').status,
+    noteStore: rowOf_(team, 'store').note, noteFund: rowOf_(team, 'fund').note,
+    stats: stats_()[team] || {},
+  };
+}
+
+/* ---------- 이미지 ---------- */
+function upload_(team, name, mime, b64) {
+  if (!b64) throw new Error('이미지가 없습니다');
+  if (!/^image\/(jpeg|png|webp|gif)$/.test(mime || '')) throw new Error('이미지 파일만 올릴 수 있습니다');
+  if (b64.length > 6 * 1024 * 1024) throw new Error('이미지가 너무 큽니다');
+  const folder = DriveApp.getFolderById(cfg_('DRIVE_FOLDER_ID'));
+  const blob = Utilities.newBlob(Utilities.base64Decode(b64), mime, team + '조_' + Date.now() + '_' + clip_(name, 40));
+  const f = folder.createFile(blob);
+  f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  add_('log', [now_(), '이미지', team, f.getName()]);
+  return { ok: true, id: f.getId(), url: 'https://lh3.googleusercontent.com/d/' + f.getId() };
+}
+
+/* ---------- 강사 ---------- */
+function adminRows_() {
+  const v = rows_(); const out = [];
+  for (let i = 1; i < v.length; i++) out.push({ team: String(v[i][0]), site: v[i][1], status: v[i][2], hasDraft: !!v[i][3], hasPub: !!v[i][4], note: v[i][5], updated: v[i][6], draft: parse_(v[i][3]) });
+  return out;
+}
+function adminSet_(team, site, status, note) {
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const i = rowIdx_(team, site);
+    if (status === '공개') {
+      const draft = sh_('item').getRange(i, 4).getValue();
+      if (!draft) throw new Error('작성본이 없습니다');
+      sh_('item').getRange(i, 3).setValue('공개');
+      sh_('item').getRange(i, 5).setValue(draft);
+      sh_('item').getRange(i, 6).setValue('');
+      sh_('item').getRange(i, 8).setValue(now_());
+    } else if (status === '고칠 곳') {
+      sh_('item').getRange(i, 3).setValue('고칠 곳 있음');
+      sh_('item').getRange(i, 6).setValue(clip_(note, 300));
+    } else if (status === '내리기') {
+      sh_('item').getRange(i, 3).setValue('작성 중');
+      sh_('item').getRange(i, 5).setValue('');
+    }
+    add_('log', [now_(), '강사 ' + status, team, site + ' ' + (note || '')]);
+    return { ok: true };
+  } finally { lock.releaseLock(); }
+}
+function stats_() {
+  const s = {};
+  const bump = (t, k, ch) => { s[t] = s[t] || { sv: 0, fv: 0, alarm: 0, cart: 0, ch: {} }; s[t][k]++; if (ch !== undefined) { s[t].ch[ch] = s[t].ch[ch] || { sv: 0, fv: 0, alarm: 0, cart: 0 }; s[t].ch[ch][k]++; } };
+  sh_('visit').getDataRange().getValues().slice(1).forEach(r => bump(String(r[1]), r[2] === 'store' ? 'sv' : 'fv', r[3] || '직접'));
+  sh_('alarm').getDataRange().getValues().slice(1).forEach(r => bump(String(r[1]), 'alarm', r[4] || '직접'));
+  sh_('cart').getDataRange().getValues().slice(1).forEach(r => bump(String(r[1]), 'cart', r[5] || '직접'));
+  return s;
+}
+
+/* ---------- 도구 ---------- */
+function cfg_(k) { const v = sh_('set').getDataRange().getValues(); for (const r of v) if (r[0] === k) return String(r[1]); return ''; }
+function setCfg_(k, val) { const sh = sh_('set'); const v = sh.getDataRange().getValues(); for (let i = 0; i < v.length; i++) if (v[i][0] === k) { sh.getRange(i + 1, 2).setValue(val); return; } sh.appendRow([k, val, '']); }
+function add_(k, row) { sh_(k).appendRow(row); }
+function count_(k, team) { return sh_(k).getDataRange().getValues().slice(1).filter(r => String(r[1]) === team).length; }
+function parse_(s) { if (!s) return null; try { return JSON.parse(s); } catch (e) { return null; } }
+function now_() { return Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm:ss'); }
+function clip_(s, n) { return String(s || '').replace(/[\r\n\t]/g, ' ').slice(0, n); }
+function team_(t) { t = String(t || ''); if (TEAMS.indexOf(t) < 0) throw new Error('조 번호가 맞지 않습니다'); return t; }
+function site_(s) { if (s !== 'store' && s !== 'fund') throw new Error('사이트 이름이 맞지 않습니다'); return s; }
+function ch_(c) { c = String(c || '').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 20); return c || '직접'; }
