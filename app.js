@@ -286,8 +286,10 @@ async function vManage() {
         <div class="card"><div class="l">장바구니 담기 전환율</div><div class="v num">${pc(s.cart || 0, s.sv || 0)}</div></div>
         <div class="card"><div class="l">H-펀딩랩 방문</div><div class="v num">${s.fv || 0}</div></div>
         <div class="card"><div class="l">알림 신청 전환율</div><div class="v num">${pc(s.alarm || 0, s.fv || 0)}</div></div></div></div>
-      <div class="sec"><h2>공유 링크 — 채널마다 다른 주소</h2><div class="card" style="padding:4px 16px">
-        ${[['인스타 게시물', 'insta'], ['인스타 프로필 링크', 'bio'], ['카카오톡 · 지인', 'kakao'], ['메타 광고(연습)', 'ad']].flatMap(c => ['fund', 'store'].map(si => { const u = `${base}?s=${si}&t=${tm}&ch=${c[1]}`; return `<div class="chl"><span>${si === 'fund' ? 'H-펀딩랩' : 'H-스토어'} · ${c[0]}</span><code>${esc(u)}</code><button class="btn btn-line copy" data-u="${esc(u)}" style="width:auto;padding:6px 12px;font-size:12.5px">복사</button></div>`; })).join('')}
+      <div class="sec"><h2>공유 링크 — 채널마다 다른 주소</h2><div class="chgrid">
+        ${['store', 'fund'].map(si => `<div class="card chbox ${si === 'store' ? 'st' : 'fd'}"><div class="chh">${si === 'fund' ? 'H-펀딩랩 <small>프로젝트 링크 4개</small>' : 'H-스토어 <small>상품 링크 4개</small>'}</div>
+          ${[['인스타 게시물', 'insta'], ['인스타 프로필 링크', 'bio'], ['카카오톡 · 지인', 'kakao'], ['메타 광고(연습)', 'ad']].map(c => { const u = `${base}?s=${si}&t=${tm}&ch=${c[1]}`; return `<div class="chl"><span class="chn">${c[0]}</span><code>${esc(u)}</code><button class="btn btn-line copy" data-u="${esc(u)}" style="width:auto;padding:6px 12px;font-size:12.5px">복사</button></div>`; }).join('')}
+        </div>`).join('')}
       </div><p class="cap">※ 어느 채널에서 몇 명이 들어와 담았는지 · 신청했는지가 조별로 따로 집계됨</p></div>`;
     $$('.copy').forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.u); toast('복사했습니다'); } catch (e) { toast('주소를 길게 눌러 복사하세요'); } });
   } catch (e) { if (/입장/.test(e.message)) { sessionStorage.removeItem('tok_c'); return gate('c', vManage); } box.innerHTML = errBox(e); }
