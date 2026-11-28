@@ -82,6 +82,14 @@ async function api(action, params = {}) {
   const res = await fetch(C.API, { method: 'POST', body, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, redirect: 'follow' });
   const j = await res.json();
   if (!j.ok) throw new Error(j.error || '처리하지 못했습니다');
+  // 예시(하루온)는 시트에 공개본이 없어도 늘 보이게 — 시트에서 공개하면 그쪽이 우선
+  if (action === 'list' && !j.items.some(i => i.team === 'ex')) {
+    const x = params.site === 'store' ? EX_STORE : EX_FUND;
+    j.items.unshift({ team: 'ex', title: params.site === 'store' ? x.name : x.title, brand: x.brand || x.maker, price: +x.price || 0, thumb: x.thumb, cat: x.catShort, alarms: 0 });
+  }
+  if (action === 'item' && params.team === 'ex' && !j.item) {
+    j.item = { ...(params.site === 'store' ? EX_STORE : EX_FUND), team: 'ex', alarms: 0 };
+  }
   return j;
 }
 
