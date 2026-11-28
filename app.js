@@ -24,7 +24,7 @@ const EX_STORE = {
   cat: '생활/건강 > 주방용품 > 텀블러', catShort: '리빙', name: '하루온 텀블러 500ml 보온 보냉 — 집 · 회사용 2개 세트', brand: '하루온 키친',
   price: 29900, disc: '', stock: 300, optType: '선택형 · 단독형', optName: '구성',
   options: [{ name: '첫 판매 가격 · 2개 세트 (30세트 한정)', add: 24000, stock: 30 }, { name: '기본 · 텀블러 1개', add: 0, stock: 90 }, { name: '묶음 · 2개 세트', add: 28000, stock: 25 }, { name: '한정 · 블루 2개 세트 + 빨대', add: 28000, stock: 50 }],
-  thumb: 'img/ex/thumb_store.jpg', extra: [],
+  thumb: 'img/ex/thumb_ex.jpg', extra: [],
   // 1~5구간은 두 사이트 공통, 안심 · 행동유도는 H-스토어용(s6 · s7)과 H-펀딩랩용(d6 · d7)을 따로
   detail: SEC7.map((s, i) => ({ sec: s[0], url: 'img/ex/' + (i < 5 ? 'd' : 's') + (i + 1) + '.jpg', alt: ['아침에 담은 커피, 점심까지', '하나 더 있으면 회사에 두고 쓸 텐데', '집에 하나, 회사에 하나 — 2개 세트', '만드는 과정과 사용 장면', '첫 판매 2개 세트 53,900원 · 30세트 한정', '받아 보고 마음에 안 들면 7일 안에 교환 · 환불 · 무료배송', '지금 장바구니에 담아 두세요'][i] })),
   maker: '상품상세 참조', attr: '500ml · 스테인리스 · 4색', origin: '상품상세 참조', noticeGroup: '주방용품', notice: '상품상세 참조',
@@ -32,7 +32,7 @@ const EX_STORE = {
 };
 const EX_FUND = {
   type: '펀딩', goal: 7350000, openFrom: '2026-12-09', openTo: '2026-12-15', mainFrom: '2026-12-16',
-  title: '아침에 담은 커피, 점심까지 — 하루온 텀블러 2개 세트', thumb: 'img/ex/thumb_fund.jpg', intro: '아침에 담은 커피, 점심까지', cat: '리빙 · 주방', catShort: '리빙', tags: '텀블러, 보온텀블러, 회사텀블러',
+  title: '아침에 담은 커피, 점심까지 — 하루온 텀블러 2개 세트', thumb: 'img/ex/thumb_ex.jpg', intro: '아침에 담은 커피, 점심까지', cat: '리빙 · 주방', catShort: '리빙', tags: '텀블러, 보온텀블러, 회사텀블러',
   story: SEC7.map((s, i) => ({ sec: s[0], url: 'img/ex/d' + (i + 1) + '.jpg', alt: i < 5 ? EX_STORE.detail[i].alt : ['오픈 후 7일 안에 발송 · 무료배송', '지금 알림 신청하면 첫 판매 가격으로'][i - 5] })),
   rewards: [
     { name: '2개 세트 · 첫 판매 가격', badge: '슈퍼얼리버드', price: 53900, disc: 5900, desc: '텀블러 2개 · 색상 각각 선택 · 먼저 신청한 고객만', limit: 30, opt: '세트 구성' },
