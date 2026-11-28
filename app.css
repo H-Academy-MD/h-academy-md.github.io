@@ -246,3 +246,4 @@ table.edt td:first-child input{min-width:220px}
 .tot{display:flex;justify-content:space-between;font-weight:700;color:var(--fg)}
 .mbtn .pill{margin-top:4px}
 @media (max-width:600px){.chl{flex-wrap:wrap;row-gap:4px}.chn{flex:1}.chl code{order:3;flex-basis:100%;overflow-wrap:normal;word-break:break-all}}
+.soon{align-self:flex-start;background:var(--store-soft);color:var(--store);font-size:13px;font-weight:700;padding:5px 12px;border-radius:999px}

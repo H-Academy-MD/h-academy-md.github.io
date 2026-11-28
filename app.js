@@ -159,6 +159,7 @@ function storeDetail(d, team, preview) {
   <div class="two">
     <div class="hero st" style="padding:0;overflow:hidden">${img(d.thumb, d.name, 'cover') || ph(team, true)}</div>
     <div class="stack" style="gap:14px">
+      <p class="soon">판매 예정 — 업체 합의 후 판매 시작</p>
       <div class="meta">${esc(d.brand || '')}</div>
       <h1 style="font-size:22px">${esc(d.name || '(상품명)')}</h1>
       <div class="big num">${won(d.price)}</div>
