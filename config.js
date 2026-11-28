@@ -1,7 +1,7 @@
 // 사이트 설정 — Apps Script 웹 앱 주소를 API 에 넣으면 실제 저장 모드로 바뀜
 // 비워 두면 '체험 모드'(이 브라우저에만 저장, 비밀번호 아무 값)로 동작
 window.HCFG = {
-  API: '',
+  API: 'https://script.google.com/macros/s/AKfycbyOrLGuN68l21C87b0xEV9leRkj2Aqq8tcNcdhlLhQlh7JiCEhM5Xc9R0qycCaedfz6ag/exec',
   COURSE: 'H-ACADEMY MD 과정 2기',
   TEAMS: [
     { t: '1', n: '경량 다운 후디드 재킷', c: '패션' },
