@@ -34,7 +34,7 @@ const EX_STORE = {
   cat: '생활/건강 > 주방용품 > 텀블러', catShort: '리빙', name: '하루온 보온 보냉 텀블러 500ml 2개 세트', brand: '하루온 키친',
   preorder: '설정안함', price: 29900, discOn: '설정안함', vat: '과세상품', stock: 300, optUse: '설정함', optType: '단독형', optName: '구성', optDirect: '설정안함',
   options: [{ name: '첫 판매 가격 · 둘이 쓰는 2개 세트 (30세트 한정)', add: 24000, stock: 30 }, { name: '기본 · 텀블러 1개', add: 0, stock: 90 }, { name: '묶음 · 2개 세트', add: 28000, stock: 25 }, { name: '한정 · 블루 2개 세트 + 빨대', add: 28000, stock: 50 }],
-  thumb: 'img/ex/thumb_ex2.jpg', extra: [],
+  thumb: 'img/ex/thumb_ex2.jpg', extra: ['img/ex/x1.jpg', 'img/ex/x2.jpg', 'img/ex/x3.jpg', 'img/ex/x4.jpg'],
   // 1~5구간은 두 사이트 공통, 안심 · 행동유도는 H-스토어용(s6 · s7)과 H-펀딩랩용(d6 · d7)을 따로
   // 사진은 글자 없이 · 문장은 사진 아래 글로(와디즈 스토리 가이드 · 네이버 검색) — 1~5구간은 두 사이트 공통, 안심 · 행동유도만 사이트별
   detail: SEC7.map((s, i) => ({ sec: s[0], url: 'img/ex/' + (i < 5 ? 'p' + (i + 1) : 'q' + (i + 1)) + '.jpg', alt: TXT7[i], video: i === 3 ? 'img/ex/leak.mp4' : '' })),
@@ -177,6 +177,26 @@ async function vList(site) {
 
 /* ===== 상세 — H-스토어 ===== */
 let cartSel = { opt: -1, qty: 1, add: false, wish: false };
+// 상세 맨 위 사진 — 대표이미지 + 추가이미지를 옆으로 넘겨 봄(휴대폰은 밀기 · PC는 화살표) · 오른쪽 아래 n/전체 (스마트스토어 상세와 같은 방식)
+function gallery(list, name, team) {
+  const L = list.filter(u => safeUrl(u) || /^data:image\//.test(u || ''));
+  if (!L.length) return `<div class="hero st">${ph(team, true)}</div>`;
+  return `<div class="hero st gal" style="padding:0">
+    <div class="gtrack" tabindex="0" aria-label="상품 사진 ${L.length}장 — 옆으로 넘겨 보기">${L.map((u, i) => `<div class="gslide">${img(u, i ? `${name} 추가 사진 ${i}` : name, 'cover')}</div>`).join('')}</div>
+    ${L.length > 1 ? `<button class="garr gprev" aria-label="이전 사진" hidden>‹</button><button class="garr gnext" aria-label="다음 사진">›</button>` : ''}
+    <span class="gcnt"><b>1</b> / ${L.length}</span></div>`;
+}
+function bindGallery() {
+  $$('.gal').forEach(g => {
+    const tr = $('.gtrack', g), n = tr.children.length, cnt = $('.gcnt b', g), pv = $('.gprev', g), nx = $('.gnext', g);
+    const cur = () => Math.round(tr.scrollLeft / Math.max(1, tr.clientWidth));
+    const upd = () => { const i = cur(); cnt.textContent = i + 1; if (pv) pv.hidden = i <= 0; if (nx) nx.hidden = i >= n - 1; };
+    const go = d => tr.scrollTo({ left: (cur() + d) * tr.clientWidth, behavior: 'smooth' });
+    tr.addEventListener('scroll', () => requestAnimationFrame(upd), { passive: true });
+    if (pv) pv.onclick = () => go(-1); if (nx) nx.onclick = () => go(1);
+    tr.addEventListener('keydown', e => { if (e.key === 'ArrowRight') { e.preventDefault(); go(1); } if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1); } });
+  });
+}
 function storeDetail(d, team, preview) {
   const opts = d.options || [];
   const o = opts[cartSel.opt];
@@ -187,7 +207,7 @@ function storeDetail(d, team, preview) {
   const shipTxt = d.shipFee === '무료' || !d.shipFee ? '무료배송' : '배송비 ' + esc(d.shipFee);
   return `${preview ? '' : storeBar()}${preview ? '' : `<div class="crumb"><a class="back" href="#/">← 메인</a> · <a class="back" href="#/store">전체 상품</a></div>`}
   <div class="two">
-    <div class="hero st" style="padding:0;overflow:hidden">${img(d.thumb, d.name, 'cover') || ph(team, true)}</div>
+    ${gallery([d.thumb, ...(d.extra || [])], d.name, team)}
     <div class="stack" style="gap:14px">
       <p class="soon">${isExtra(team) ? '추가 상품 · 업체 미정(연습)' : pre ? '예약구매 — 업체 합의 후 생산 · 발송' : '판매 예정 — 업체 합의 후 판매 시작'}</p>
       <div class="meta">${esc(d.brand || '')}</div>
@@ -277,6 +297,7 @@ function watchFix() {
   fixIO.observe(inl);
 }
 function bindItem(site, team, d, draw) {
+  bindGallery();
   if (site === 'store') {
     const opt = $('#opt'); if (opt) opt.onchange = e => { cartSel.opt = +e.target.value; cartSel.qty = 1; draw(); };
     if ($('#qm')) $('#qm').onclick = () => { cartSel.qty = Math.max(1, cartSel.qty - 1); draw(); };
@@ -382,7 +403,7 @@ const STORE_SEC = [
     ['optName', 'text', '옵션명', '예: 구성 · 옵션명 개수는 1~3개', 1, null, null, ['optUse', '설정함']],
     ['options', 'options', '옵션목록(옵션값 · 옵션가 · 재고수량)', '판매 구성표 4단계 · 옵션가 = 그 구성 가격 − 판매가 · 옵션가 0원인 옵션이 모두 품절되면 상품이 품절로 바뀜', 1, null, '판매 구성표', ['optUse', '설정함']],
     ['optDirect', 'radio', '직접입력형', '고객이 글자를 직접 써넣는 옵션(각인 문구 등)', 0, ['설정함', '설정안함']]]],
-  ['img', '상품이미지/동영상', [['thumb', 'image', '대표이미지', '권장 1000×1000 · 정사각형 · 글자 · 로고 · 워터마크 없는 상품 사진 · 직접 찍은 사진이나 업체 제공 사진만', 1], ['extra', 'images', '추가이미지(0/9)', '권장 1000×1000 · 최대 9장'],
+  ['img', '상품이미지/동영상', [['thumb', 'image', '대표이미지', '권장 1000×1000 · 정사각형 · 글자 · 로고 · 워터마크 없는 상품 사진 · 직접 찍은 사진이나 업체 제공 사진만', 1], ['extra', 'images', '추가이미지(0/9)', '권장 1000×1000 · 최대 9장 · 대표이미지 옆으로 넘겨 보는 사진 — 옵션별 사진(색상 · 구성)과 사용 장면을 한 장씩 · 글자 없이'],
     ['video', 'text', '동영상', '(선택) 유튜브 주소 · 권장 길이 최대 1분 · 상세정보 맨 위에서 재생 — 실제 스마트스토어는 파일을 올리면 10초 GIF가 자동으로 만들어짐'], ['videoTitle', 'longtext', '동영상 타이틀', '동영상을 넣을 때만 · 상품 상세 및 통합 검색 노출 때 쓰는 문구 · 상품과 관련 없는 내용은 판매금지될 수 있음', 0, [20, '']]]],
   ['detail', '상세설명', [['detail', 'detail7', '상세설명 — 7구간', '구간마다 사진 1장(글자 없이) + 글 — 11/30 기획안의 핵심 문장 · 가격 · 구성 · 배송 조건은 꼭 글로 · 안심 · 행동유도는 H-스토어용(발송 · 교환 · 환불 / 장바구니 담기) · 개인정보(전화번호 · 이메일) · 외부 링크 넣지 않기', 1]]],
   ['main', '상품 주요정보', [['_model', 'na', '모델명', '카탈로그 찾기 — 가격비교 상품만'], ['brand', 'text', '브랜드', '조가 정한 브랜드명', 1], ['maker', 'text', '제조사', '모르면 상품상세 참조'], ['attr', 'text', '상품속성', '용량 · 재질 · 색상 — 주요 속성 위주로(많이 고르면 검색 노출이 안 됨)'],
@@ -652,7 +673,7 @@ async function vStudio(site, ext) {
       bindForm(render); dirty(isDirty);
       $('#sv').onclick = () => doSave(false);
       $('#sb').onclick = () => { const m = missing(secs); if (m.length) { modal(`<div class="m1">아직 비어 있는 칸</div><div style="text-align:left;font-size:14px;line-height:1.7">${m.map(x => '· ' + esc(x)).join('<br>')}</div><button class="btn btn-line" data-close>채우러 가기</button>`); return; } doSave(true); };
-      $('#pv').onclick = () => { const d = { ...draft, alarms: 0 }; modal(`<div style="text-align:left;max-height:75vh;overflow:auto">${site === 'store' ? storeDetail(d, tm, true) : fundDetail(d, tm, true)}</div><button class="btn btn-line" data-close>닫기</button>`).querySelector('.modal').classList.add('wide'); };
+      $('#pv').onclick = () => { const d = { ...draft, alarms: 0 }; modal(`<div style="text-align:left;max-height:75vh;overflow:auto">${site === 'store' ? storeDetail(d, tm, true) : fundDetail(d, tm, true)}</div><button class="btn btn-line" data-close>닫기</button>`).querySelector('.modal').classList.add('wide'); bindGallery(); };
     };
     const doSave = async submit => {
       const b = submit ? $('#sb') : $('#sv'); b.disabled = true;
@@ -689,7 +710,7 @@ async function vAdmin() {
     $$('[data-pub]').forEach(b => b.onclick = () => act(b.dataset.pub, '공개'));
     $$('[data-down]').forEach(b => b.onclick = () => { modal(`<div class="m1">공개를 내릴까요?</div><div class="m2">사이트 목록에서 사라지고 작성본은 남습니다.</div><div class="bar" style="justify-content:center"><button class="btn btn-line" data-close>취소</button><button class="btn btn-fund" id="yes">내리기</button></div>`); $('#yes').onclick = () => { closeModal(); act(b.dataset.down, '내리기'); }; });
     $$('[data-fix]').forEach(b => b.onclick = () => { modal(`<div class="m1">고칠 곳 한 줄</div><div class="f" style="text-align:left"><textarea id="note" maxlength="300" placeholder="예: 판매 구성 이미지의 첫 판매 가격이 판매 구성표와 다름"></textarea></div><div class="bar" style="justify-content:center"><button class="btn btn-line" data-close>취소</button><button class="btn btn-fund" id="yes">보내기</button></div>`); $('#yes').onclick = () => { const n = $('#note').value.trim(); if (!n) return; closeModal(); act(b.dataset.fix, '고칠 곳', n); }; });
-    $$('[data-pv]').forEach(b => b.onclick = () => { const [t, s] = b.dataset.pv.split('|'); const r = R(t, s); const d = { ...(r.draft || {}), alarms: 0 }; modal(`<div style="text-align:left;max-height:75vh;overflow:auto">${s === 'store' ? storeDetail(d, t, true) : fundDetail(d, t, true)}</div><button class="btn btn-line" data-close>닫기</button>`).querySelector('.modal').classList.add('wide'); });
+    $$('[data-pv]').forEach(b => b.onclick = () => { const [t, s] = b.dataset.pv.split('|'); const r = R(t, s); const d = { ...(r.draft || {}), alarms: 0 }; modal(`<div style="text-align:left;max-height:75vh;overflow:auto">${s === 'store' ? storeDetail(d, t, true) : fundDetail(d, t, true)}</div><button class="btn btn-line" data-close>닫기</button>`).querySelector('.modal').classList.add('wide'); bindGallery(); });
   } catch (e) { if (/입장/.test(e.message)) { sessionStorage.removeItem('tok_a'); return gate('a', vAdmin); } view.innerHTML = errBox(e); }
 }
 

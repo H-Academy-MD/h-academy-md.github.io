@@ -281,3 +281,14 @@ table.edt td:first-child input{min-width:220px}
 .fixbar .wrap{max-width:560px}
 body.hasfix{padding-bottom:84px}
 @media (prefers-reduced-motion:reduce){.fixbar{transition:none}}
+
+.gal{position:relative;overflow:hidden;display:block}
+.gtrack{display:flex;width:100%;height:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;outline:none}
+.gtrack::-webkit-scrollbar{display:none}
+.gslide{flex:0 0 100%;height:100%;scroll-snap-align:start;display:flex}
+.gslide img{width:100%;height:100%;object-fit:cover}
+.gcnt{position:absolute;right:12px;bottom:12px;background:rgba(0,0,0,.45);color:#fff;font-size:13px;padding:4px 10px;border-radius:999px;font-variant-numeric:tabular-nums;pointer-events:none}
+.gcnt b{font-weight:700}
+.garr{position:absolute;top:50%;transform:translateY(-50%);width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.85);box-shadow:0 1px 4px rgba(0,0,0,.18);font-size:26px;line-height:1;color:#333;cursor:pointer}
+.gprev{left:10px}.gnext{right:10px}
+@media (hover:none){.garr{display:none}}
