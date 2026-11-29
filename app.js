@@ -38,7 +38,7 @@ const EX_STORE = {
 };
 const EX_FUND = {
   consult: '사용 안 함',
-  type: '펀딩', projIntro: '- 집과 회사에 하나씩 두고 쓰도록 텀블러 2개를 한 세트로 처음 공개합니다.\n- 커피 두 잔을 들고 나가다 하나를 흘린 아침에서 시작했습니다.', agree: ['자사몰이나 다른 채널에서 한 번도 판매된 적 없는 리워드예요.', '배송이 완료되고 7일까지 와디즈에서만 리워드를 판매해요.'], goal: 7350000, bizType: '개인', shipType: '배송 있음', adult: '해당 없음',
+  adAgree: true, type: '펀딩', projIntro: '- 집과 회사에 하나씩 두고 쓰도록 텀블러 2개를 한 세트로 처음 공개합니다.\n- 커피 두 잔을 들고 나가다 하나를 흘린 아침에서 시작했습니다.', agree: ['자사몰이나 다른 채널에서 한 번도 판매된 적 없는 리워드예요.', '배송이 완료되고 7일까지 와디즈에서만 리워드를 판매해요.'], goal: 7350000, bizType: '개인', shipType: '배송 있음', adult: '해당 없음',
   title: '아침에 담은 커피, 점심까지 — 하루온 텀블러 2개 세트', thumb: 'img/ex/thumb_ex.jpg', intro: '아침에 담은 커피, 점심까지', cat: '홈 · 리빙', catShort: '리빙', tags: '텀블러, 보온텀블러, 회사텀블러',
   story: SEC7.map((s, i) => ({ sec: s[0], url: 'img/ex/d' + (i + 1) + '.jpg', alt: i < 5 ? EX_STORE.detail[i].alt : ['오픈 후 7일 안에 발송 · 무료배송', '지금 알림 신청하면 첫 판매 가격으로'][i - 5] })),
   rewards: [
@@ -363,7 +363,7 @@ const FUND_SEC = [
     ['shipType', 'radio', '배송 유형', '택배 · 화물 · 직접 배송이면 배송 있음', 1, ['배송 있음', '배송 없이 전달']],
     ['_docs', 'na', '필수 자료', '카테고리에 따라 리워드 부품 · 구성품의 필수 서류(시험 성적서 · 인증서 등)를 냄 — 서류가 없거나 거짓이면 프로젝트 중단'],
   ]],
-  ['story', '스토리', [['title', 'text', '프로젝트 제목', '고객이 얻는 것 + 상품 · 12/4 카피에서', 1], ['thumb', 'image', '대표 이미지', '직접 찍은 사진이나 업체 제공 사진만 · 두 사이트 목록 공통 썸네일', 1], ['intro', 'text', '프로젝트 요약', '한 줄로'], ['tags', 'text', '검색 태그', '쉼표로 나눔'], ['story', 'detail7', '스토리 이미지 7구간', '11/30 상세페이지 기획안 → 이미지 — 글은 이미지 안에 · 안심 · 행동유도는 H-펀딩랩용(오픈 후 발송 일정 / 알림 신청)', 1]]],
+  ['story', '스토리', [['adAgree', 'adagree', '광고 심사 동의', '와디즈에서 제공하는 광고 심사 가이드를 반드시 확인해 주세요.', 1], ['title', 'text', '프로젝트 제목', '고객이 얻는 것 + 상품 · 12/4 카피에서', 1, null, null, ['adAgree', true]], ['thumb', 'image', '대표 이미지', '직접 찍은 사진이나 업체 제공 사진만 · 두 사이트 목록 공통 썸네일', 1, null, null, ['adAgree', true]], ['intro', 'text', '프로젝트 요약', '한 줄로', 0, null, null, ['adAgree', true]], ['tags', 'text', '검색 태그', '쉼표로 나눔', 0, null, null, ['adAgree', true]], ['story', 'detail7', '스토리 이미지 7구간', '11/30 상세페이지 기획안 → 이미지 — 글은 이미지 안에 · 안심 · 행동유도는 H-펀딩랩용(오픈 후 발송 일정 / 알림 신청)', 1, null, null, ['adAgree', true]]]],
   ['reward', '리워드', [['rewards', 'rewards', '리워드', '판매 구성표 4단계 = 리워드 4개 · 단계 · 구성 · 가격 · 수량을 표와 같은 숫자로', 1, null, '판매 구성표']]],
   ['policy', '정책', [['shipPlan', 'text', '발송 예정', '예: 오픈 후 7일 안에', 1], ['shipFee', 'select', '배송비', '', 1, ['무료', '유료 3,000원']], ['refund', 'textarea', '교환 · 환불', '', 1]]],
   ['maker', '메이커 정보', [['maker', 'text', '메이커명', '조가 정한 브랜드명 · 실제 업체 이름 아님', 1], ['_mail', 'na', '문의 이메일 · 연락처', '실제 연락처 넣지 않음'], ['sns', 'text', '카카오톡 채널 · 홈페이지 · SNS', '12/10 만드는 조 인스타그램 주소'], ['_settle', 'na', '대표자 · 사업자 · 정산 계좌', '실제 와디즈에서는 넣는 칸 — 연습에서는 화면만 봄']]],
@@ -384,6 +384,7 @@ function fieldHtml(f) {
     case 'select': return `<div class="f">${lab}<select id="f_${k}" data-k="${k}"><option value="">선택</option>${opts.map(o => `<option ${v === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>${hp}</div>`;
     case 'radio': return `<div class="f">${lab}<div class="radio">${opts.map(o => `<label><input type="radio" name="r_${k}" data-k="${k}" value="${esc(o)}" ${v === o ? 'checked' : ''}> ${esc(o)}</label>`).join('')}</div>${hp}</div>`;
     case 'longtext': return `<div class="f">${lab}<div class="help" style="margin:0 0 6px">${esc(help)}</div><textarea id="f_${k}" data-k="${k}" maxlength="${opts[0]}" rows="6" placeholder="${esc(opts[1])}">${esc(v ?? '')}</textarea><div class="help" style="text-align:right"><span data-cnt="${k}">${opts[0] - String(v || '').length}</span> 자 남음</div></div>`;
+    case 'adagree': return `<div class="f">${lab}<div class="help" style="margin:0 0 8px">${esc(help)}</div><div class="help" style="margin:0 0 6px;font-weight:700;color:var(--body)">광고 심사 가이드</div><div class="adg">${['공통', '푸드', '뷰티', '홈리빙 · 패션잡화', '테크 · 가전', '클래스 · 컨설팅'].map(g => `<span>${g} ↓</span>`).join('')}</div><div class="help">연습 사이트라 내려받기는 안 됨 — 실제 가이드는 와디즈 메이커 스튜디오에서</div>${v ? '<p class="pill p-ok" style="width:max-content;margin-top:10px">✓ 동의 완료 — 아래에 한국어 스토리 작성</p>' : `<button class="btn btn-fund" data-adagree style="width:auto;padding:10px 18px;margin-top:10px">✓ 동의하기</button><div class="adlock"><b>언어별 스토리 관리</b><span>한국어 · 작성 전 — 광고 심사에 동의하면 작성할 수 있어요</span></div>`}</div>`;
     case 'checks': return `<div class="f">${lab}<div class="hint" style="margin:0 0 8px">${esc(help)}</div><div class="stack" style="gap:8px">${opts.map((o, i) => `<label class="chk"><input type="checkbox" data-chk="${k}" value="${esc(o)}" ${(v || []).includes(o) ? 'checked' : ''}> ${esc(o)}</label>`).join('')}</div></div>`;
     case 'na': return `<div class="f na">${lab}<input disabled placeholder="연습에서는 입력 안 함">${hp}</div>`;
     case 'image': return `<div class="f">${lab}<div class="upone">${v ? img(v, label, 'upimg') : '<div class="upth">사진</div>'}<input type="file" accept="image/*" data-img="${k}" data-w="1000"></div>${hp}</div>`;
@@ -417,6 +418,14 @@ function bindForm(rerender) {
     const ev = el.type === 'radio' || el.tagName === 'SELECT' ? 'change' : 'input';
     el.addEventListener(ev, () => { draft[k] = NUMK.includes(k) ? num(el.value) : el.value; dirty(true); const c = $(`[data-cnt="${k}"]`); if (c) c.textContent = (+el.maxLength || 0) - el.value.length; if (DEPK.includes(k)) rerender(); });
     if (NUMK.includes(k)) el.addEventListener('blur', () => { if (el.value) el.value = num(el.value).toLocaleString('ko-KR'); });
+  });
+  $$('[data-adagree]').forEach(b => b.onclick = e => {
+    e.preventDefault();
+    const items = [['와디즈 심사 가이드라인을 숙지하여야 합니다', '개설자(이하 "메이커")는 와디즈(주)(이하 "와디즈")가 게시 및 안내하는 심사 가이드라인을 확인하고 이를 숙지하여야 합니다. 이를 확인하지 않거나 오인하여 발생한 손해에 대한 책임은 메이커가 부담하여야 합니다. 메이커는 증명 불가능한 내용이나, 비현실적인 결과를 예정하는 등의 내용을 스토리에 게재해서는 안됩니다.'], ['와디즈는 담당기관의 해석을 우선시합니다', '와디즈에서 제공하는 가이드라인은 심사를 담당하는 기관 및 기관 담당자에 따라 해석이 달라질 수 있으며, 이 경우 와디즈는 해당 기관 및 기관 담당자의 해석을 우선시합니다. 또한 와디즈가 기관 및 기관 담당자를 통해 직접 삭제 또는 수정 권고를 받은 경우 와디즈는 임의 삭제 또는 수정 등의 조치를 할 수 있습니다.'], ['관계 법령을 준수하여야 합니다', '메이커는 표시광고의 공정화에 관한 법률, 식품위생법, 화장품법, 전기용품 및 생활용품 안전관리법, 상표법, 저작권법 등 스토리 작성과 관련하여 법령이 요구하는 사항을 준수해야 하며, 법령을 준수하지 않아 발생하는 손해에 대한 책임은 메이커가 부담하여야 합니다. 와디즈는 메이커가 법령을 준수하지 않음으로써 브랜드 이미지 실추 등의 손해를 입을 수 있는 바, 이를 대비하기 위해 법령을 준수하지 않은 사항에 대하여 임의 삭제 또는 수정 등의 조치를 할 수 있습니다.']];
+    modal(`<div class="m1" style="text-align:left">광고 심사 동의를 진행하고 스토리 작성을 시작해 주세요.</div><div style="text-align:left;max-height:55vh;overflow:auto" class="stack">${items.map((x, i) => `<div class="card" style="padding:0"><label class="chk" style="padding:12px 14px;border-bottom:1px solid var(--line)"><input type="checkbox" class="adck"> ${esc(x[0])}</label><p class="help" style="padding:10px 14px;margin:0;line-height:1.6">${esc(x[1])}</p></div>`).join('')}</div><button class="btn btn-fund" id="adgo" disabled>스토리 작성 시작하기</button><button class="btn btn-line" data-close>취소</button>`);
+    const go2 = $('#adgo');
+    $$('.adck').forEach(c => c.onchange = () => { go2.disabled = !$$('.adck').every(x => x.checked); });
+    go2.onclick = () => { draft.adAgree = true; dirty(true); closeModal(); rerender(); };
   });
   $$('[data-chk]').forEach(el => el.addEventListener('change', () => { const k = el.dataset.chk; draft[k] = $$(`[data-chk="${k}"]`).filter(x => x.checked).map(x => x.value); dirty(true); }));
   $$('[data-row]').forEach(el => el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', () => {
