@@ -363,14 +363,17 @@ const FUND_SEC = [
     ['shipType', 'radio', '배송 유형', '택배 · 화물 · 직접 배송이면 배송 있음', 1, ['배송 있음', '배송 없이 전달']],
     ['_docs', 'na', '필수 자료', '카테고리에 따라 리워드 부품 · 구성품의 필수 서류(시험 성적서 · 인증서 등)를 냄 — 서류가 없거나 거짓이면 프로젝트 중단'],
   ]],
-  ['story', '스토리', [['adAgree', 'adagree', '광고 심사 동의', '와디즈에서 제공하는 광고 심사 가이드를 반드시 확인해 주세요.', 1], ['title', 'text', '프로젝트 제목', '고객이 얻는 것 + 상품 · 12/4 카피에서', 1, null, null, ['adAgree', true]], ['thumb', 'image', '대표 이미지', '직접 찍은 사진이나 업체 제공 사진만 · 두 사이트 목록 공통 썸네일', 1, null, null, ['adAgree', true]], ['intro', 'text', '프로젝트 요약', '한 줄로', 0, null, null, ['adAgree', true]], ['tags', 'text', '검색 태그', '쉼표로 나눔', 0, null, null, ['adAgree', true]], ['story', 'detail7', '스토리 이미지 7구간', '11/30 상세페이지 기획안 → 이미지 — 글은 이미지 안에 · 안심 · 행동유도는 H-펀딩랩용(오픈 후 발송 일정 / 알림 신청)', 1, null, null, ['adAgree', true]]]],
+  ['story', '스토리', [['adAgree', 'adagree', '광고 심사 동의', '와디즈에서 제공하는 광고 심사 가이드를 반드시 확인해 주세요.', 1], ['title', 'text', '프로젝트 제목', '고객이 얻는 것 + 상품 · 12/4 카피에서', 1, null, null, ['_storyOpen', true]], ['thumb', 'image', '대표 이미지', '직접 찍은 사진이나 업체 제공 사진만 · 두 사이트 목록 공통 썸네일', 1, null, null, ['_storyOpen', true]], ['intro', 'text', '프로젝트 요약', '한 줄로', 0, null, null, ['_storyOpen', true]], ['tags', 'text', '검색 태그', '쉼표로 나눔', 0, null, null, ['_storyOpen', true]], ['story', 'detail7', '스토리 이미지 7구간', '11/30 상세페이지 기획안 → 이미지 — 글은 이미지 안에 · 안심 · 행동유도는 H-펀딩랩용(오픈 후 발송 일정 / 알림 신청)', 1, null, null, ['_storyOpen', true]]]],
   ['reward', '리워드', [['rewards', 'rewards', '리워드', '판매 구성표 4단계 = 리워드 4개 · 단계 · 구성 · 가격 · 수량을 표와 같은 숫자로', 1, null, '판매 구성표']]],
   ['policy', '정책', [['shipPlan', 'text', '발송 예정', '예: 오픈 후 7일 안에', 1], ['shipFee', 'select', '배송비', '', 1, ['무료', '유료 3,000원']], ['refund', 'textarea', '교환 · 환불', '', 1]]],
   ['maker', '메이커 정보', [['maker', 'text', '메이커명', '조가 정한 브랜드명 · 실제 업체 이름 아님', 1], ['_mail', 'na', '문의 이메일 · 연락처', '실제 연락처 넣지 않음'], ['sns', 'text', '카카오톡 채널 · 홈페이지 · SNS', '12/10 만드는 조 인스타그램 주소'], ['_settle', 'na', '대표자 · 사업자 · 정산 계좌', '실제 와디즈에서는 넣는 칸 — 연습에서는 화면만 봄']]],
 ];
 
 let draft = {}, curSite = '', curSec = '';
-const shown = f => !f[7] || (Array.isArray(f[7][1]) ? f[7][1].includes(draft[f[7][0]]) : draft[f[7][0]] === f[7][1]);
+const ui = { _storyOpen: false };
+const valOf = k => k[0] === '_' ? ui[k] : draft[k];
+const shown = f => !f[7] || (Array.isArray(f[7][1]) ? f[7][1].includes(valOf(f[7][0])) : valOf(f[7][0]) === f[7][1]);
+const shownReq = f => !f[7] || f[7][0][0] === '_' || shown(f); // 화면 전환(스토리 작성 열기)과 상관없이 필수 검사
 function fieldHtml(f) {
   const [k, type, label, help, req, opts, from] = f;
   if (!shown(f)) return '';
@@ -384,7 +387,16 @@ function fieldHtml(f) {
     case 'select': return `<div class="f">${lab}<select id="f_${k}" data-k="${k}"><option value="">선택</option>${opts.map(o => `<option ${v === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>${hp}</div>`;
     case 'radio': return `<div class="f">${lab}<div class="radio">${opts.map(o => `<label><input type="radio" name="r_${k}" data-k="${k}" value="${esc(o)}" ${v === o ? 'checked' : ''}> ${esc(o)}</label>`).join('')}</div>${hp}</div>`;
     case 'longtext': return `<div class="f">${lab}<div class="help" style="margin:0 0 6px">${esc(help)}</div><textarea id="f_${k}" data-k="${k}" maxlength="${opts[0]}" rows="6" placeholder="${esc(opts[1])}">${esc(v ?? '')}</textarea><div class="help" style="text-align:right"><span data-cnt="${k}">${opts[0] - String(v || '').length}</span> 자 남음</div></div>`;
-    case 'adagree': return `<div class="f">${lab}<div class="help" style="margin:0 0 8px">${esc(help)}</div><div class="help" style="margin:0 0 6px;font-weight:700;color:var(--body)">광고 심사 가이드</div><div class="adg">${['공통', '푸드', '뷰티', '홈리빙 · 패션잡화', '테크 · 가전', '클래스 · 컨설팅'].map(g => `<span>${g} ↓</span>`).join('')}</div><div class="help">연습 사이트라 내려받기는 안 됨 — 실제 가이드는 와디즈 메이커 스튜디오에서</div>${v ? '<p class="pill p-ok" style="width:max-content;margin-top:10px">✓ 동의 완료 — 아래에 한국어 스토리 작성</p>' : `<button class="btn btn-fund" data-adagree style="width:auto;padding:10px 18px;margin-top:10px">✓ 동의하기</button><div class="adlock"><b>언어별 스토리 관리</b><span>한국어 · 작성 전 — 광고 심사에 동의하면 작성할 수 있어요</span></div>`}</div>`;
+    case 'adagree': {
+      if (ui._storyOpen) return `<a href="#" class="back" data-storyback>← 언어별 스토리 관리로 돌아가기</a><h3 style="font-size:17px;margin:14px 0 4px">한국어 스토리</h3>`;
+      const sf = FUND_SEC.find(x => x[0] === 'story')[2].filter(x => x[0] !== 'adAgree');
+      const kst = !missing([['story', '스토리', sf]]).length ? '작성 완료' : sf.some(x => { const w = draft[x[0]]; return Array.isArray(w) ? w.some(y => y && y.url) : w; }) ? '작성 중' : '작성 전';
+      const langs = `<div class="f"><label>언어별 스토리 관리<span class="req">*</span></label><div class="langinfo"><div>◆ 언어별 맞춤형 스토리를 직접 작성하고 관리할 수 있어요</div><div>◎ 작성하지 않은 언어들은 AI가 자동으로 번역해 드려요</div></div>
+        <div class="wzrow" style="border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-top:10px"><span class="wzck ${kst === '작성 완료' ? 'on' : ''}" aria-hidden="true">✓</span><div><b>한국어</b><div class="meta">${kst}</div></div><button class="btn btn-fund sm" data-storyopen ${v ? '' : 'disabled'}>작성하기</button></div>
+        <button class="btn btn-line sm" disabled style="width:auto;margin-top:10px">+ 언어 추가</button><div class="help">연습 사이트는 한국어만</div></div>`;
+      const ad = `<div class="f" style="margin-top:28px">${lab}<div class="help" style="margin:0 0 8px">${esc(help)}</div><div class="help" style="margin:0 0 6px;font-weight:700;color:var(--body)">광고 심사 가이드</div><div class="adg">${['공통', '푸드', '뷰티', '홈리빙 · 패션잡화', '테크 · 가전', '클래스 · 컨설팅'].map(g => `<span>${g} ↓</span>`).join('')}</div><div class="help">연습 사이트라 내려받기는 안 됨 — 실제 가이드는 와디즈 메이커 스튜디오에서</div>${v ? '<p class="pill p-ok" style="width:max-content;margin-top:10px">✓ 동의 완료</p>' : `<button class="btn btn-fund" data-adagree style="width:auto;padding:10px 18px;margin-top:10px">✓ 동의하기</button>`}</div>`;
+      return v ? langs + ad : ad + `<div class="adlock"><b>언어별 스토리 관리</b><span>한국어 · 작성 전 — 광고 심사에 동의하면 작성할 수 있어요</span></div>`;
+    }
     case 'checks': return `<div class="f">${lab}<div class="hint" style="margin:0 0 8px">${esc(help)}</div><div class="stack" style="gap:8px">${opts.map((o, i) => `<label class="chk"><input type="checkbox" data-chk="${k}" value="${esc(o)}" ${(v || []).includes(o) ? 'checked' : ''}> ${esc(o)}</label>`).join('')}</div></div>`;
     case 'na': return `<div class="f na">${lab}<input disabled placeholder="연습에서는 입력 안 함">${hp}</div>`;
     case 'image': return `<div class="f">${lab}<div class="upone">${v ? img(v, label, 'upimg') : '<div class="upth">사진</div>'}<input type="file" accept="image/*" data-img="${k}" data-w="1000"></div>${hp}</div>`;
@@ -421,12 +433,14 @@ function bindForm(rerender) {
   });
   $$('[data-adagree]').forEach(b => b.onclick = e => {
     e.preventDefault();
-    const items = [['와디즈 심사 가이드라인을 숙지하여야 합니다', '개설자(이하 "메이커")는 와디즈(주)(이하 "와디즈")가 게시 및 안내하는 심사 가이드라인을 확인하고 이를 숙지하여야 합니다. 이를 확인하지 않거나 오인하여 발생한 손해에 대한 책임은 메이커가 부담하여야 합니다. 메이커는 증명 불가능한 내용이나, 비현실적인 결과를 예정하는 등의 내용을 스토리에 게재해서는 안됩니다.'], ['와디즈는 담당기관의 해석을 우선시합니다', '와디즈에서 제공하는 가이드라인은 심사를 담당하는 기관 및 기관 담당자에 따라 해석이 달라질 수 있으며, 이 경우 와디즈는 해당 기관 및 기관 담당자의 해석을 우선시합니다. 또한 와디즈가 기관 및 기관 담당자를 통해 직접 삭제 또는 수정 권고를 받은 경우 와디즈는 임의 삭제 또는 수정 등의 조치를 할 수 있습니다.'], ['관계 법령을 준수하여야 합니다', '메이커는 표시광고의 공정화에 관한 법률, 식품위생법, 화장품법, 전기용품 및 생활용품 안전관리법, 상표법, 저작권법 등 스토리 작성과 관련하여 법령이 요구하는 사항을 준수해야 하며, 법령을 준수하지 않아 발생하는 손해에 대한 책임은 메이커가 부담하여야 합니다. 와디즈는 메이커가 법령을 준수하지 않음으로써 브랜드 이미지 실추 등의 손해를 입을 수 있는 바, 이를 대비하기 위해 법령을 준수하지 않은 사항에 대하여 임의 삭제 또는 수정 등의 조치를 할 수 있습니다.']];
-    modal(`<div class="m1" style="text-align:left">광고 심사 동의를 진행하고 스토리 작성을 시작해 주세요.</div><div style="text-align:left;max-height:55vh;overflow:auto" class="stack">${items.map((x, i) => `<div class="card" style="padding:0"><label class="chk" style="padding:12px 14px;border-bottom:1px solid var(--line)"><input type="checkbox" class="adck"> ${esc(x[0])}</label><p class="help" style="padding:10px 14px;margin:0;line-height:1.6">${esc(x[1])}</p></div>`).join('')}</div><button class="btn btn-fund" id="adgo" disabled>스토리 작성 시작하기</button><button class="btn btn-line" data-close>취소</button>`);
+    const items = [['와디즈 심사 가이드라인을 숙지하여야 합니다', '개설자(이하 "메이커")는 와디즈(주)(이하 "와디즈")가 게시 및 안내하는 심사 가이드라인을 확인하고 이를 숙지하여야 합니다. 이를 확인하지 않거나 오인하여 발생한 손해에 대한 책임은 메이커가 부담하여야 합니다. 메이커는 증명 불가능한 내용이나, 비현실적인 결과를 예정하는 등의 내용을 스토리에 게재해서는 안됩니다.'], ['와디즈는 담당기관의 해석을 우선시합니다', '와디즈에서 제공하는 가이드라인은 심사를 담당하는 기관 및 기관 담당자에 따라 해석이 달라질 수 있으며, 이 경우 와디즈는 해당 기관 및 기관 담당자의 해석을 우선시합니다. 또한 와디즈가 기관 및 기관 담당자를 통해 직접 삭제 또는 수정 권고를 받은 경우 와디즈는 임의 삭제 또는 수정 등의 조치를 할 수 있습니다.'], ['관계 법령을 준수하여야 합니다', '메이커는 표시광고의 공정화에 관한 법률, 식품위생법, 화장품법, 전기용품 및 생활용품 안전관리법, 상표법, 저작권법 등 스토리 작성과 관련하여 법령이 요구하는 사항을 준수해야 하며, 법령을 준수하지 않아 발생하는 손해에 대한 책임은 메이커가 부담하여야 합니다. 와디즈는 메이커가 법령을 준수하지 않음으로써 브랜드 이미지 실추 등의 손해를 입을 수 있는 바, 이를 대비하기 위해 법령을 준수하지 않은 사항에 대하여 임의 삭제 또는 수정 등의 조치를 할 수 있습니다.'], ['제3자의 지적재산권을 침해하지 않아야 합니다', '메이커는 개설한 프로젝트 및 구성 리워드가 제 3자의 지식재산권을 침해하거나 침해할 가능성이 없음을 진술 및 보증하여야 합니다. 와디즈 지식재산권 보호정책을 위반하여 제 3자의 권리를 침해하거나 침해할 가능성이 있는 경우, 메이커는 이와 관련된 법적 책임을 지며 와디즈의 해당 프로젝트 중단/취소 등의 제한 조치에 응할 것을 확인합니다.']];
+    modal(`<div class="m1" style="text-align:left">광고 심사 동의를 진행하고 스토리 작성을 시작해 주세요.</div><div style="text-align:left;max-height:55vh;overflow:auto" class="stack">${items.map((x, i) => `<div class="card" style="padding:0"><label class="chk" style="padding:12px 14px;border-bottom:1px solid var(--line)"><input type="checkbox" class="adck"> ${esc(x[0])}</label><p class="help" style="padding:10px 14px;margin:0;line-height:1.6">${esc(x[1])}</p></div>`).join('')}<label class="chk" style="padding:4px 2px;align-items:flex-start"><input type="checkbox" class="adck"> <span>본인은 스토리 작성에 있어 광고 심사에 대한 설명 및 전문을 제공받고 그 내용을 충분히 이해하였으며, 동의합니다.<br><u class="meta">전문 보기</u></span></label></div><button class="btn btn-fund" id="adgo" disabled>스토리 작성 시작하기</button><button class="btn btn-line" data-close>취소</button>`);
     const go2 = $('#adgo');
     $$('.adck').forEach(c => c.onchange = () => { go2.disabled = !$$('.adck').every(x => x.checked); });
     go2.onclick = () => { draft.adAgree = true; dirty(true); closeModal(); rerender(); };
   });
+  $$('[data-storyopen]').forEach(b => b.onclick = e => { e.preventDefault(); ui._storyOpen = true; rerender(); scrollTo(0, 0); });
+  $$('[data-storyback]').forEach(b => b.onclick = e => { e.preventDefault(); ui._storyOpen = false; rerender(); });
   $$('[data-chk]').forEach(el => el.addEventListener('change', () => { const k = el.dataset.chk; draft[k] = $$(`[data-chk="${k}"]`).filter(x => x.checked).map(x => x.value); dirty(true); }));
   $$('[data-row]').forEach(el => el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', () => {
     const k = el.dataset.row, i = +el.dataset.i, c = el.dataset.c;
@@ -470,8 +484,8 @@ window.addEventListener('beforeunload', e => { if (isDirty) { e.preventDefault()
 function missing(secs) {
   const miss = [];
   secs.forEach(([, title, fields]) => fields.forEach(f => {
-    if (!f[4] || !shown(f)) return; const v = draft[f[0]];
-    const empty = f[1] === 'detail7' ? !(v || []).slice(0, 5).every(x => x && x.url) : f[1] === 'detail3' ? !((v || [])[0] || {}).url : f[1] === 'checks' ? (v || []).length < f[5].length : f[1] === 'options' || f[1] === 'rewards' ? !(v || []).length || (v || []).some(x => !x.name) : v === undefined || v === '' || v === 0 && f[1] !== 'number';
+    if (!f[4] || !shownReq(f)) return; const v = draft[f[0]];
+    const empty = f[1] === 'detail7' ? !((v || []).length >= 5 && v.slice(0, 5).every(x => x && x.url)) : f[1] === 'detail3' ? !((v || [])[0] || {}).url : f[1] === 'checks' ? (v || []).length < f[5].length : f[1] === 'options' || f[1] === 'rewards' ? !(v || []).length || (v || []).some(x => !x.name) : v === undefined || v === '' || v === 0 && f[1] !== 'number';
     if (empty) miss.push(title + ' · ' + f[2]);
   }));
   return miss;
@@ -504,8 +518,8 @@ async function vStudio(site, ext) {
         const statusPane = `<div class="card form"><h2 style="font-size:22px">작성 현황</h2><p class="meta" style="margin:0 0 14px">프로젝트를 공개하는 데 필요한 내용을 작성해 주세요. 모든 필수 항목을 작성하면 [오픈 예약하기]로 심사를 요청할 수 있어요.</p>${secs.map(sc => { const st = secState(sc); return `<div class="wzrow"><span class="wzck ${st === '작성 완료' ? 'on' : ''}" aria-hidden="true">✓</span><b>${sc[1]}</b><span class="meta">${st}</span><button class="btn btn-fund sm" data-go="${sc[0]}">작성하기</button></div>`; }).join('')}</div>`;
         view.innerHTML = head + `<div class="studio"><div class="card side"><a href="#" data-sec="status" class="${curSec === 'status' ? 'on' : ''}"><span>작성 현황</span></a>${secs.map(([id, title]) => `<a href="#" data-sec="${id}" class="${id === curSec ? 'on' : ''}"><span>${title}</span></a>`).join('')}</div>
           ${curSec === 'status' ? statusPane : `<div class="card form"><h2 style="font-size:18px">${sec[1]}</h2>${sec[2].map(fieldHtml).join('')}</div>`}</div>` + actions;
-        $$('[data-go]').forEach(b => b.onclick = () => { curSec = b.dataset.go; render(); });
-        $$('.side a').forEach(a => a.onclick = e => { e.preventDefault(); curSec = a.dataset.sec; render(); });
+        $$('[data-go]').forEach(b => b.onclick = () => { curSec = b.dataset.go; ui._storyOpen = false; render(); });
+        $$('.side a').forEach(a => a.onclick = e => { e.preventDefault(); curSec = a.dataset.sec; ui._storyOpen = false; render(); });
       }
       bindForm(render); dirty(isDirty);
       $('#sv').onclick = () => doSave(false);
@@ -518,7 +532,7 @@ async function vStudio(site, ext) {
       catch (e) { if (/입장/.test(e.message)) { sessionStorage.removeItem('tok_c'); toast('다시 입장해 주세요 — 입력한 내용은 이 화면에 남아 있습니다'); } else toast(e.message); }
       finally { b.disabled = false; }
     };
-    isDirty = false; render();
+    isDirty = false; ui._storyOpen = false; render();
   } catch (e) { if (/입장/.test(e.message)) { sessionStorage.removeItem('tok_c'); return gate('c', () => vStudio(site, ext)); } view.innerHTML = mgrBar() + errBox(e); }
 }
 

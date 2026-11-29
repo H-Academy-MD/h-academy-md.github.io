@@ -257,3 +257,4 @@ table.edt td:first-child input{min-width:220px}
 .adg span{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px 12px;font-size:13.5px;color:var(--body)}
 .adlock{margin-top:22px;opacity:.5;border:1px solid var(--line);border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:4px}
 .adlock span{font-size:13px;color:var(--sub)}
+.langinfo{background:var(--bg);border-radius:10px;padding:12px 16px;display:flex;flex-direction:column;gap:10px;font-size:14px;color:var(--body)}
