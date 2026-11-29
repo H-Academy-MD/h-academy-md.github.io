@@ -18,6 +18,8 @@ const teamLabel = t => t === 'ex' ? '예시' : isExtra(t) ? baseTeam(t) + '조 �
 const order = t => t === 'ex' ? -1 : parseInt(t, 10) * 10 + (t.slice(-1) === 'a' ? 1 : t.slice(-1) === 'b' ? 2 : 0);
 // 연습 일정은 9개 조 공통(실제 와디즈는 오픈 예약 뒤 '일정' 메뉴에서 정함)
 const PRAC = { from: '2026-12-09', to: '2026-12-15', main: '2026-12-16' };
+const ytId = u => { const m = String(u || '').match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/))([\w-]{11})/); return m ? m[1] : ''; };
+const ytFrame = (u, title) => { const id = ytId(u); return id ? `<div class="yt"><iframe src="https://www.youtube-nocookie.com/embed/${id}" title="${esc(title || '영상')}" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>` : ''; };
 const SEC3 = [['후킹', '첫 화면 — 무엇을 파는지 1초 안에'], ['제품 소개', '무엇이 좋은지 · 구성'], ['판매 구성', '가격 · 구성 — 약식 시트와 같은 숫자']];
 const SEC7 = [
   ['후킹', '첫 화면 — 대표 컷 · 변화 한 문장 · 숫자 하나'], ['공감', '고객 장면 시트의 장면 · 고객이 한 말'],
@@ -189,9 +191,9 @@ function storeDetail(d, team, preview) {
   <div class="sec"><h2>배송 · 교환 · 반품</h2><div class="kv"><div>배송비</div><div>${esc(d.shipFee || '무료')}</div><div>반품 배송비(편도)</div><div>${d.retFee ? won(d.retFee) : '상품상세 참조'}</div><div>교환 배송비(왕복)</div><div>${d.exFee ? won(d.exFee) : '상품상세 참조'}</div></div></div>`;
 }
 function detailImgs(list, team) {
-  const L = (list || []).filter(x => x && x.url);
+  const L = (list || []).filter(x => x && (x.url || ytId(x.video)));
   if (!L.length) return `<div class="dimgs">${SEC7.map(s => `<div class="di slotimg"><p class="dk">${s[0]} 이미지</p><p class="ds">${esc(teamLabel(team))} 상세페이지 기획안의 '${s[0]}' 구간</p></div>`).join('')}</div>`;
-  return `<div class="dimgs real">${L.map(x => { const t = String(x.alt || '').split('\n'); return `<div class="dsec">${img(x.url, t[0] || x.sec)}${x.alt ? `<div class="dtxt"><p class="dh">${esc(t[0])}</p>${t.slice(1).map(l => `<p>${esc(l)}</p>`).join('')}</div>` : ''}</div>`; }).join('')}</div>`;
+  return `<div class="dimgs real">${L.map(x => { const t = String(x.alt || '').split('\n'); return `<div class="dsec">${ytId(x.video) ? ytFrame(x.video, t[0] || x.sec) : img(x.url, t[0] || x.sec)}${x.alt ? `<div class="dtxt"><p class="dh">${esc(t[0])}</p>${t.slice(1).map(l => `<p>${esc(l)}</p>`).join('')}</div>` : ''}</div>`; }).join('')}</div>`;
 }
 
 /* ===== 상세 — H-펀딩랩 ===== */
@@ -207,7 +209,7 @@ function fundDetail(d, team, preview) {
   const date = s => s ? s.slice(5).replace('-', '/') : '';
   return `${preview ? '' : fundBar()}${preview ? '' : `<div class="crumb"><a class="back" href="#/">← 메인</a> · <a class="back" href="#/fund">오픈예정 목록</a></div>`}
   <div class="two">
-    <div class="hero" style="padding:0;overflow:hidden">${img((d.introType === '소개 사진' && (d.introPics || [])[0]) || d.thumb, d.title, 'cover') || ph(team, true)}</div>
+    <div class="hero" style="padding:0;overflow:hidden;${d.introType === '소개 영상' && ytId(d.introVideo) ? 'aspect-ratio:auto;background:#000;display:flex;align-items:center' : ''}">${(d.introType === '소개 영상' && ytFrame(d.introVideo, d.title)) || img((d.introType === '소개 사진' && (d.introPics || [])[0]) || d.thumb, d.title, 'cover') || ph(team, true)}</div>
     <div class="stack" style="gap:14px">
       <span class="pill p-fund" style="width:max-content">오픈예정 · ${date(d.mainFrom || PRAC.main)} 오픈</span>
       <h1 style="font-size:24px">${esc(d.title || '(프로젝트 제목)')}</h1>
@@ -371,7 +373,7 @@ const FUND_SEC = [
     ['thumb', 'image', '대표 이미지', '와디즈 및 포털 검색 결과, SNS 타겟 광고 등에 노출할 대표 이미지 · 1200×675 픽셀 이상 · 글자나 로고가 없는 이미지 · H-펀딩랩 목록에도 이 이미지', 1, null, null, ['_storyOpen', true]],
     ['introType', 'radio', '소개 영상 · 사진', '프로젝트 상세페이지 최상단에 노출되는 영역 · 사진과 영상 중 한 가지만', 1, ['소개 영상', '소개 사진'], null, ['_storyOpen', true]],
     ['introPics', 'images', '소개 사진(최대 10장)', '800×480 픽셀 이상 · 리워드 특징이 드러나고 텍스트가 포함되지 않은 이미지', 1, null, null, ['introType', '소개 사진']],
-    ['introVideo', 'text', '소개 영상 주소', '유튜브 주소 · 연습에서는 주소만 적음', 1, null, null, ['introType', '소개 영상']],
+    ['introVideo', 'text', '소개 영상 주소', '유튜브 주소(일부 공개도 됨) — 넣으면 상세 맨 위에서 재생 · 가로형 영상', 1, null, null, ['introType', '소개 영상']],
     ['intro', 'longtext', '프로젝트 요약', 'AI가 요약하거나 검색할 때 참고하는 글 · 핵심 단어로 매력적인 요약 메시지를', 1, [100, '요약을 입력해 주세요'], null, ['_storyOpen', true]],
     ['story', 'detail7', '프로젝트 스토리 — 7구간', '이미지와 텍스트는 따로따로 — 구간마다 사진 1장(글자 없이) + 글 · 이미지 너비 740px 이상 · 움짤 속 글자 최소화 · 도서산간 배송비는 명확하게 · \'100%\' · \'무조건\' 등 금지 표현 주의 · 안심 · 행동유도는 H-펀딩랩용(오픈 후 발송 일정 / 알림 신청)', 1, null, null, ['_storyOpen', true]],
     ['openStory', 'openstory', '오픈예정 스토리', '오픈예정 스토리를 통해 사전에 프로젝트 매력을 살려 알림 신청자들을 모아보세요.', 1, null, null, ['_storyOpen', true]],
@@ -419,7 +421,7 @@ function fieldHtml(f) {
     case 'detail7': {
       const D = type === 'detail3' ? SEC3 : SEC7; const nReq = type === 'detail3' ? 1 : 5;
       const list = v && v.length ? v : D.map(s => ({ sec: s[0], url: '', alt: '' }));
-      return `<div class="hint">${esc(help)}</div>${list.map((x, i) => `<div class="uprow">${x.url ? img(x.url, x.sec, 'upth upimg') : `<div class="upth">${i + 1}</div>`}<div class="f" style="flex:1;min-width:0"><label>${i + 1}. ${esc(x.sec)}${i < nReq ? '<span class="req">*</span>' : ''}${x.sec === '판매 구성' ? `<span class="from ${curSite === 'store' ? 'st' : ''}">판매 구성표</span>` : ''}</label><input type="file" accept="image/*" data-d7="${k}" data-n="${D.length}" data-i="${i}" data-w="860"><textarea data-d7alt="${k}" data-n="${D.length}" data-i="${i}" rows="2" style="min-height:0" placeholder="이 구간의 글 — 첫 줄 = 핵심 문장(굵게) · 둘째 줄부터 설명">${esc(x.alt || '')}</textarea><div class="help">${esc((D[i] || [])[1] || '')}</div></div></div>`).join('')}<div class="help">사진에는 글자를 넣지 않음 · 가로폭은 모두 같게 · 직접 찍은 사진이나 업체 제공 사진만 · 문장은 위 글 칸에(사진 아래에 글로 보임)</div>`;
+      return `<div class="hint">${esc(help)}</div>${list.map((x, i) => `<div class="uprow">${x.url ? img(x.url, x.sec, 'upth upimg') : `<div class="upth">${i + 1}</div>`}<div class="f" style="flex:1;min-width:0"><label>${i + 1}. ${esc(x.sec)}${i < nReq ? '<span class="req">*</span>' : ''}${x.sec === '판매 구성' ? `<span class="from ${curSite === 'store' ? 'st' : ''}">판매 구성표</span>` : ''}</label><input type="file" accept="image/*" data-d7="${k}" data-n="${D.length}" data-i="${i}" data-w="860"><textarea data-d7alt="${k}" data-n="${D.length}" data-i="${i}" rows="2" style="min-height:0" placeholder="이 구간의 글 — 첫 줄 = 핵심 문장(굵게) · 둘째 줄부터 설명">${esc(x.alt || '')}</textarea><input data-d7vid="${k}" data-n="${D.length}" data-i="${i}" placeholder="(선택) 유튜브 주소 — 넣으면 사진 대신 영상이 재생됨" value="${esc(x.video || '')}"><div class="help">${esc((D[i] || [])[1] || '')}</div></div></div>`).join('')}<div class="help">사진에는 글자를 넣지 않음 · 가로폭은 모두 같게 · 직접 찍은 사진이나 업체 제공 사진만 · 문장은 위 글 칸에(사진 아래에 글로 보임) · 움직이는 GIF는 2MB까지 — 사용 방법 · 동작을 보여 줄 때만, 속에 글자 없이 · 영상은 유튜브에 올리고(일부 공개 가능) 주소만</div>`;
     }
     case 'options': {
       const L = v && v.length ? v : [{ name: '', add: 0, stock: 0 }];
@@ -478,13 +480,14 @@ function bindForm(rerender) {
   $$('[data-addrow]').forEach(b => b.onclick = e => { e.preventDefault(); const k = b.dataset.addrow; draft[k] = draft[k] && draft[k].length ? draft[k] : [k === 'rewards' ? { badge: '사용 안함', opt: '옵션 없음' } : {}]; draft[k].push(k === 'rewards' ? { badge: '사용 안함', opt: '옵션 없음' } : { name: '', add: 0, stock: 0 }); dirty(true); rerender(); });
   $$('[data-delrow]').forEach(b => b.onclick = e => { e.preventDefault(); const k = b.dataset.delrow; (draft[k] || []).splice(+b.dataset.i, 1); dirty(true); rerender(); });
   $$('[data-delimg]').forEach(b => b.onclick = e => { e.preventDefault(); draft[b.dataset.delimg].splice(+b.dataset.i, 1); dirty(true); rerender(); });
+  $$('[data-d7vid]').forEach(el => el.addEventListener('input', () => { const k = el.dataset.d7vid; ensure7(k, +el.dataset.n); draft[k][+el.dataset.i].video = el.value.trim(); dirty(true); }));
   $$('[data-d7alt]').forEach(el => el.addEventListener('input', () => { const k = el.dataset.d7alt; ensure7(k, +el.dataset.n); draft[k][+el.dataset.i].alt = el.value; dirty(true); }));
   $$('input[type=file]').forEach(el => el.addEventListener('change', async () => {
     const files = [...el.files]; if (!files.length) return;
     try {
       for (const f of files) {
         toast('이미지 올리는 중…');
-        const url = await uploadImg(f, +el.dataset.w || 1000);
+        const url = await uploadImg(f, +el.dataset.w || 1000, !!el.dataset.d7);
         if (el.dataset.img) draft[el.dataset.img] = url;
         if (el.dataset.imgs) { const k = el.dataset.imgs; draft[k] = (draft[k] || []).concat(url).slice(0, k === 'introPics' ? 10 : 9); }
         if (el.dataset.d7) { const k = el.dataset.d7; ensure7(k, +el.dataset.n); draft[k][+el.dataset.i].url = url; }
@@ -494,8 +497,14 @@ function bindForm(rerender) {
   }));
 }
 function ensure7(k, n) { if (!draft[k] || !draft[k].length) draft[k] = (n === 3 ? SEC3 : SEC7).map(s => ({ sec: s[0], url: '', alt: '' })); }
-async function uploadImg(file, maxW) {
+async function uploadImg(file, maxW, allowGif) {
   if (!/^image\//.test(file.type)) throw new Error('이미지 파일만 올릴 수 있습니다');
+  if (file.type === 'image/gif' && allowGif) { // 움직이는 GIF는 그대로(와디즈 기준 2MB)
+    if (file.size > 2 * 1024 * 1024) throw new Error('GIF는 2MB까지 올릴 수 있습니다');
+    const b64g = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1]); fr.onerror = () => rej(new Error('GIF를 읽지 못했습니다')); fr.readAsDataURL(file); });
+    const rg = await api('upload', { token: auth.c, team: myTeam(), name: file.name, mime: 'image/gif', b64: b64g });
+    return rg.url;
+  }
   const bmp = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error('이미지를 읽지 못했습니다')); im.src = URL.createObjectURL(file); });
   const w = Math.min(maxW, bmp.naturalWidth); const h = Math.round(bmp.naturalHeight * w / bmp.naturalWidth);
   if (h > 6000) throw new Error('이미지가 너무 깁니다 — 구간별로 나눠 올려 주세요');
@@ -512,7 +521,7 @@ function missing(secs) {
   const miss = [];
   secs.forEach(([, title, fields]) => fields.forEach(f => {
     if (!f[4] || !shownReq(f)) return; const v = draft[f[0]];
-    const empty = f[1] === 'detail7' ? !((v || []).length >= 5 && v.slice(0, 5).every(x => x && x.url && x.alt)) : f[1] === 'detail3' ? !(((v || [])[0] || {}).url && ((v || [])[0] || {}).alt) : f[1] === 'checks' ? (v || []).length < f[5].length : f[1] === 'options' || f[1] === 'rewards' ? !(v || []).length || (v || []).some(x => !x.name) : v === undefined || v === '' || (Array.isArray(v) && !v.length) || v === 0 && f[1] !== 'number';
+    const empty = f[1] === 'detail7' ? !((v || []).length >= 5 && v.slice(0, 5).every(x => x && (x.url || ytId(x.video)) && x.alt)) : f[1] === 'detail3' ? !((((v || [])[0] || {}).url || ytId(((v || [])[0] || {}).video)) && ((v || [])[0] || {}).alt) : f[1] === 'checks' ? (v || []).length < f[5].length : f[1] === 'options' || f[1] === 'rewards' ? !(v || []).length || (v || []).some(x => !x.name) : v === undefined || v === '' || (Array.isArray(v) && !v.length) || v === 0 && f[1] !== 'number';
     if (empty) miss.push(title + ' · ' + f[2]);
   }));
   return miss;
