@@ -452,7 +452,7 @@ function fieldHtml(f) {
   const [k, type, label, help, req, opts, from] = f;
   if (!shown(f)) return '';
   const v = draft[k];
-  const lab = `<label for="f_${k}">${esc(label)}${req ? '<span class="req">*</span>' : ''}${from ? `<span class="from ${curSite === 'store' ? 'st' : ''}">${esc(from)}</span>` : ''}${type === 'na' ? NA : ''}</label>`;
+  const lab = `<label for="f_${k}">${esc(type === 'images' ? label.replace(/\(\d+\/(\d+)\)/, (m, mx) => `(${(v || []).length}/${mx})`) : label)}${req ? '<span class="req">*</span>' : ''}${from ? `<span class="from ${curSite === 'store' ? 'st' : ''}">${esc(from)}</span>` : ''}${type === 'na' ? NA : ''}</label>`;
   const hp = help ? `<div class="help">${esc(help)}</div>` : '';
   switch (type) {
     case 'text': case 'number': case 'date':
