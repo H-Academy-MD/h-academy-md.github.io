@@ -35,6 +35,7 @@ const EX_STORE = {
   shipFee: '무료', bundle: '가능', retFee: 3000, exFee: 6000, asInfo: '상품상세 참조', addonName: '텀블러 세척솔', addonPrice: 2900, review: '텍스트 리뷰 500원', tags: '텀블러, 보온텀블러, 커플텀블러, 회사텀블러', sellerCode: '하루온 키친 · 공급가 12,600', display: '전시중',
 };
 const EX_FUND = {
+  consult: '사용 안 함',
   type: '펀딩', goal: 7350000, openFrom: '2026-12-09', openTo: '2026-12-15', mainFrom: '2026-12-16',
   title: '아침에 담은 커피, 점심까지 — 하루온 텀블러 2개 세트', thumb: 'img/ex/thumb_ex.jpg', intro: '아침에 담은 커피, 점심까지', cat: '리빙 · 주방', catShort: '리빙', tags: '텀블러, 보온텀블러, 회사텀블러',
   story: SEC7.map((s, i) => ({ sec: s[0], url: 'img/ex/d' + (i + 1) + '.jpg', alt: i < 5 ? EX_STORE.detail[i].alt : ['오픈 후 7일 안에 발송 · 무료배송', '지금 알림 신청하면 첫 판매 가격으로'][i - 5] })),
@@ -343,14 +344,14 @@ const EXTRA_SEC = [
   ['detail', '상세설명', [['detail', 'detail3', '상세 이미지 1~3장', '약식 — 후킹 1장은 꼭 · 제품 소개 · 판매 구성은 있으면 · 글은 이미지 안에', 1]]],
   ['ship', '배송', [['shipFee', 'select', '배송비', '손익표 배송비는 판매자 부담이면 무료', 1, ['무료', '유료 3,000원', '조건부 무료']]]],
 ];
+// 와디즈 메이커 스튜디오 '작성 현황' 메뉴 순서(2026-11 확인): 서비스 요금 · 프로젝트 정보 · 스토리 · 리워드 · 정책 · 메이커 정보 → 오픈 예약하기
 const FUND_SEC = [
-  ['type', '유형 · 목표금액 · 일정', [['type', 'radio', '프로젝트 유형', '펀딩 = 새 제품을 처음 선보임 · 프리오더 = 이미 유통 중인 제품', 1, ['펀딩', '프리오더']], ['goal', 'number', '목표금액', '제작비 + 포장비 + 배송비 + 수수료 · 제반 비용 + 예비비 − 이미 확보한 자금', 1, null, '판매 구성표 · 손익표'], ['openFrom', 'date', '오픈예정 시작일', '7~25일 · 연습은 12/9부터', 1], ['openTo', 'date', '오픈예정 끝나는 날', '연습은 12/15 심사까지', 1], ['mainFrom', 'date', '본펀딩 시작 예정일', '연습에서는 열리지 않음']]],
-  ['basic', '기본 정보', [['title', 'text', '프로젝트 제목', '고객이 얻는 것 + 상품 · 12/4 카피에서', 1], ['thumb', 'image', '대표 이미지', '직접 찍은 사진이나 업체 제공 사진만', 1], ['intro', 'text', '한 줄 소개', ''], ['cat', 'select', '카테고리', '', 1, ['패션 · 잡화', '뷰티', '푸드', '리빙 · 주방', '가전 · 디지털']], ['catShort', 'select', '분류(목록 표시용)', '', 1, ['패션', '뷰티', '식품', '리빙', '잡화', '가전']], ['tags', 'text', '검색 태그', '쉼표로 나눔']]],
+  ['fee', '서비스 요금', [['consult', 'radio', '컨설팅 서비스', '와디즈 서비스 수수료 12% · 결제 · 정산 수수료 3% + 99,000원(부가세 별도) · 컨설팅은 선택(약 10%) — 연습에서는 목표금액 계산에만 씀', 1, ['사용 안 함', '사용']]]],
+  ['info', '프로젝트 정보', [['type', 'radio', '프로젝트 유형', '펀딩 = 새 제품을 처음 선보임 · 프리오더 = 이미 유통 중인 제품', 1, ['펀딩', '프리오더']], ['title', 'text', '프로젝트 제목', '고객이 얻는 것 + 상품 · 12/4 카피에서', 1], ['thumb', 'image', '대표 이미지', '직접 찍은 사진이나 업체 제공 사진만', 1], ['intro', 'text', '한 줄 소개', ''], ['cat', 'select', '카테고리', '', 1, ['패션 · 잡화', '뷰티', '푸드', '리빙 · 주방', '가전 · 디지털']], ['catShort', 'select', '분류(목록 표시용)', '', 1, ['패션', '뷰티', '식품', '리빙', '잡화', '가전']], ['tags', 'text', '검색 태그', '쉼표로 나눔'], ['goal', 'number', '목표금액', '제작비 + 포장비 + 배송비 + 서비스 요금(수수료) · 제반 비용 + 예비비 − 이미 확보한 자금', 1, null, '판매 구성표 · 손익표'], ['openFrom', 'date', '오픈예정 시작일', '7~25일 · 연습은 12/9부터', 1], ['openTo', 'date', '오픈예정 끝나는 날', '연습은 12/15 심사까지', 1], ['mainFrom', 'date', '본펀딩 시작 예정일', '연습에서는 열리지 않음']]],
   ['story', '스토리', [['story', 'detail7', '스토리 이미지 7구간', '11/30 상세페이지 기획안 → 이미지 — 글은 이미지 안에 · 안심 · 행동유도는 H-펀딩랩용(오픈 후 발송 일정 / 알림 신청)', 1]]],
   ['reward', '리워드', [['rewards', 'rewards', '리워드', '판매 구성표 4단계 = 리워드 4개 · 단계 · 구성 · 가격 · 수량을 표와 같은 숫자로', 1, null, '판매 구성표']]],
   ['policy', '정책', [['shipPlan', 'text', '발송 예정', '예: 오픈 후 7일 안에', 1], ['shipFee', 'select', '배송비', '', 1, ['무료', '유료 3,000원']], ['refund', 'textarea', '교환 · 환불', '', 1]]],
-  ['maker', '메이커 정보', [['maker', 'text', '메이커명', '조가 정한 브랜드명 · 실제 업체 이름 아님', 1], ['_mail', 'na', '문의 이메일 · 연락처', '실제 연락처 넣지 않음'], ['sns', 'text', '카카오톡 채널 · 홈페이지 · SNS', '12/10 만드는 조 인스타그램 주소']]],
-  ['settle', '대표자 · 정산 정보', [['_settle', 'na', '대표자 구분 · 사업자등록번호 · 정산 계좌', '실제 와디즈에서는 넣는 메뉴 — 연습에서는 화면만 봄']]],
+  ['maker', '메이커 정보', [['maker', 'text', '메이커명', '조가 정한 브랜드명 · 실제 업체 이름 아님', 1], ['_mail', 'na', '문의 이메일 · 연락처', '실제 연락처 넣지 않음'], ['sns', 'text', '카카오톡 채널 · 홈페이지 · SNS', '12/10 만드는 조 인스타그램 주소'], ['_settle', 'na', '대표자 · 사업자 · 정산 계좌', '실제 와디즈에서는 넣는 칸 — 연습에서는 화면만 봄']]],
 ];
 
 let draft = {}, curSite = '', curSec = '';
@@ -457,20 +458,23 @@ async function vStudio(site, ext) {
     draft = row.draft || (tm === 'ex' ? JSON.parse(JSON.stringify(site === 'store' ? EX_STORE : EX_FUND)) : {});
     const note = row.note; const status = row.status;
     const secs = ext ? EXTRA_SEC : site === 'store' ? STORE_SEC : FUND_SEC;
-    curSec = curSec && secs.some(s => s[0] === curSec) ? curSec : secs[0][0];
+    curSec = curSec && (secs.some(s => s[0] === curSec) || (curSec === 'status' && site === 'fund' && !ext)) ? curSec : (site === 'fund' && !ext ? 'status' : secs[0][0]);
     const head = `${site === 'store' ? storeBar() : fundBar()}
       <div class="lhead"><div><h1 style="font-size:22px">${ext ? '추가 상품 등록(약식)' : site === 'store' ? '상품 등록' : '프로젝트 만들기'}</h1><div class="meta">${esc(teamLabel(tm))} · 상태 <span class="pill ${pill(status)}">${esc(status)}</span> · <span id="saveState">저장됨</span></div></div><a class="back" href="#/manage">← 상품관리</a></div>
       ${note ? `<div class="hint" style="margin-bottom:12px"><b>강사가 돌려준 고칠 곳</b> — ${esc(note)}</div>` : ''}`;
-    const actions = `<div class="bar" style="margin-top:16px"><button class="btn btn-line" id="pv">미리보기</button><button class="btn btn-line" id="sv">저장</button><button class="btn ${site === 'store' ? 'btn-store' : 'btn-fund'}" id="sb">저장하고 심사 요청</button></div>
+    const actions = `<div class="bar" style="margin-top:16px"><button class="btn btn-line" id="pv">미리보기</button><button class="btn btn-line" id="sv">저장</button><button class="btn ${site === 'store' ? 'btn-store' : 'btn-fund'}" id="sb">${site === 'store' ? '저장하고 심사 요청' : '오픈 예약하기(심사 요청)'}</button></div>
       <p class="cap">※ ${ext ? '추가 상품은 약식 — 스마트스토어 메뉴 중 꼭 필요한 칸만 · 11/26 추가 상품 약식 시트를 옮김 · 강사가 확인하고 공개하면 H-스토어 목록에 보임(공개 전에는 목록에 안 보임)' : '메뉴 이름 · 순서는 ' + (site === 'store' ? '스마트스토어 상품 등록' : '와디즈 프로젝트 만들기') + ' 기준 · 꼬리표 = 판매 구성표에서 옮겨 오는 칸 · 회색 = 연습에서는 입력 안 함 · 강사가 확인하고 공개하면 ' + (site === 'store' ? 'H-스토어' : 'H-펀딩랩') + '에 보임'}</p>`;
     const render = () => {
       if (site === 'store') {
         view.innerHTML = head + `<div class="stack st-from">${secs.map(([id, title, fields]) => `<details class="acc" data-sec="${id}" ${curSec === id ? 'open' : ''}><summary>${title}${fields.every(f => f[1] === 'na') ? '<span class="pill p-gray">연습 없음</span>' : ''}</summary><div class="bd">${fields.map(fieldHtml).join('')}</div></details>`).join('')}</div>` + actions;
         $$('details.acc').forEach(d => d.addEventListener('toggle', () => { if (d.open) curSec = d.dataset.sec; }));
       } else {
+        const secState = sc => { if (!missing([sc]).length) return '작성 완료'; return sc[2].some(f => { const v = draft[f[0]]; return Array.isArray(v) ? v.some(x => x && (x.url || x.name)) : v !== undefined && v !== '' && v !== 0; }) ? '작성 중' : '작성 전'; };
         const sec = secs.find(s => s[0] === curSec);
-        view.innerHTML = head + `<div class="studio"><div class="card side">${secs.map(([id, title, f]) => `<a href="#" data-sec="${id}" class="${id === curSec ? 'on' : ''}"><span>${title}</span>${f.every(x => x[1] === 'na') ? '<span class="pill p-gray">—</span>' : ''}</a>`).join('')}</div>
-          <div class="card form"><h2 style="font-size:18px">${sec[1]}</h2>${sec[2].map(fieldHtml).join('')}</div></div>` + actions;
+        const statusPane = `<div class="card form"><h2 style="font-size:22px">작성 현황</h2><p class="meta" style="margin:0 0 14px">프로젝트를 공개하는 데 필요한 내용을 작성해 주세요. 모든 필수 항목을 작성하면 [오픈 예약하기]로 심사를 요청할 수 있어요.</p>${secs.map(sc => { const st = secState(sc); return `<div class="wzrow"><span class="wzck ${st === '작성 완료' ? 'on' : ''}" aria-hidden="true">✓</span><b>${sc[1]}</b><span class="meta">${st}</span><button class="btn btn-fund sm" data-go="${sc[0]}">작성하기</button></div>`; }).join('')}</div>`;
+        view.innerHTML = head + `<div class="studio"><div class="card side"><a href="#" data-sec="status" class="${curSec === 'status' ? 'on' : ''}"><span>작성 현황</span></a>${secs.map(([id, title]) => `<a href="#" data-sec="${id}" class="${id === curSec ? 'on' : ''}"><span>${title}</span></a>`).join('')}</div>
+          ${curSec === 'status' ? statusPane : `<div class="card form"><h2 style="font-size:18px">${sec[1]}</h2>${sec[2].map(fieldHtml).join('')}</div>`}</div>` + actions;
+        $$('[data-go]').forEach(b => b.onclick = () => { curSec = b.dataset.go; render(); });
         $$('.side a').forEach(a => a.onclick = e => { e.preventDefault(); curSec = a.dataset.sec; render(); });
       }
       bindForm(render); dirty(isDirty);
