@@ -264,3 +264,4 @@ table.edt td:first-child input{min-width:220px}
 .dtxt .dh{font-size:22px;font-weight:800;color:var(--fg);margin-bottom:8px;line-height:1.4}
 .yt{position:relative;width:100%;aspect-ratio:16/9;background:#000}
 .yt iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.dimgs.real video.vid{display:block;width:100%;height:auto;background:#000}

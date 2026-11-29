@@ -19,7 +19,7 @@ const order = t => t === 'ex' ? -1 : parseInt(t, 10) * 10 + (t.slice(-1) === 'a'
 // 연습 일정은 9개 조 공통(실제 와디즈는 오픈 예약 뒤 '일정' 메뉴에서 정함)
 const PRAC = { from: '2026-12-09', to: '2026-12-15', main: '2026-12-16' };
 const ytId = u => { const m = String(u || '').match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/))([\w-]{11})/); return m ? m[1] : ''; };
-const ytFrame = (u, title) => { const id = ytId(u); return id ? `<div class="yt"><iframe src="https://www.youtube-nocookie.com/embed/${id}" title="${esc(title || '영상')}" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>` : ''; };
+const ytFrame = (u, title) => { if (/^img\/[\w/.-]+\.mp4$/.test(String(u || ''))) return `<video class="vid" src="${esc(u)}" autoplay muted loop playsinline aria-label="${esc(title || '영상')}"></video>`; const id = ytId(u); return id ? `<div class="yt"><iframe src="https://www.youtube-nocookie.com/embed/${id}" title="${esc(title || '영상')}" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>` : ''; };
 const SEC3 = [['후킹', '첫 화면 — 무엇을 파는지 1초 안에'], ['제품 소개', '무엇이 좋은지 · 구성'], ['판매 구성', '가격 · 구성 — 약식 시트와 같은 숫자']];
 const SEC7 = [
   ['후킹', '첫 화면 — 대표 컷 · 변화 한 문장 · 숫자 하나'], ['공감', '고객 장면 시트의 장면 · 고객이 한 말'],
@@ -28,7 +28,7 @@ const SEC7 = [
 ];
 
 /* ===== 예시(하루온) ===== */
-const TXT7 = ['아침에 담은 커피, 점심까지\n아침 7:40, 출근길', '"하나 더 있으면 회사에 두고 쓸 텐데"\n커피 두 잔 들고 나가다 하나를 흘린 아침', '집에 하나, 회사에 하나\n하루온 텀블러 500ml · 색상 4종 · 색상을 각각 골라 2개 세트', '만드는 과정과 사용 장면\n공장 · 공정 사진, 보온 시험 성적서, 실제 사용 사진 — 있을 때만 넣기', '원하는 만큼 골라 담기\n첫 판매 2개 세트 53,900원(30세트 한정) · 기본 1개 29,900원 · 묶음 2개 세트 57,900원 · 한정 블루 2개 + 빨대 57,900원', '받아 보고 마음에 안 들면 7일 안에\n무료배송 · 받은 날부터 7일 안에 교환 · 환불', '지금 장바구니에 담아 두세요\n첫 판매 2개 세트 53,900원 · 30세트 한정'];
+const TXT7 = ['아침에 담은 커피, 점심까지\n아침 7:40, 출근길', '"하나 더 있으면 회사에 두고 쓸 텐데"\n커피 두 잔 들고 나가다 하나를 흘린 아침', '집에 하나, 회사에 하나\n하루온 텀블러 500ml · 색상 4종 · 색상을 각각 골라 2개 세트', '만드는 과정과 사용 장면\n공장 · 공정 사진, 보온 시험 성적서, 실제 사용 사진 — 있을 때만 넣기\n아래 영상: 거꾸로 들고 흔들어 보기(예시 그림 — 실제로는 직접 찍은 누수 시험 영상)', '원하는 만큼 골라 담기\n첫 판매 2개 세트 53,900원(30세트 한정) · 기본 1개 29,900원 · 묶음 2개 세트 57,900원 · 한정 블루 2개 + 빨대 57,900원', '받아 보고 마음에 안 들면 7일 안에\n무료배송 · 받은 날부터 7일 안에 교환 · 환불', '지금 장바구니에 담아 두세요\n첫 판매 2개 세트 53,900원 · 30세트 한정'];
 const TXT7F = ['오픈 후 7일 안에 발송\n무료배송 · 받은 날부터 7일 안에 교환 · 환불', '지금 알림 신청하면 첫 판매 가격으로\n2개 세트 53,900원 · 30세트 한정'];
 const EX_STORE = {
   cat: '생활/건강 > 주방용품 > 텀블러', catShort: '리빙', name: '하루온 텀블러 500ml 보온 보냉 — 집 · 회사용 2개 세트', brand: '하루온 키친',
@@ -37,7 +37,7 @@ const EX_STORE = {
   thumb: 'img/ex/thumb_ex2.jpg', extra: [],
   // 1~5구간은 두 사이트 공통, 안심 · 행동유도는 H-스토어용(s6 · s7)과 H-펀딩랩용(d6 · d7)을 따로
   // 사진은 글자 없이 · 문장은 사진 아래 글로(와디즈 스토리 가이드 · 네이버 검색) — 1~5구간은 두 사이트 공통, 안심 · 행동유도만 사이트별
-  detail: SEC7.map((s, i) => ({ sec: s[0], url: 'img/ex/' + (i < 5 ? 'p' + (i + 1) : 'q' + (i + 1)) + '.jpg', alt: TXT7[i] })),
+  detail: SEC7.map((s, i) => ({ sec: s[0], url: 'img/ex/' + (i < 5 ? 'p' + (i + 1) : 'q' + (i + 1)) + '.jpg', alt: TXT7[i], video: i === 3 ? 'img/ex/leak.mp4' : '' })),
   maker: '상품상세 참조', attr: '500ml · 스테인리스 · 4색', origin: '상품상세 참조', noticeGroup: '주방용품', notice: '상품상세 참조',
   shipFee: '무료', bundle: '가능', retFee: 3000, exFee: 6000, asInfo: '상품상세 참조', addonName: '텀블러 세척솔', addonPrice: 2900, review: '텍스트 리뷰 500원', tags: '텀블러, 보온텀블러, 커플텀블러, 회사텀블러', sellerCode: '하루온 키친 · 공급가 12,600', display: '전시중',
 };
@@ -45,7 +45,7 @@ const EX_FUND = {
   consult: '사용 안 함',
   adAgree: true, introType: '소개 사진', introPics: ['img/ex/p1.jpg'], openStory: '프로젝트 스토리 가져옴', type: '펀딩', projIntro: '- 집과 회사에 하나씩 두고 쓰도록 텀블러 2개를 한 세트로 처음 공개합니다.\n- 커피 두 잔을 들고 나가다 하나를 흘린 아침에서 시작했습니다.', agree: ['자사몰이나 다른 채널에서 한 번도 판매된 적 없는 리워드예요.', '배송이 완료되고 7일까지 와디즈에서만 리워드를 판매해요.'], goal: 7350000, bizType: '개인', shipType: '배송 있음', adult: '해당 없음',
   title: '아침에 담은 커피, 점심까지 — 하루온 텀블러 2개 세트', thumb: 'img/ex/thumb_ex2.jpg', intro: '아침에 담은 커피, 점심까지', cat: '홈 · 리빙', catShort: '리빙', tags: '텀블러, 보온텀블러, 회사텀블러',
-  story: SEC7.map((s, i) => ({ sec: s[0], url: 'img/ex/p' + (i + 1) + '.jpg', alt: i < 5 ? TXT7[i] : TXT7F[i - 5] })),
+  story: SEC7.map((s, i) => ({ sec: s[0], url: 'img/ex/p' + (i + 1) + '.jpg', alt: i < 5 ? TXT7[i] : TXT7F[i - 5], video: i === 3 ? 'img/ex/leak.mp4' : '' })),
   rewards: [
     { name: '2개 세트 · 첫 판매 가격', badge: '슈퍼얼리버드', price: 53900, disc: 5900, desc: '텀블러 2개 · 색상 각각 선택 · 먼저 신청한 고객만', limit: 30, opt: '세트 구성' },
     { name: '텀블러 1개', badge: '', price: 29900, disc: 0, desc: '색상 4종 중 선택', limit: 90, opt: '단일 옵션' },
@@ -193,7 +193,7 @@ function storeDetail(d, team, preview) {
 function detailImgs(list, team) {
   const L = (list || []).filter(x => x && (x.url || ytId(x.video)));
   if (!L.length) return `<div class="dimgs">${SEC7.map(s => `<div class="di slotimg"><p class="dk">${s[0]} 이미지</p><p class="ds">${esc(teamLabel(team))} 상세페이지 기획안의 '${s[0]}' 구간</p></div>`).join('')}</div>`;
-  return `<div class="dimgs real">${L.map(x => { const t = String(x.alt || '').split('\n'); return `<div class="dsec">${x.url ? img(x.url, t[0] || x.sec) : ''}${x.alt ? `<div class="dtxt"><p class="dh">${esc(t[0])}</p>${t.slice(1).map(l => `<p>${esc(l)}</p>`).join('')}</div>` : ''}${ytId(x.video) ? ytFrame(x.video, t[0] || x.sec) : ''}</div>`; }).join('')}</div>`;
+  return `<div class="dimgs real">${L.map(x => { const t = String(x.alt || '').split('\n'); return `<div class="dsec">${x.url ? img(x.url, t[0] || x.sec) : ''}${x.alt ? `<div class="dtxt"><p class="dh">${esc(t[0])}</p>${t.slice(1).map(l => `<p>${esc(l)}</p>`).join('')}</div>` : ''}${ytFrame(x.video, t[0] || x.sec)}</div>`; }).join('')}</div>`;
 }
 
 /* ===== 상세 — H-펀딩랩 ===== */
