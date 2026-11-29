@@ -142,13 +142,15 @@ function save_(team, site, data, submit) {
 function listPublic_(site) {
   site = site_(site);
   const v = rows_(); const out = [];
+  const tally = k => { const m = {}; sh_(k).getDataRange().getValues().slice(1).forEach(r => { const t = String(r[1]); m[t] = (m[t] || 0) + 1; }); return m; };
+  const nAlarm = site === 'fund' ? tally('alarm') : {}; const nCart = site === 'store' ? tally('cart') : {};
   for (let i = 1; i < v.length; i++) {
     if (v[i][1] !== site || !v[i][4]) continue;
     const d = parse_(v[i][4]); const team = String(v[i][0]);
     out.push({
       team: team, title: site === 'store' ? d.name : d.title, brand: d.brand || d.maker || '',
       price: site === 'store' ? +d.price || 0 : 0, thumb: d.thumb || '', cat: d.catShort || '',
-      alarms: site === 'fund' ? count_('alarm', team) : 0,
+      alarms: site === 'fund' ? nAlarm[team] || 0 : 0, carts: site === 'store' ? nCart[team] || 0 : 0,
     });
   }
   out.forEach(o => { o.extra = isExtra_(o.team); });

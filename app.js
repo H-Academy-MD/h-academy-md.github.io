@@ -71,7 +71,7 @@ function demoApi(a, p) {
   const stats = () => { const s = {}; const b = (t, k, ch) => { s[t] = s[t] || { sv: 0, fv: 0, alarm: 0, cart: 0, ch: {} }; s[t][k]++; s[t].ch[ch] = s[t].ch[ch] || { sv: 0, fv: 0, alarm: 0, cart: 0 }; s[t].ch[ch][k]++; }; d.visit.forEach(r => b(r.team, r.site === 'store' ? 'sv' : 'fv', r.ch)); d.alarm.forEach(r => b(r.team, 'alarm', r.ch)); d.cart.forEach(r => b(r.team, 'cart', r.ch)); return s; };
   const out = (() => {
     switch (a) {
-      case 'list': return { items: Object.entries(d.items).filter(([k, v]) => k.endsWith('|' + p.site) && v.pub).map(([k, v]) => { const t = k.split('|')[0]; const x = v.pub; return { team: t, title: p.site === 'store' ? x.name : x.title, brand: x.brand || x.maker, price: +x.price || 0, thumb: x.thumb, cat: x.catShort, alarms: cnt('alarm', t) }; }).map(x => ({ ...x, extra: isExtra(x.team) })).sort((x, y) => order(x.team) - order(y.team)) };
+      case 'list': return { items: Object.entries(d.items).filter(([k, v]) => k.endsWith('|' + p.site) && v.pub).map(([k, v]) => { const t = k.split('|')[0]; const x = v.pub; return { team: t, title: p.site === 'store' ? x.name : x.title, brand: x.brand || x.maker, price: +x.price || 0, thumb: x.thumb, cat: x.catShort, alarms: cnt('alarm', t), carts: cnt('cart', t) }; }).map(x => ({ ...x, extra: isExtra(x.team) })).sort((x, y) => order(x.team) - order(y.team)) };
       case 'item': return { item: row.pub ? { ...row.pub, team: p.team, alarms: cnt('alarm', p.team) } : null };
       case 'visit': d.visit.push({ team: p.team, site: p.site, ch: p.ch || '직접' }); break;
       case 'alarm': d.alarm.push({ team: p.team, ch: p.ch || '직접', nick: p.nick }); return { count: cnt('alarm', p.team) };
@@ -98,7 +98,7 @@ async function api(action, params = {}) {
   // 예시(하루온)는 시트에 공개본이 없어도 늘 보이게 — 시트에서 공개하면 그쪽이 우선
   if (action === 'list' && !j.items.some(i => i.team === 'ex')) {
     const x = params.site === 'store' ? EX_STORE : EX_FUND;
-    j.items.unshift({ team: 'ex', title: params.site === 'store' ? x.name : x.title, brand: x.brand || x.maker, price: +x.price || 0, thumb: x.thumb, cat: x.catShort, alarms: 0 });
+    j.items.unshift({ team: 'ex', title: params.site === 'store' ? x.name : x.title, brand: x.brand || x.maker, price: +x.price || 0, thumb: x.thumb, cat: x.catShort, alarms: 0, carts: 0 });
   }
   if (action === 'item' && params.team === 'ex' && !j.item) {
     j.item = { ...(params.site === 'store' ? EX_STORE : EX_FUND), team: 'ex', alarms: 0 };
@@ -149,17 +149,29 @@ async function vList(site) {
   const st = site === 'store';
   try {
     const { items } = await api('list', { site });
-    const cards = items.map(it => [order(it.team), `<a class="card pcard" href="#/${site}/${it.team}">
-      ${safeUrl(it.thumb) || /^data:/.test(it.thumb || '') ? `<div class="thumb ${st ? 'st' : ''}" style="padding:0">${img(it.thumb, it.title, 'cover')}</div>` : ph(it.team)}
+    // 정렬: 인기순(H-스토어 장바구니 · H-펀딩랩 알림 신청) 또는 조 순서 — 예시 · 공개 전은 경쟁에서 빼고 맨 뒤
+    const mode = ss.get('sort_' + site) || 'pop';
+    const score = it => st ? it.carts : it.alarms;
+    const hasScore = items.some(it => score(it) !== undefined); // 시트 코드가 옛것이면 장바구니 수가 없음 → 조 순서
+    const pop = mode === 'pop' && hasScore;
+    const ranked = items.filter(it => it.team !== 'ex').sort((a, b) => pop ? (score(b) || 0) - (score(a) || 0) || order(a.team) - order(b.team) : order(a.team) - order(b.team));
+    const rank = {}; if (pop) ranked.forEach((it, k) => { if (k < 3 && (score(it) || 0) > 0) rank[it.team] = k + 1; });
+    const card = it => `<a class="card pcard" href="#/${site}/${it.team}">
+      ${safeUrl(it.thumb) || /^data:/.test(it.thumb || '') ? `<div class="thumb ${st ? 'st' : ''}" style="padding:0;position:relative">${img(it.thumb, it.title, 'cover')}${rank[it.team] ? `<span class="rk">${rank[it.team]}위</span>` : ''}</div>` : ph(it.team)}
       <div class="in"><span class="pill ${it.team === 'ex' ? (st ? 'p-store' : 'p-fund') : 'p-gray'}" style="width:max-content">${it.team === 'ex' ? '예시' : esc(teamLabel(it.team).replace('추가', '추가 상품') + (it.cat ? ' · ' + it.cat : ''))}</span>
       <h3>${esc(it.title)}</h3>${it.brand ? `<div class="meta">${esc(it.brand)}</div>` : ''}
-      ${st ? `<div class="big num" style="font-size:18px">${won(it.price)}</div>` : `<div class="meta num"><b style="color:var(--fund)">${it.alarms}명</b> 알림 신청</div>`}</div></a>`]);
-    // 조 대표 상품만 빈칸(공개 예정)으로 · 추가 상품은 공개된 것만 — 조 순서대로 섞어 놓음
-    const empty = C.TEAMS.filter(t => !items.some(i => i.team === t.t)).map(t => [order(t.t), `<div class="empty">${esc(t.t)}조 · ${esc(t.n)}<br>${st ? '12/8' : '12/9'} 공개 예정</div>`]);
-    const all = cards.concat(empty).sort((x, y) => x[0] - y[0]).map(x => x[1]).join('');
+      ${st ? `<div class="big num" style="font-size:18px">${won(it.price)}</div>${it.carts !== undefined && it.team !== 'ex' ? `<div class="meta num">장바구니 <b style="color:var(--store)">${it.carts}</b></div>` : ''}` : `<div class="meta num"><b style="color:var(--fund)">${it.alarms}명</b> 알림 신청</div>`}</div></a>`;
+    const emptyT = C.TEAMS.filter(t => !items.some(i => i.team === t.t));
+    const emptyH = t => `<div class="empty">${esc(t.t)}조 · ${esc(t.n)}<br>${st ? '12/8' : '12/9'} 공개 예정</div>`;
+    const exIt = items.filter(it => it.team === 'ex');
+    const all = pop
+      ? ranked.map(card).join('') + exIt.map(card).join('') + emptyT.map(emptyH).join('')
+      : exIt.map(card).concat(ranked.map(it => [order(it.team), card(it)]).concat(emptyT.map(t => [order(t.t), emptyH(t)])).sort((x, y) => x[0] - y[0]).map(x => x[1])).join('');
     view.innerHTML = `${st ? storeBar() : fundBar()}
-      <div class="lhead"><div><h1 style="font-size:24px">${st ? '전체 상품' : '오픈예정 프로젝트'}</h1><div class="meta">${st ? '예비 MD 9개 팀이 직접 등록한 상품' : '알림 신청하면 오픈 소식을 가장 먼저 받습니다'}</div></div></div>
-      <div class="grid3">${all}</div>`;
+      <div class="lhead"><div><h1 style="font-size:24px">${st ? '전체 상품' : '오픈예정 프로젝트'}</h1><div class="meta">${st ? '예비 MD 9개 팀이 직접 등록한 상품' : '알림 신청하면 오픈 소식을 가장 먼저 받습니다'}</div></div>
+      <div class="sorttab">${[['pop', '인기순'], ['team', '조 순서']].map(x => `<button class="${(x[0] === 'pop') === pop ? 'on' : ''}" data-sort="${x[0]}" ${x[0] === 'pop' && !hasScore ? 'disabled title="곧 열림"' : ''}>${x[1]}</button>`).join('')}</div></div>
+      <div class="grid3">${all}</div>${pop ? `<p class="cap">※ 인기순 = ${st ? '장바구니 담기' : '알림 신청'} 많은 순 · 같으면 조 순서</p>` : ''}`;
+    $$('[data-sort]').forEach(b => b.onclick = () => { ss.set('sort_' + site, b.dataset.sort); vList(site); });
   } catch (e) { view.innerHTML = (st ? storeBar() : fundBar()) + errBox(e); }
 }
 
@@ -252,7 +264,7 @@ function bindItem(site, team, d, draw) {
       if ((d.options || []).length && cartSel.opt < 0) { $('#opt').focus(); toast('옵션을 먼저 골라 주세요'); return; }
       const o = (d.options || [])[cartSel.opt];
       $('#cart').disabled = true;
-      try { await api('cart', { team, option: o ? o.name : '', qty: cartSel.qty, addon: cartSel.add ? d.addonName : '', ch: CH }); modal(`<div class="m1">장바구니에 담겼습니다.</div><div class="m2">교육용 실습으로 실제 구매는 진행되지 않습니다.</div><button class="btn btn-line" data-close>확인</button>`); }
+      try { if (!ss.get('ct_' + team)) { await api('cart', { team, option: o ? o.name : '', qty: cartSel.qty, addon: cartSel.add ? d.addonName : '', ch: CH }); ss.set('ct_' + team, 1); } modal(`<div class="m1">장바구니에 담겼습니다.</div><div class="m2">교육용 실습으로 실제 구매는 진행되지 않습니다.</div><button class="btn btn-line" data-close>확인</button>`); }
       catch (e) { toast(e.message); } finally { $('#cart') && ($('#cart').disabled = false); }
     };
   } else {
