@@ -193,7 +193,7 @@ function storeDetail(d, team, preview) {
 function detailImgs(list, team) {
   const L = (list || []).filter(x => x && (x.url || ytId(x.video)));
   if (!L.length) return `<div class="dimgs">${SEC7.map(s => `<div class="di slotimg"><p class="dk">${s[0]} 이미지</p><p class="ds">${esc(teamLabel(team))} 상세페이지 기획안의 '${s[0]}' 구간</p></div>`).join('')}</div>`;
-  return `<div class="dimgs real">${L.map(x => { const t = String(x.alt || '').split('\n'); return `<div class="dsec">${ytId(x.video) ? ytFrame(x.video, t[0] || x.sec) : img(x.url, t[0] || x.sec)}${x.alt ? `<div class="dtxt"><p class="dh">${esc(t[0])}</p>${t.slice(1).map(l => `<p>${esc(l)}</p>`).join('')}</div>` : ''}</div>`; }).join('')}</div>`;
+  return `<div class="dimgs real">${L.map(x => { const t = String(x.alt || '').split('\n'); return `<div class="dsec">${x.url ? img(x.url, t[0] || x.sec) : ''}${x.alt ? `<div class="dtxt"><p class="dh">${esc(t[0])}</p>${t.slice(1).map(l => `<p>${esc(l)}</p>`).join('')}</div>` : ''}${ytId(x.video) ? ytFrame(x.video, t[0] || x.sec) : ''}</div>`; }).join('')}</div>`;
 }
 
 /* ===== 상세 — H-펀딩랩 ===== */
@@ -421,7 +421,7 @@ function fieldHtml(f) {
     case 'detail7': {
       const D = type === 'detail3' ? SEC3 : SEC7; const nReq = type === 'detail3' ? 1 : 5;
       const list = v && v.length ? v : D.map(s => ({ sec: s[0], url: '', alt: '' }));
-      return `<div class="hint">${esc(help)}</div>${list.map((x, i) => `<div class="uprow">${x.url ? img(x.url, x.sec, 'upth upimg') : `<div class="upth">${i + 1}</div>`}<div class="f" style="flex:1;min-width:0"><label>${i + 1}. ${esc(x.sec)}${i < nReq ? '<span class="req">*</span>' : ''}${x.sec === '판매 구성' ? `<span class="from ${curSite === 'store' ? 'st' : ''}">판매 구성표</span>` : ''}</label><input type="file" accept="image/*" data-d7="${k}" data-n="${D.length}" data-i="${i}" data-w="860"><textarea data-d7alt="${k}" data-n="${D.length}" data-i="${i}" rows="2" style="min-height:0" placeholder="이 구간의 글 — 첫 줄 = 핵심 문장(굵게) · 둘째 줄부터 설명">${esc(x.alt || '')}</textarea><input data-d7vid="${k}" data-n="${D.length}" data-i="${i}" placeholder="(선택) 유튜브 주소 — 넣으면 사진 대신 영상이 재생됨" value="${esc(x.video || '')}"><div class="help">${esc((D[i] || [])[1] || '')}</div></div></div>`).join('')}<div class="help">사진에는 글자를 넣지 않음 · 가로폭은 모두 같게 · 직접 찍은 사진이나 업체 제공 사진만 · 문장은 위 글 칸에(사진 아래에 글로 보임) · 움직이는 GIF는 2MB까지 — 사용 방법 · 동작을 보여 줄 때만, 속에 글자 없이 · 영상은 유튜브에 올리고(일부 공개 가능) 주소만</div>`;
+      return `<div class="hint">${esc(help)}</div>${list.map((x, i) => `<div class="uprow">${x.url ? img(x.url, x.sec, 'upth upimg') : `<div class="upth">${i + 1}</div>`}<div class="f" style="flex:1;min-width:0"><label>${i + 1}. ${esc(x.sec)}${i < nReq ? '<span class="req">*</span>' : ''}${x.sec === '판매 구성' ? `<span class="from ${curSite === 'store' ? 'st' : ''}">판매 구성표</span>` : ''}</label><input type="file" accept="image/*" data-d7="${k}" data-n="${D.length}" data-i="${i}" data-w="860"><textarea data-d7alt="${k}" data-n="${D.length}" data-i="${i}" rows="2" style="min-height:0" placeholder="이 구간의 글 — 첫 줄 = 핵심 문장(굵게) · 둘째 줄부터 설명">${esc(x.alt || '')}</textarea><input data-d7vid="${k}" data-n="${D.length}" data-i="${i}" placeholder="(선택) 유튜브 주소 — 넣으면 글 아래에 영상이 붙음" value="${esc(x.video || '')}"><div class="help">${esc((D[i] || [])[1] || '')}</div></div></div>`).join('')}<div class="help">사진에는 글자를 넣지 않음 · 가로폭은 모두 같게 · 직접 찍은 사진이나 업체 제공 사진만 · 문장은 위 글 칸에(사진 아래에 글로 보임) · 움직이는 GIF는 2MB까지 — 사용 방법 · 동작을 보여 줄 때만, 속에 글자 없이 · 영상은 유튜브에 올리고(일부 공개 가능) 주소만</div>`;
     }
     case 'options': {
       const L = v && v.length ? v : [{ name: '', add: 0, stock: 0 }];
@@ -521,7 +521,7 @@ function missing(secs) {
   const miss = [];
   secs.forEach(([, title, fields]) => fields.forEach(f => {
     if (!f[4] || !shownReq(f)) return; const v = draft[f[0]];
-    const empty = f[1] === 'detail7' ? !((v || []).length >= 5 && v.slice(0, 5).every(x => x && (x.url || ytId(x.video)) && x.alt)) : f[1] === 'detail3' ? !((((v || [])[0] || {}).url || ytId(((v || [])[0] || {}).video)) && ((v || [])[0] || {}).alt) : f[1] === 'checks' ? (v || []).length < f[5].length : f[1] === 'options' || f[1] === 'rewards' ? !(v || []).length || (v || []).some(x => !x.name) : v === undefined || v === '' || (Array.isArray(v) && !v.length) || v === 0 && f[1] !== 'number';
+    const empty = f[1] === 'detail7' ? !((v || []).length >= 5 && v.slice(0, 5).every(x => x && x.url && x.alt)) : f[1] === 'detail3' ? !(((v || [])[0] || {}).url && ((v || [])[0] || {}).alt) : f[1] === 'checks' ? (v || []).length < f[5].length : f[1] === 'options' || f[1] === 'rewards' ? !(v || []).length || (v || []).some(x => !x.name) : v === undefined || v === '' || (Array.isArray(v) && !v.length) || v === 0 && f[1] !== 'number';
     if (empty) miss.push(title + ' · ' + f[2]);
   }));
   return miss;
