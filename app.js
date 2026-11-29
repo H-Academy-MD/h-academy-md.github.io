@@ -200,7 +200,7 @@ function storeDetail(d, team, preview) {
       ${o ? `<div class="rw"><div class="t"><span>${esc(o.name)}</span><span class="num">${won((P + num(o.add)) * cartSel.qty)}</span></div><div style="display:flex;justify-content:flex-end"><div class="qty"><button id="qm" aria-label="수량 줄이기">−</button><span class="num">${cartSel.qty}</span><button id="qp" aria-label="수량 늘리기">+</button></div></div></div>` : ''}
       ${d.addonName ? `<label class="chk"><input type="checkbox" id="addp" ${cartSel.add ? 'checked' : ''}> 추가상품 · ${esc(d.addonName)} (+${won(d.addonPrice)})</label>` : ''}
       ${tot ? `<div class="tot"><span>총 상품 금액</span><span class="num">${won(tot)}</span></div>` : ''}
-      <div class="mbar"><div style="display:grid;grid-template-columns:56px 1fr;gap:10px"><button class="btn btn-line" id="wish" aria-label="찜하기" style="padding:0">${cartSel.wish ? '♥' : '♡'}</button><button class="btn btn-store" id="cart" ${preview ? 'disabled' : ''}>장바구니 담기</button></div></div>
+      ${storeBtns(cartSel.wish, preview)}
     </div>
   </div>
   <div class="sec story"><h2>상세정보</h2>${ytId(d.video) ? `<div class="dimgs real"><div class="dsec">${ytFrame(d.video, d.videoTitle || d.name)}${d.videoTitle ? `<div class="dtxt"><p>${esc(d.videoTitle)}</p></div>` : ''}</div></div>` : ''}${detailImgs(d.detail, team)}</div>
@@ -233,7 +233,7 @@ function fundDetail(d, team, preview) {
       <div class="meta">${esc(d.maker || '')}${d.cat ? ' · ' + esc(d.cat) : ''}</div>
       <div class="goal"><div class="count num"><span>목표금액 <b>${won(d.goal)}</b></span></div>
         <div class="count num"><span><b>${num(d.alarms)}</b>명 알림 신청</span><span>오픈예정 ${date(d.openFrom || PRAC.from)}~${date(d.openTo || PRAC.to)}</span></div></div>
-      <div class="mbar"><button class="btn btn-fund" id="alarmBtn" ${preview ? 'disabled' : ''}>${ss.get('al_' + team) ? '알림 신청 완료' : '오픈 알림 신청하기'}</button></div>
+      ${fundBtns(team, d, preview)}
       ${rw[0] && rw[0].badge && rw[0].badge !== '사용 안함' ? `<div class="hint"><b>${esc(rw[0].badge)} ${num(rw[0].limit)}개</b> — ${esc(rw[0].name)} ${won(rw[0].price)}. 실제 결제는 없습니다.</div>` : ''}
     </div>
   </div>
@@ -251,12 +251,30 @@ async function vItem(site, team) {
     }
     logVisit(team, site);
     const draw = () => {
-      view.innerHTML = site === 'store' ? storeDetail(item, team) : fundDetail(item, team);
+      view.innerHTML = (site === 'store' ? storeDetail(item, team) : fundDetail(item, team))
+        + `<div class="fixbar" id="fixbar" aria-hidden="true"><div class="wrap">${site === 'store' ? storeBtns(cartSel.wish) : fundBtns(team, item)}</div></div>`;
       bindItem(site, team, item, draw);
+      watchFix();
     };
     cartSel = { opt: -1, qty: 1, add: false, wish: false }; ftab = 'story';
     draw();
   } catch (e) { view.innerHTML = (site === 'store' ? storeBar() : fundBar()) + errBox(e); }
+}
+// 구매 버튼 — 상세 안쪽(.mbar) + 화면 아래 고정 바(.fixbar)에 같은 버튼. 안쪽 버튼이 화면에 안 보일 때(위로 지나갔거나 휴대폰에서 아직 아래에 있을 때) 고정 바가 올라옴(쇼핑몰 하단 고정 CTA)
+const storeBtns = (wish, preview) => `<div class="mbar"><div class="cta3"><button class="btn btn-line b-wish" aria-label="찜하기" style="padding:0">${wish ? '♥' : '♡'}</button><button class="btn btn-sline b-cart" ${preview ? 'disabled' : ''}>장바구니</button><button class="btn btn-store b-buy" ${preview ? 'disabled' : ''}>구매하기</button></div></div>`;
+const fundBtns = (team, d, preview) => `<div class="mbar"><button class="btn btn-fund b-alarm" ${preview ? 'disabled' : ''}>${ss.get('al_' + team) ? '알림 신청 완료' : '오픈 알림 신청하기'}${num(d.alarms) ? ` <span class="cnt">· ${num(d.alarms)}명 신청</span>` : ''}</button></div>`;
+let fixIO = null;
+function watchFix() {
+  if (fixIO) { fixIO.disconnect(); fixIO = null; }
+  const bar = $('#fixbar'), inl = $('.view .two .mbar');
+  document.body.classList.remove('hasfix');
+  if (!bar || !inl || !('IntersectionObserver' in window)) return;
+  const io = fixIO = new IntersectionObserver(([e]) => {
+    if (!document.body.contains(bar)) { io.disconnect(); if (fixIO === io) document.body.classList.remove('hasfix'); return; }
+    const on = !e.isIntersecting;
+    bar.classList.toggle('on', on); bar.setAttribute('aria-hidden', on ? 'false' : 'true'); document.body.classList.toggle('hasfix', on);
+  });
+  fixIO.observe(inl);
 }
 function bindItem(site, team, d, draw) {
   if (site === 'store') {
@@ -264,17 +282,22 @@ function bindItem(site, team, d, draw) {
     if ($('#qm')) $('#qm').onclick = () => { cartSel.qty = Math.max(1, cartSel.qty - 1); draw(); };
     if ($('#qp')) $('#qp').onclick = () => { cartSel.qty = Math.min(99, cartSel.qty + 1); draw(); };
     if ($('#addp')) $('#addp').onchange = e => { cartSel.add = e.target.checked; draw(); };
-    $('#wish').onclick = () => { cartSel.wish = !cartSel.wish; draw(); };
-    $('#cart').onclick = async () => {
-      if ((d.options || []).length && cartSel.opt < 0) { $('#opt').focus(); toast('옵션을 먼저 골라 주세요'); return; }
+    $$('.b-wish').forEach(b => b.onclick = () => { cartSel.wish = !cartSel.wish; draw(); });
+    const go = async (btn, buy) => {
+      if ((d.options || []).length && cartSel.opt < 0) { const o = $('#opt'); o.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => o.focus(), 350); toast('옵션을 먼저 골라 주세요'); return; }
       const o = (d.options || [])[cartSel.opt];
-      $('#cart').disabled = true;
-      try { if (!ss.get('ct_' + team)) { await api('cart', { team, option: o ? o.name : '', qty: cartSel.qty, addon: cartSel.add ? d.addonName : '', ch: CH }); ss.set('ct_' + team, 1); } modal(`<div class="m1">장바구니에 담겼습니다.</div><div class="m2">교육용 실습으로 실제 구매는 진행되지 않습니다.</div><button class="btn btn-line" data-close>확인</button>`); }
-      catch (e) { toast(e.message); } finally { $('#cart') && ($('#cart').disabled = false); }
+      btn.disabled = true;
+      try {
+        if (!ss.get('ct_' + team)) { await api('cart', { team, option: o ? o.name : '', qty: cartSel.qty, addon: cartSel.add ? d.addonName : '', ch: CH }); ss.set('ct_' + team, 1); }
+        modal(buy ? `<div class="m1">구매하기를 눌렀습니다.</div><div class="m2">교육용 실습으로 실제 결제는 진행되지 않습니다 · 장바구니 수에 함께 집계됩니다.</div><button class="btn btn-line" data-close>확인</button>`
+          : `<div class="m1">장바구니에 담겼습니다.</div><div class="m2">교육용 실습으로 실제 구매는 진행되지 않습니다.</div><button class="btn btn-line" data-close>확인</button>`);
+      } catch (e) { toast(e.message); } finally { btn.disabled = false; }
     };
+    $$('.b-cart').forEach(b => b.onclick = () => go(b, false));
+    $$('.b-buy').forEach(b => b.onclick = () => go(b, true));
   } else {
     $$('[data-pt]').forEach(a => a.onclick = e => { e.preventDefault(); ftab = a.dataset.pt; draw(); });
-    $('#alarmBtn').onclick = () => {
+    $$('.b-alarm').forEach(b => b.onclick = () => {
       if (ss.get('al_' + team)) { toast('이미 알림 신청을 하셨습니다'); return; }
       modal(`<div class="m1">오픈 알림 신청</div><div class="f" style="text-align:left"><label for="nick">이름 또는 별명</label><input id="nick" maxlength="20" placeholder="예: 성신"></div>
         <div class="f" style="text-align:left"><label for="want">관심 있는 리워드</label><select id="want">${(d.rewards || []).map(r => `<option>${esc((r.badge && r.badge !== '사용 안함' ? r.badge + ' · ' : '') + r.name)}</option>`).join('')}</select></div>
@@ -286,7 +309,7 @@ function bindItem(site, team, d, draw) {
           modal(`<div class="m1">알림 신청이 완료되었습니다.</div><div class="m2">교육용 실습으로 실제 오픈 · 결제는 진행되지 않습니다.</div><button class="btn btn-line" data-close>닫기</button>`); }
         catch (e) { toast(e.message); $('#ok').disabled = false; }
       };
-    };
+    });
   }
 }
 
@@ -672,6 +695,7 @@ async function vAdmin() {
 
 /* ===== 길 찾기 ===== */
 function route() {
+  if (fixIO) { fixIO.disconnect(); fixIO = null; } document.body.classList.remove('hasfix');
   closeModal();
   const h = (location.hash || '#/').slice(1).split('/').filter(Boolean);
   isDirty = false;
