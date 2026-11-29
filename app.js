@@ -26,21 +26,24 @@ const SEC7 = [
 ];
 
 /* ===== 예시(하루온) ===== */
+const TXT7 = ['아침에 담은 커피, 점심까지\n아침 7:40, 출근길', '"하나 더 있으면 회사에 두고 쓸 텐데"\n커피 두 잔 들고 나가다 하나를 흘린 아침', '집에 하나, 회사에 하나\n하루온 텀블러 500ml · 색상 4종 · 색상을 각각 골라 2개 세트', '만드는 과정과 사용 장면\n공장 · 공정 사진, 보온 시험 성적서, 실제 사용 사진 — 있을 때만 넣기', '원하는 만큼 골라 담기\n첫 판매 2개 세트 53,900원(30세트 한정) · 기본 1개 29,900원 · 묶음 2개 세트 57,900원 · 한정 블루 2개 + 빨대 57,900원', '받아 보고 마음에 안 들면 7일 안에\n무료배송 · 받은 날부터 7일 안에 교환 · 환불', '지금 장바구니에 담아 두세요\n첫 판매 2개 세트 53,900원 · 30세트 한정'];
+const TXT7F = ['오픈 후 7일 안에 발송\n무료배송 · 받은 날부터 7일 안에 교환 · 환불', '지금 알림 신청하면 첫 판매 가격으로\n2개 세트 53,900원 · 30세트 한정'];
 const EX_STORE = {
   cat: '생활/건강 > 주방용품 > 텀블러', catShort: '리빙', name: '하루온 텀블러 500ml 보온 보냉 — 집 · 회사용 2개 세트', brand: '하루온 키친',
   price: 29900, disc: '', stock: 300, optType: '선택형 · 단독형', optName: '구성',
   options: [{ name: '첫 판매 가격 · 2개 세트 (30세트 한정)', add: 24000, stock: 30 }, { name: '기본 · 텀블러 1개', add: 0, stock: 90 }, { name: '묶음 · 2개 세트', add: 28000, stock: 25 }, { name: '한정 · 블루 2개 세트 + 빨대', add: 28000, stock: 50 }],
-  thumb: 'img/ex/thumb_ex.jpg', extra: [],
+  thumb: 'img/ex/thumb_ex2.jpg', extra: [],
   // 1~5구간은 두 사이트 공통, 안심 · 행동유도는 H-스토어용(s6 · s7)과 H-펀딩랩용(d6 · d7)을 따로
-  detail: SEC7.map((s, i) => ({ sec: s[0], url: 'img/ex/' + (i < 5 ? 'd' : 's') + (i + 1) + '.jpg', alt: ['아침에 담은 커피, 점심까지', '하나 더 있으면 회사에 두고 쓸 텐데', '집에 하나, 회사에 하나 — 2개 세트', '만드는 과정과 사용 장면', '첫 판매 2개 세트 53,900원 · 30세트 한정', '받아 보고 마음에 안 들면 7일 안에 교환 · 환불 · 무료배송', '지금 장바구니에 담아 두세요'][i] })),
+  // 사진은 글자 없이 · 문장은 사진 아래 글로(와디즈 스토리 가이드 · 네이버 검색) — 1~5구간은 두 사이트 공통, 안심 · 행동유도만 사이트별
+  detail: SEC7.map((s, i) => ({ sec: s[0], url: 'img/ex/' + (i < 5 ? 'p' + (i + 1) : 'q' + (i + 1)) + '.jpg', alt: TXT7[i] })),
   maker: '상품상세 참조', attr: '500ml · 스테인리스 · 4색', origin: '상품상세 참조', noticeGroup: '주방용품', notice: '상품상세 참조',
   shipFee: '무료', bundle: '가능', retFee: 3000, exFee: 6000, asInfo: '상품상세 참조', addonName: '텀블러 세척솔', addonPrice: 2900, review: '텍스트 리뷰 500원', tags: '텀블러, 보온텀블러, 커플텀블러, 회사텀블러', sellerCode: '하루온 키친 · 공급가 12,600', display: '전시중',
 };
 const EX_FUND = {
   consult: '사용 안 함',
-  adAgree: true, introType: '소개 사진', introPics: ['img/ex/thumb_ex.jpg'], openStory: '프로젝트 스토리 가져옴', type: '펀딩', projIntro: '- 집과 회사에 하나씩 두고 쓰도록 텀블러 2개를 한 세트로 처음 공개합니다.\n- 커피 두 잔을 들고 나가다 하나를 흘린 아침에서 시작했습니다.', agree: ['자사몰이나 다른 채널에서 한 번도 판매된 적 없는 리워드예요.', '배송이 완료되고 7일까지 와디즈에서만 리워드를 판매해요.'], goal: 7350000, bizType: '개인', shipType: '배송 있음', adult: '해당 없음',
-  title: '아침에 담은 커피, 점심까지 — 하루온 텀블러 2개 세트', thumb: 'img/ex/thumb_ex.jpg', intro: '아침에 담은 커피, 점심까지', cat: '홈 · 리빙', catShort: '리빙', tags: '텀블러, 보온텀블러, 회사텀블러',
-  story: SEC7.map((s, i) => ({ sec: s[0], url: 'img/ex/d' + (i + 1) + '.jpg', alt: i < 5 ? EX_STORE.detail[i].alt : ['오픈 후 7일 안에 발송 · 무료배송', '지금 알림 신청하면 첫 판매 가격으로'][i - 5] })),
+  adAgree: true, introType: '소개 사진', introPics: ['img/ex/p1.jpg'], openStory: '프로젝트 스토리 가져옴', type: '펀딩', projIntro: '- 집과 회사에 하나씩 두고 쓰도록 텀블러 2개를 한 세트로 처음 공개합니다.\n- 커피 두 잔을 들고 나가다 하나를 흘린 아침에서 시작했습니다.', agree: ['자사몰이나 다른 채널에서 한 번도 판매된 적 없는 리워드예요.', '배송이 완료되고 7일까지 와디즈에서만 리워드를 판매해요.'], goal: 7350000, bizType: '개인', shipType: '배송 있음', adult: '해당 없음',
+  title: '아침에 담은 커피, 점심까지 — 하루온 텀블러 2개 세트', thumb: 'img/ex/thumb_ex2.jpg', intro: '아침에 담은 커피, 점심까지', cat: '홈 · 리빙', catShort: '리빙', tags: '텀블러, 보온텀블러, 회사텀블러',
+  story: SEC7.map((s, i) => ({ sec: s[0], url: 'img/ex/p' + (i + 1) + '.jpg', alt: i < 5 ? TXT7[i] : TXT7F[i - 5] })),
   rewards: [
     { name: '2개 세트 · 첫 판매 가격', badge: '슈퍼얼리버드', price: 53900, disc: 5900, desc: '텀블러 2개 · 색상 각각 선택 · 먼저 신청한 고객만', limit: 30, opt: '세트 구성' },
     { name: '텀블러 1개', badge: '', price: 29900, disc: 0, desc: '색상 4종 중 선택', limit: 90, opt: '단일 옵션' },
@@ -188,7 +191,7 @@ function storeDetail(d, team, preview) {
 function detailImgs(list, team) {
   const L = (list || []).filter(x => x && x.url);
   if (!L.length) return `<div class="dimgs">${SEC7.map(s => `<div class="di slotimg"><p class="dk">${s[0]} 이미지</p><p class="ds">${esc(teamLabel(team))} 상세페이지 기획안의 '${s[0]}' 구간</p></div>`).join('')}</div>`;
-  return `<div class="dimgs real">${L.map(x => img(x.url, x.alt || x.sec)).join('')}</div>`;
+  return `<div class="dimgs real">${L.map(x => { const t = String(x.alt || '').split('\n'); return `<div class="dsec">${img(x.url, t[0] || x.sec)}${x.alt ? `<div class="dtxt"><p class="dh">${esc(t[0])}</p>${t.slice(1).map(l => `<p>${esc(l)}</p>`).join('')}</div>` : ''}</div>`; }).join('')}</div>`;
 }
 
 /* ===== 상세 — H-펀딩랩 ===== */
@@ -324,8 +327,8 @@ const STORE_SEC = [
   ['price', '판매가', [['price', 'number', '판매가', '판매 구성표의 기본 가격', 1, null, '판매 구성표'], ['disc', 'text', '즉시할인', '설정 안 하면 비워 둠 · 최저 판매가 아래로 내리지 않기']]],
   ['stock', '재고수량', [['stock', 'number', '재고수량', '옵션을 쓰면 옵션 재고 합계 · 가합의 수량과 같게', 1]]],
   ['opt', '옵션', [['optType', 'radio', '옵션 형태', '', 1, ['선택형 · 단독형', '선택형 · 조합형', '직접입력형']], ['optName', 'text', '옵션명', '예: 구성 · 옵션명은 최대 3개', 1], ['options', 'options', '옵션값', '판매 구성표 4단계 · 옵션가 = 그 구성 가격 − 판매가', 1, null, '판매 구성표']]],
-  ['img', '상품이미지', [['thumb', 'image', '대표이미지', '정사각형 · 직접 찍은 사진이나 업체 제공 사진만', 1], ['extra', 'images', '추가이미지(최대 9장)', '']]],
-  ['detail', '상세설명', [['detail', 'detail7', '상세 이미지 7구간', '11/30 기획안 · 12/7 최종 이미지 — 글은 이미지 안에 · 안심 · 행동유도는 H-스토어용(발송 · 교환 · 환불 / 장바구니 담기)', 1]]],
+  ['img', '상품이미지', [['thumb', 'image', '대표이미지', '정사각형 · 글자 · 로고 · 워터마크 없는 상품 사진 · 직접 찍은 사진이나 업체 제공 사진만', 1], ['extra', 'images', '추가이미지(최대 9장)', '']]],
+  ['detail', '상세설명', [['detail', 'detail7', '상세 이미지 7구간', '구간마다 사진 1장(글자 없이) + 글 — 11/30 기획안의 핵심 문장 · 가격 · 구성 · 배송 조건은 꼭 글로 · 안심 · 행동유도는 H-스토어용(발송 · 교환 · 환불 / 장바구니 담기)', 1]]],
   ['main', '상품주요정보', [['maker', 'text', '제조사', '모르면 상품상세 참조'], ['attr', 'text', '상품속성', '용량 · 재질 · 색상'], ['origin', 'text', '원산지', '모르면 상품상세 참조'], ['_kc', 'na', 'KC인증', '인증 대상이면 실제로는 꼭 입력']]],
   ['notice', '상품정보제공고시', [['noticeGroup', 'text', '상품군', '예: 주방용품 · 화장품 · 의류', 1], ['notice', 'text', '항목 입력', '예: 상품상세 참조로 전체 입력'], ['_as', 'na', 'A/S 책임자 · 전화번호', '']]],
   ['ship', '배송', [['shipFee', 'select', '배송비', '손익표 배송비는 판매자 부담이면 무료', 1, ['무료', '유료 3,000원', '조건부 무료']], ['bundle', 'select', '묶음배송', '', 0, ['가능', '불가']], ['_courier', 'na', '택배사 · 출고지 주소', '']]],
@@ -342,8 +345,8 @@ const EXTRA_SEC = [
   ['cat', '카테고리', [['catShort', 'select', '분류(목록 표시용)', '', 1, ['패션', '뷰티', '식품', '리빙', '잡화', '가전']]]],
   ['price', '판매가', [['price', 'number', '판매가', '추가 상품 약식 시트의 판매가', 1, null, '약식 시트']]],
   ['opt', '옵션', [['optName', 'text', '옵션명', '구성이 하나면 비워 둠'], ['options', 'options', '옵션값', '구성이 여러 개일 때만 · 옵션가 = 그 구성 가격 − 판매가']]],
-  ['img', '상품이미지', [['thumb', 'image', '대표이미지', '정사각형 · 직접 찍은 사진이나 업체 제공 사진만', 1]]],
-  ['detail', '상세설명', [['detail', 'detail3', '상세 이미지 1~3장', '약식 — 후킹 1장은 꼭 · 제품 소개 · 판매 구성은 있으면 · 글은 이미지 안에', 1]]],
+  ['img', '상품이미지', [['thumb', 'image', '대표이미지', '정사각형 · 글자 · 로고 · 워터마크 없는 상품 사진 · 직접 찍은 사진이나 업체 제공 사진만', 1]]],
+  ['detail', '상세설명', [['detail', 'detail3', '상세 이미지 1~3장', '약식 — 후킹은 꼭 · 제품 소개 · 판매 구성은 있으면 · 사진(글자 없이) + 글', 1]]],
   ['ship', '배송', [['shipFee', 'select', '배송비', '손익표 배송비는 판매자 부담이면 무료', 1, ['무료', '유료 3,000원', '조건부 무료']]]],
 ];
 // 와디즈 메이커 스튜디오 '작성 현황' 메뉴 순서(2026-11 확인): 서비스 요금 · 프로젝트 정보 · 스토리 · 리워드 · 정책 · 메이커 정보 → 오픈 예약하기
@@ -370,7 +373,7 @@ const FUND_SEC = [
     ['introPics', 'images', '소개 사진(최대 10장)', '800×480 픽셀 이상 · 리워드 특징이 드러나고 텍스트가 포함되지 않은 이미지', 1, null, null, ['introType', '소개 사진']],
     ['introVideo', 'text', '소개 영상 주소', '유튜브 주소 · 연습에서는 주소만 적음', 1, null, null, ['introType', '소개 영상']],
     ['intro', 'longtext', '프로젝트 요약', 'AI가 요약하거나 검색할 때 참고하는 글 · 핵심 단어로 매력적인 요약 메시지를', 1, [100, '요약을 입력해 주세요'], null, ['_storyOpen', true]],
-    ['story', 'detail7', '프로젝트 스토리 — 7구간', '11/30 상세페이지 기획안 → 이미지 — 글은 이미지 안에 · 안심 · 행동유도는 H-펀딩랩용(오픈 후 발송 일정 / 알림 신청)', 1, null, null, ['_storyOpen', true]],
+    ['story', 'detail7', '프로젝트 스토리 — 7구간', '이미지와 텍스트는 따로따로 — 구간마다 사진 1장(글자 없이) + 글 · 이미지 너비 740px 이상 · 움짤 속 글자 최소화 · 도서산간 배송비는 명확하게 · \'100%\' · \'무조건\' 등 금지 표현 주의 · 안심 · 행동유도는 H-펀딩랩용(오픈 후 발송 일정 / 알림 신청)', 1, null, null, ['_storyOpen', true]],
     ['openStory', 'openstory', '오픈예정 스토리', '오픈예정 스토리를 통해 사전에 프로젝트 매력을 살려 알림 신청자들을 모아보세요.', 1, null, null, ['_storyOpen', true]],
     ['tags', 'text', '검색용 태그(#)', '프로젝트가 더 잘 검색될 수 있도록 연관성이 높은 태그 · 최대 10개 · 쉼표로 나눔 · 예) 캠핑의자 → 캠핑', 1, null, null, ['_storyOpen', true]]]],
   ['reward', '리워드', [['rewards', 'rewards', '리워드', '판매 구성표 4단계 = 리워드 4개 · 단계 · 구성 · 가격 · 수량을 표와 같은 숫자로', 1, null, '판매 구성표']]],
@@ -416,7 +419,7 @@ function fieldHtml(f) {
     case 'detail7': {
       const D = type === 'detail3' ? SEC3 : SEC7; const nReq = type === 'detail3' ? 1 : 5;
       const list = v && v.length ? v : D.map(s => ({ sec: s[0], url: '', alt: '' }));
-      return `<div class="hint">${esc(help)}</div>${list.map((x, i) => `<div class="uprow">${x.url ? img(x.url, x.sec, 'upth upimg') : `<div class="upth">${i + 1}</div>`}<div class="f" style="flex:1;min-width:0"><label>${i + 1}. ${esc(x.sec)}${i < nReq ? '<span class="req">*</span>' : ''}${x.sec === '판매 구성' ? `<span class="from ${curSite === 'store' ? 'st' : ''}">판매 구성표</span>` : ''}</label><input type="file" accept="image/*" data-d7="${k}" data-n="${D.length}" data-i="${i}" data-w="860"><input data-d7alt="${k}" data-n="${D.length}" data-i="${i}" placeholder="이미지 설명(대체 텍스트) — 이 구간의 핵심 문장" value="${esc(x.alt || '')}"><div class="help">${esc((D[i] || [])[1] || '')}</div></div></div>`).join('')}<div class="help">가로폭은 모두 같게 · 휴대폰에서 글씨가 읽히는지 확인 · 직접 찍은 사진이나 업체 제공 사진만</div>`;
+      return `<div class="hint">${esc(help)}</div>${list.map((x, i) => `<div class="uprow">${x.url ? img(x.url, x.sec, 'upth upimg') : `<div class="upth">${i + 1}</div>`}<div class="f" style="flex:1;min-width:0"><label>${i + 1}. ${esc(x.sec)}${i < nReq ? '<span class="req">*</span>' : ''}${x.sec === '판매 구성' ? `<span class="from ${curSite === 'store' ? 'st' : ''}">판매 구성표</span>` : ''}</label><input type="file" accept="image/*" data-d7="${k}" data-n="${D.length}" data-i="${i}" data-w="860"><textarea data-d7alt="${k}" data-n="${D.length}" data-i="${i}" rows="2" style="min-height:0" placeholder="이 구간의 글 — 첫 줄 = 핵심 문장(굵게) · 둘째 줄부터 설명">${esc(x.alt || '')}</textarea><div class="help">${esc((D[i] || [])[1] || '')}</div></div></div>`).join('')}<div class="help">사진에는 글자를 넣지 않음 · 가로폭은 모두 같게 · 직접 찍은 사진이나 업체 제공 사진만 · 문장은 위 글 칸에(사진 아래에 글로 보임)</div>`;
     }
     case 'options': {
       const L = v && v.length ? v : [{ name: '', add: 0, stock: 0 }];
@@ -509,7 +512,7 @@ function missing(secs) {
   const miss = [];
   secs.forEach(([, title, fields]) => fields.forEach(f => {
     if (!f[4] || !shownReq(f)) return; const v = draft[f[0]];
-    const empty = f[1] === 'detail7' ? !((v || []).length >= 5 && v.slice(0, 5).every(x => x && x.url)) : f[1] === 'detail3' ? !((v || [])[0] || {}).url : f[1] === 'checks' ? (v || []).length < f[5].length : f[1] === 'options' || f[1] === 'rewards' ? !(v || []).length || (v || []).some(x => !x.name) : v === undefined || v === '' || (Array.isArray(v) && !v.length) || v === 0 && f[1] !== 'number';
+    const empty = f[1] === 'detail7' ? !((v || []).length >= 5 && v.slice(0, 5).every(x => x && x.url && x.alt)) : f[1] === 'detail3' ? !(((v || [])[0] || {}).url && ((v || [])[0] || {}).alt) : f[1] === 'checks' ? (v || []).length < f[5].length : f[1] === 'options' || f[1] === 'rewards' ? !(v || []).length || (v || []).some(x => !x.name) : v === undefined || v === '' || (Array.isArray(v) && !v.length) || v === 0 && f[1] !== 'number';
     if (empty) miss.push(title + ' · ' + f[2]);
   }));
   return miss;
