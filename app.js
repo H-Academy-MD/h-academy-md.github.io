@@ -32,7 +32,7 @@ const TXT7 = ['아침에 담은 커피, 점심까지\n아침 7:40, 출근길', '
 const TXT7F = ['오픈 후 7일 안에 발송\n무료배송 · 받은 날부터 7일 안에 교환 · 환불', '지금 알림 신청하면 첫 판매 가격으로\n2개 세트 53,900원 · 30세트 한정'];
 const EX_STORE = {
   cat: '생활/건강 > 주방용품 > 텀블러', catShort: '리빙', name: '하루온 텀블러 500ml 보온 보냉 — 둘이 쓰는 2개 세트', brand: '하루온 키친',
-  preorder: '설정함', preFrom: '2026-12-09', preTo: '2026-12-15', preAfter: '판매종료', shipEnd: '2027-01-15', price: 29900, discOn: '설정안함', vat: '과세상품', stock: 300, optUse: '설정함', optType: '단독형', optName: '구성', optDirect: '설정안함',
+  preorder: '설정안함', price: 29900, discOn: '설정안함', vat: '과세상품', stock: 300, optUse: '설정함', optType: '단독형', optName: '구성', optDirect: '설정안함',
   options: [{ name: '첫 판매 가격 · 둘이 쓰는 2개 세트 (30세트 한정)', add: 24000, stock: 30 }, { name: '기본 · 텀블러 1개', add: 0, stock: 90 }, { name: '묶음 · 2개 세트', add: 28000, stock: 25 }, { name: '한정 · 블루 2개 세트 + 빨대', add: 28000, stock: 50 }],
   thumb: 'img/ex/thumb_ex2.jpg', extra: [],
   // 1~5구간은 두 사이트 공통, 안심 · 행동유도는 H-스토어용(s6 · s7)과 H-펀딩랩용(d6 · d7)을 따로
@@ -343,10 +343,10 @@ const NA = '<span class="tag">연습에서는 입력 안 함</span>';
 // 스마트스토어 상품 등록 메뉴 순서(2026-11 사용자 화면으로 확인): 카테고리 · 예약구매 · 상품명 · 판매가 · N배송 · 재고수량 · 옵션 · 상품이미지/동영상 · 상세설명 · 상품 주요정보 · 사이즈 · 상품정보제공고시 · 배송 · 반품/교환 · A/S, 특이사항 · 추가상품 · 구매/리뷰 혜택 조건 (+ 검색설정 · 판매자코드 · 노출 채널)
 const STORE_SEC = [
   ['cat', '카테고리', [['cat', 'text', '카테고리', '카테고리명 검색 — 최종 카테고리까지 · 예: 생활/건강 > 주방용품 > 텀블러 · 상품과 맞지 않는 카테고리에 등록하면 강제 이동되거나 판매중지 · 판매금지될 수 있음', 1], ['catShort', 'select', '분류(H-스토어 목록 표시용)', '연습 사이트에만 있는 칸', 1, ['패션', '뷰티', '식품', '리빙', '잡화', '가전']]]],
-  ['pre', '예약구매', [['preorder', 'radio', '예약구매', '연습에서는 설정함 — 업체 합의(12/16) 뒤 생산 · 입고하므로 주문을 먼저 받고 정한 날짜에 발송 · 주문기간 중 마감일 · 발송기간을 바꿔도 이미 받은 주문은 처음 기간이 유지됨', 1, ['설정함', '설정안함']],
-    ['preFrom', 'date', '주문기간 — 시작', '예: 12/9 공개일', 1, null, null, ['preorder', '설정함']], ['preTo', 'date', '주문기간 — 마감', '예: 12/15 집계일', 1, null, null, ['preorder', '설정함']],
+  ['pre', '예약구매', [['preorder', 'radio', '예약구매', '연습에서는 설정안함 — 예약구매는 실제로 입고 전에 팔 때 쓰는 기능(주문을 먼저 받고 정한 날짜에 발송) · 주문기간 중 마감일 · 발송기간을 바꿔도 이미 받은 주문은 처음 기간이 유지됨', 1, ['설정함', '설정안함']],
+    ['preFrom', 'date', '주문기간 — 시작', '', 1, null, null, ['preorder', '설정함']], ['preTo', 'date', '주문기간 — 마감', '', 1, null, null, ['preorder', '설정함']],
     ['preAfter', 'radio', '예약구매 기간 종료 후 상품 판매 상태', '판매 중을 고르면 주문기간이 끝난 뒤 일반 상품으로 판매 중 상태가 됨', 1, ['판매종료', '판매 중'], null, ['preorder', '설정함']],
-    ['shipStart', 'date', '발송시작일', '', 0, null, null, ['preorder', '설정함']], ['shipEnd', 'date', '발송완료일', '이 날짜까지 모든 예약 주문을 발송 · 업체와 합의한 납기 + 택배 2~3일로 계산', 1, null, null, ['preorder', '설정함']],
+    ['shipStart', 'date', '발송시작일', '', 0, null, null, ['preorder', '설정함']], ['shipEnd', 'date', '발송완료일', '이 날짜까지 모든 예약 주문을 발송', 1, null, null, ['preorder', '설정함']],
     ['gift', 'text', '사은품', '예: 세척솔 1개 증정 · 없으면 비워 둠'], ['_giftImg', 'na', '사은품이미지(0/3)', '권장 500×500 · 사은품 이미지에는 제품과 관련 없거나 글자가 든 이미지를 등록할 수 없음']]],
   ['name', '상품명', [['name', 'text', '상품명', '검색 SEO 가이드에 맞게 — 브랜드 + 상품 + 특징 + 구성 · 30자 안팎 · 같은 단어 반복 · 특수문자 · 홍보 문구 넣지 않기', 1]]],
   ['price', '판매가', [['price', 'number', '판매가', '판매 구성표의 기본 가격 · 허위 · 과장 정가 표시는 표시광고법 위반', 1, null, '판매 구성표'],
@@ -559,7 +559,6 @@ function missing(secs) {
     if (!f[4] || !shownReq(f)) return; const v = draft[f[0]];
     const empty = f[1] === 'detail7' ? !((v || []).length >= 5 && v.slice(0, 5).every(x => x && x.url && x.alt)) : f[1] === 'detail3' ? !(((v || [])[0] || {}).url && ((v || [])[0] || {}).alt) : f[1] === 'checks' ? (v || []).length < f[5].length : f[1] === 'options' || f[1] === 'rewards' ? !(v || []).length || (v || []).some(x => !x.name) : v === undefined || v === '' || (Array.isArray(v) && !v.length) || v === 0 && f[1] !== 'number';
     if (empty) miss.push(title + ' · ' + f[2]);
-    else if (f[0] === 'preorder' && v !== '설정함') miss.push(title + ' · 연습에서는 \'설정함\'으로');
   }));
   return miss;
 }
