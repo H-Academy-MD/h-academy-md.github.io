@@ -8,7 +8,9 @@
  * 비밀번호는 시트 '설정' 탭에서 바꿀 수 있음(코드에는 비밀번호가 없음).
  */
 
-const TEAMS = ['ex', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
+const MAIN = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
+// 추가 상품(시간 남는 조 · H-스토어만 · 조마다 2개): 1a · 1b … 9a · 9b — 등록한 조만 시트에 줄이 생김
+const TEAMS = ['ex'].concat(MAIN, MAIN.reduce((a, t) => a.concat([t + 'a', t + 'b']), []));
 const SHEETS = {
   set: ['설정', ['항목', '값', '설명']],
   item: ['상품', ['조', '사이트', '상태', '작성본', '공개본', '고칠 곳', '수정 시각', '공개 시각']],
@@ -65,24 +67,24 @@ function route_(p) {
   const a = p.action;
   // 누구나 (지인 포함)
   if (a === 'list') return { ok: true, items: listPublic_(p.site) };
-  if (a === 'item') return { ok: true, item: getPublic_(p.team, p.site) };
-  if (a === 'visit') { add_('visit', [now_(), team_(p.team), site_(p.site), ch_(p.ch)]); return { ok: true }; }
+  if (a === 'item') return { ok: true, item: getPublic_(ts_(p.team, p.site), p.site) };
+  if (a === 'visit') { add_('visit', [now_(), ts_(p.team, p.site), site_(p.site), ch_(p.ch)]); return { ok: true }; }
   if (a === 'alarm') {
-    add_('alarm', [now_(), team_(p.team), clip_(p.nick, 20), clip_(p.want, 60), ch_(p.ch)]);
+    add_('alarm', [now_(), ts_(p.team, 'fund'), clip_(p.nick, 20), clip_(p.want, 60), ch_(p.ch)]);
     return { ok: true, count: count_('alarm', team_(p.team)) };
   }
   if (a === 'cart') { add_('cart', [now_(), team_(p.team), clip_(p.option, 60), Math.max(1, Math.min(99, +p.qty || 1)), clip_(p.addon, 40), ch_(p.ch)]); return { ok: true }; }
   // 수강생 (반 비밀번호)
   if (a === 'login') return login_(p.pw, 'CLASS_PW', 'c');
-  if (a === 'load') { need_(p.token, 'c'); return { ok: true, row: rowOf_(team_(p.team), site_(p.site)) }; }
+  if (a === 'load') { need_(p.token, 'c'); return { ok: true, row: rowOf_(ts_(p.team, p.site), site_(p.site)) }; }
   if (a === 'mine') { need_(p.token, 'c'); return { ok: true, mine: mine_(team_(p.team)) }; }
-  if (a === 'save') { need_(p.token, 'c'); return save_(team_(p.team), site_(p.site), p.data, false); }
-  if (a === 'submit') { need_(p.token, 'c'); return save_(team_(p.team), site_(p.site), p.data, true); }
+  if (a === 'save') { need_(p.token, 'c'); return save_(ts_(p.team, p.site), site_(p.site), p.data, false); }
+  if (a === 'submit') { need_(p.token, 'c'); return save_(ts_(p.team, p.site), site_(p.site), p.data, true); }
   if (a === 'upload') { need_(p.token, 'c'); return upload_(team_(p.team), p.name, p.mime, p.b64); }
   // 강사 (강사 비밀번호)
   if (a === 'adminLogin') return login_(p.pw, 'ADMIN_PW', 'a');
   if (a === 'adminList') { need_(p.token, 'a'); return { ok: true, rows: adminRows_(), stats: stats_() }; }
-  if (a === 'adminSet') { need_(p.token, 'a'); return adminSet_(team_(p.team), site_(p.site), p.status, p.note); }
+  if (a === 'adminSet') { need_(p.token, 'a'); return adminSet_(ts_(p.team, p.site), site_(p.site), p.status, p.note); }
   if (a === 'ping') return { ok: true, time: now_() };
   throw new Error('알 수 없는 요청');
 }
@@ -149,7 +151,8 @@ function listPublic_(site) {
       alarms: site === 'fund' ? count_('alarm', team) : 0,
     });
   }
-  out.sort((a, b) => (a.team === 'ex' ? -1 : b.team === 'ex' ? 1 : +a.team - +b.team));
+  out.forEach(o => { o.extra = isExtra_(o.team); });
+  out.sort((a, b) => order_(a.team) - order_(b.team));
   return out;
 }
 function getPublic_(team, site) {
@@ -160,10 +163,12 @@ function getPublic_(team, site) {
   return d;
 }
 function mine_(team) {
+  const st = stats_();
   return {
     store: rowOf_(team, 'store').status, fund: rowOf_(team, 'fund').status,
     noteStore: rowOf_(team, 'store').note, noteFund: rowOf_(team, 'fund').note,
-    stats: stats_()[team] || {},
+    stats: st[team] || {},
+    extras: team === 'ex' || isExtra_(team) ? [] : ['a', 'b'].map(x => { const r = peek_(team + x); return { id: team + x, status: r ? r[2] : '작성 전', note: r ? r[5] : '', name: r && parse_(r[3]) ? parse_(r[3]).name || '' : '', stats: st[team + x] || {} }; }),
   };
 }
 
@@ -226,5 +231,9 @@ function parse_(s) { if (!s) return null; try { return JSON.parse(s); } catch (e
 function now_() { return Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm:ss'); }
 function clip_(s, n) { return String(s || '').replace(/[\r\n\t]/g, ' ').slice(0, n); }
 function team_(t) { t = String(t || ''); if (TEAMS.indexOf(t) < 0) throw new Error('조 번호가 맞지 않습니다'); return t; }
+function isExtra_(t) { return /^[1-9][ab]$/.test(String(t)); }
+function ts_(t, s) { t = team_(t); if (isExtra_(t) && s !== 'store') throw new Error('추가 상품은 H-스토어만 올립니다'); return t; }
+function order_(t) { t = String(t); return t === 'ex' ? -1 : parseInt(t, 10) * 10 + (t.slice(-1) === 'a' ? 1 : t.slice(-1) === 'b' ? 2 : 0); }
+function peek_(team) { const v = rows_(); for (let i = 1; i < v.length; i++) if (String(v[i][0]) === team && v[i][1] === 'store') return v[i]; return null; }
 function site_(s) { if (s !== 'store' && s !== 'fund') throw new Error('사이트 이름이 맞지 않습니다'); return s; }
 function ch_(c) { c = String(c || '').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 20); return c || '직접'; }
