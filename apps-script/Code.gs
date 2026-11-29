@@ -149,7 +149,7 @@ function listPublic_(site) {
     const d = parse_(v[i][4]); const team = String(v[i][0]);
     out.push({
       team: team, title: site === 'store' ? d.name : d.title, brand: d.brand || d.maker || '',
-      price: site === 'store' ? +d.price || 0 : 0, thumb: d.thumb || '', cat: d.catShort || '',
+      price: site === 'store' ? Math.max(0, (+d.price || 0) - (d.discOn === '설정함' ? +d.disc || 0 : 0)) : 0, thumb: d.thumb || '', cat: d.catShort || '',
       alarms: site === 'fund' ? nAlarm[team] || 0 : 0, carts: site === 'store' ? nCart[team] || 0 : 0,
     });
   }

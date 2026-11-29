@@ -32,14 +32,14 @@ const TXT7 = ['아침에 담은 커피, 점심까지\n아침 7:40, 출근길', '
 const TXT7F = ['오픈 후 7일 안에 발송\n무료배송 · 받은 날부터 7일 안에 교환 · 환불', '지금 알림 신청하면 첫 판매 가격으로\n2개 세트 53,900원 · 30세트 한정'];
 const EX_STORE = {
   cat: '생활/건강 > 주방용품 > 텀블러', catShort: '리빙', name: '하루온 텀블러 500ml 보온 보냉 — 둘이 쓰는 2개 세트', brand: '하루온 키친',
-  price: 29900, disc: '', stock: 300, optType: '선택형 · 단독형', optName: '구성',
+  preorder: '설정안함', price: 29900, discOn: '설정안함', vat: '과세상품', stock: 300, optUse: '설정함', optType: '단독형', optName: '구성', optDirect: '설정안함',
   options: [{ name: '첫 판매 가격 · 둘이 쓰는 2개 세트 (30세트 한정)', add: 24000, stock: 30 }, { name: '기본 · 텀블러 1개', add: 0, stock: 90 }, { name: '묶음 · 2개 세트', add: 28000, stock: 25 }, { name: '한정 · 블루 2개 세트 + 빨대', add: 28000, stock: 50 }],
   thumb: 'img/ex/thumb_ex2.jpg', extra: [],
   // 1~5구간은 두 사이트 공통, 안심 · 행동유도는 H-스토어용(s6 · s7)과 H-펀딩랩용(d6 · d7)을 따로
   // 사진은 글자 없이 · 문장은 사진 아래 글로(와디즈 스토리 가이드 · 네이버 검색) — 1~5구간은 두 사이트 공통, 안심 · 행동유도만 사이트별
   detail: SEC7.map((s, i) => ({ sec: s[0], url: 'img/ex/' + (i < 5 ? 'p' + (i + 1) : 'q' + (i + 1)) + '.jpg', alt: TXT7[i], video: i === 3 ? 'img/ex/leak.mp4' : '' })),
-  maker: '상품상세 참조', attr: '500ml · 스테인리스 · 4색', origin: '상품상세 참조', noticeGroup: '주방용품', notice: '상품상세 참조',
-  shipFee: '무료', bundle: '가능', retFee: 3000, exFee: 6000, asInfo: '상품상세 참조', addonName: '텀블러 세척솔', addonPrice: 2900, review: '텍스트 리뷰 500원', tags: '텀블러, 보온텀블러, 커플텀블러, 텀블러세트', sellerCode: '하루온 키친 · 공급가 12,600', display: '전시중',
+  maker: '상품상세 참조', attr: '500ml · 스테인리스 · 4색', kc: 'KC인증 없음', origin: '상품상세 참조', cond: '신상품', adultBuy: '가능', noticeGroup: '주방용품', notice: '상품상세 참조',
+  bundle: '가능', shipFee: '무료', island: '설정안함', retFee: 3000, exFee: 6000, asInfo: '상품상세 참조', addonName: '텀블러 세척솔', addonPrice: 2900, review: '텍스트 리뷰 500원', tags: '텀블러, 보온텀블러, 커플텀블러, 텀블러세트', sellerCode: '하루온 키친 · 공급가 12,600', display: '전시중',
 };
 const EX_FUND = {
   consult: '사용 안 함',
@@ -180,7 +180,10 @@ let cartSel = { opt: -1, qty: 1, add: false, wish: false };
 function storeDetail(d, team, preview) {
   const opts = d.options || [];
   const o = opts[cartSel.opt];
-  const tot = (o ? (num(d.price) + num(o.add)) * cartSel.qty : 0) + (cartSel.add ? num(d.addonPrice) : 0);
+  const dc = d.discOn === '설정함' ? Math.min(num(d.disc), num(d.price)) : 0, P = num(d.price) - dc;
+  const md = x => x ? x.slice(5).replace('-', '/') : '';
+  const pre = d.preorder === '설정함' ? `예약구매 · 주문기간 ${md(d.preFrom)}~${md(d.preTo)} · ${d.shipStart ? md(d.shipStart) + '~' : ''}${md(d.shipEnd)}까지 발송` : '';
+  const tot = (o ? (P + num(o.add)) * cartSel.qty : 0) + (cartSel.add ? num(d.addonPrice) : 0);
   const shipTxt = d.shipFee === '무료' || !d.shipFee ? '무료배송' : '배송비 ' + esc(d.shipFee);
   return `${preview ? '' : storeBar()}${preview ? '' : `<div class="crumb"><a class="back" href="#/">← 메인</a> · <a class="back" href="#/store">전체 상품</a></div>`}
   <div class="two">
@@ -189,18 +192,20 @@ function storeDetail(d, team, preview) {
       <p class="soon">${isExtra(team) ? '추가 상품 · 업체 미정(연습)' : '판매 예정 — 업체 합의 후 판매 시작'}</p>
       <div class="meta">${esc(d.brand || '')}</div>
       <h1 style="font-size:22px">${esc(d.name || '(상품명)')}</h1>
-      <div class="big num">${won(d.price)}</div>
-      <div class="meta">${shipTxt}${d.review ? ' · 리뷰 혜택: ' + esc(d.review) : ''}</div>
+      ${dc ? `<div class="meta"><s class="num">${won(d.price)}</s> <b style="color:#e8392f">${Math.round(dc / num(d.price) * 100)}%</b></div>` : ''}<div class="big num">${won(P)}</div>
+      ${pre ? `<div class="meta"><b>${esc(pre)}</b></div>` : ''}
+      <div class="meta">${shipTxt}${d.review ? ' · 리뷰 혜택: ' + esc(d.review) : ''}${num(d.minQty) > 1 ? ' · 최소 ' + num(d.minQty) + '개부터' : ''}</div>
+      ${d.gift ? `<div class="meta">사은품 · ${esc(d.gift)}</div>` : ''}
       ${opts.length ? `<div class="f"><label for="opt">${esc(d.optName || '옵션')} 선택</label><select id="opt"><option value="-1">선택하세요</option>${opts.map((x, i) => `<option value="${i}" ${i === cartSel.opt ? 'selected' : ''}>${esc(x.name)} (${num(x.add) ? (num(x.add) > 0 ? '+' : '') + num(x.add).toLocaleString('ko-KR') + '원' : '기본'})</option>`).join('')}</select></div>` : ''}
-      ${o ? `<div class="rw"><div class="t"><span>${esc(o.name)}</span><span class="num">${won((num(d.price) + num(o.add)) * cartSel.qty)}</span></div><div style="display:flex;justify-content:flex-end"><div class="qty"><button id="qm" aria-label="수량 줄이기">−</button><span class="num">${cartSel.qty}</span><button id="qp" aria-label="수량 늘리기">+</button></div></div></div>` : ''}
+      ${o ? `<div class="rw"><div class="t"><span>${esc(o.name)}</span><span class="num">${won((P + num(o.add)) * cartSel.qty)}</span></div><div style="display:flex;justify-content:flex-end"><div class="qty"><button id="qm" aria-label="수량 줄이기">−</button><span class="num">${cartSel.qty}</span><button id="qp" aria-label="수량 늘리기">+</button></div></div></div>` : ''}
       ${d.addonName ? `<label class="chk"><input type="checkbox" id="addp" ${cartSel.add ? 'checked' : ''}> 추가상품 · ${esc(d.addonName)} (+${won(d.addonPrice)})</label>` : ''}
       ${tot ? `<div class="tot"><span>총 상품 금액</span><span class="num">${won(tot)}</span></div>` : ''}
       <div class="mbar"><div style="display:grid;grid-template-columns:56px 1fr;gap:10px"><button class="btn btn-line" id="wish" aria-label="찜하기" style="padding:0">${cartSel.wish ? '♥' : '♡'}</button><button class="btn btn-store" id="cart" ${preview ? 'disabled' : ''}>장바구니 담기</button></div></div>
     </div>
   </div>
-  <div class="sec story"><h2>상세정보</h2>${detailImgs(d.detail, team)}</div>
+  <div class="sec story"><h2>상세정보</h2>${ytId(d.video) ? `<div class="dimgs real"><div class="dsec">${ytFrame(d.video, d.videoTitle || d.name)}${d.videoTitle ? `<div class="dtxt"><p>${esc(d.videoTitle)}</p></div>` : ''}</div></div>` : ''}${detailImgs(d.detail, team)}</div>
   <div class="sec"><h2>상품정보 제공고시</h2><div class="kv"><div>품명 · 모델명</div><div>${esc(d.name || '')}</div><div>상품군</div><div>${esc(d.noticeGroup || '')}</div><div>제조사</div><div>${esc(d.maker || '상품상세 참조')}</div><div>원산지</div><div>${esc(d.origin || '상품상세 참조')}</div><div>A/S 안내</div><div>${esc(d.asInfo || '상품상세 참조')}</div></div></div>
-  <div class="sec"><h2>배송 · 교환 · 반품</h2><div class="kv"><div>배송비</div><div>${esc(d.shipFee || '무료')}</div><div>반품 배송비(편도)</div><div>${d.retFee ? won(d.retFee) : '상품상세 참조'}</div><div>교환 배송비(왕복)</div><div>${d.exFee ? won(d.exFee) : '상품상세 참조'}</div></div></div>`;
+  <div class="sec"><h2>배송 · 교환 · 반품</h2><div class="kv"><div>배송비</div><div>${esc(d.shipFee || '무료')}</div><div>반품 배송비(편도)</div><div>${d.retFee ? won(d.retFee) : '상품상세 참조'}</div><div>교환 배송비(왕복)</div><div>${d.exFee ? won(d.exFee) : '상품상세 참조'}</div>${d.sellerNote ? `<div>판매자 특이사항</div><div>${esc(d.sellerNote)}</div>` : ''}</div></div>`;
 }
 function detailImgs(list, team) {
   const L = (list || []).filter(x => x && (x.url || ytId(x.video)));
@@ -335,21 +340,40 @@ const pill = s => s === '공개' ? 'p-ok' : /심사|고칠/.test(s) ? 'p-warn' :
 
 /* ===== 등록 양식 (스마트스토어 · 와디즈 순서) ===== */
 const NA = '<span class="tag">연습에서는 입력 안 함</span>';
+// 스마트스토어 상품 등록 메뉴 순서(2026-11 사용자 화면으로 확인): 카테고리 · 예약구매 · 상품명 · 판매가 · N배송 · 재고수량 · 옵션 · 상품이미지/동영상 · 상세설명 · 상품 주요정보 · 사이즈 · 상품정보제공고시 · 배송 · 반품/교환 · A/S, 특이사항 · 추가상품 · 구매/리뷰 혜택 조건 (+ 검색설정 · 판매자코드 · 노출 채널)
 const STORE_SEC = [
-  ['cat', '카테고리', [['cat', 'text', '카테고리', '예: 생활/건강 > 주방용품 > 텀블러 · 스마트스토어 카테고리 이름 그대로', 1], ['catShort', 'select', '분류(목록 표시용)', '', 1, ['패션', '뷰티', '식품', '리빙', '잡화', '가전']]]],
-  ['name', '상품명', [['name', 'text', '상품명', '브랜드 + 상품 + 특징 + 구성 · 30자 안팎', 1], ['brand', 'text', '브랜드명', '조가 정한 브랜드명', 1]]],
-  ['price', '판매가', [['price', 'number', '판매가', '판매 구성표의 기본 가격', 1, null, '판매 구성표'], ['disc', 'text', '즉시할인', '설정 안 하면 비워 둠 · 최저 판매가 아래로 내리지 않기']]],
-  ['stock', '재고수량', [['stock', 'number', '재고수량', '옵션을 쓰면 옵션 재고 합계 · 가합의 수량과 같게', 1]]],
-  ['opt', '옵션', [['optType', 'radio', '옵션 형태', '', 1, ['선택형 · 단독형', '선택형 · 조합형', '직접입력형']], ['optName', 'text', '옵션명', '예: 구성 · 옵션명은 최대 3개', 1], ['options', 'options', '옵션값', '판매 구성표 4단계 · 옵션가 = 그 구성 가격 − 판매가', 1, null, '판매 구성표']]],
-  ['img', '상품이미지', [['thumb', 'image', '대표이미지', '정사각형 · 글자 · 로고 · 워터마크 없는 상품 사진 · 직접 찍은 사진이나 업체 제공 사진만', 1], ['extra', 'images', '추가이미지(최대 9장)', '']]],
-  ['detail', '상세설명', [['detail', 'detail7', '상세 이미지 7구간', '구간마다 사진 1장(글자 없이) + 글 — 11/30 기획안의 핵심 문장 · 가격 · 구성 · 배송 조건은 꼭 글로 · 안심 · 행동유도는 H-스토어용(발송 · 교환 · 환불 / 장바구니 담기)', 1]]],
-  ['main', '상품주요정보', [['maker', 'text', '제조사', '모르면 상품상세 참조'], ['attr', 'text', '상품속성', '용량 · 재질 · 색상'], ['origin', 'text', '원산지', '모르면 상품상세 참조'], ['_kc', 'na', 'KC인증', '인증 대상이면 실제로는 꼭 입력']]],
-  ['notice', '상품정보제공고시', [['noticeGroup', 'text', '상품군', '예: 주방용품 · 화장품 · 의류', 1], ['notice', 'text', '항목 입력', '예: 상품상세 참조로 전체 입력'], ['_as', 'na', 'A/S 책임자 · 전화번호', '']]],
-  ['ship', '배송', [['shipFee', 'select', '배송비', '손익표 배송비는 판매자 부담이면 무료', 1, ['무료', '유료 3,000원', '조건부 무료']], ['bundle', 'select', '묶음배송', '', 0, ['가능', '불가']], ['_courier', 'na', '택배사 · 출고지 주소', '']]],
-  ['ret', '반품/교환', [['retFee', 'number', '반품배송비(편도)', ''], ['exFee', 'number', '교환배송비(왕복)', ''], ['_retaddr', 'na', '반품/교환지 주소', '']]],
-  ['as', 'A/S, 특이사항', [['asInfo', 'text', 'A/S 안내', '예: 상품상세 참조'], ['_astel', 'na', 'A/S 전화번호', '']]],
-  ['addon', '추가상품', [['addonName', 'text', '추가상품명', '없으면 비워 둠'], ['addonPrice', 'number', '추가상품 판매가', '']]],
-  ['benefit', '구매/혜택 조건', [['review', 'text', '리뷰 포인트', '예: 텍스트 리뷰 500원 — 판매자 부담']]],
+  ['cat', '카테고리', [['cat', 'text', '카테고리', '카테고리명 검색 — 최종 카테고리까지 · 예: 생활/건강 > 주방용품 > 텀블러 · 상품과 맞지 않는 카테고리에 등록하면 강제 이동되거나 판매중지 · 판매금지될 수 있음', 1], ['catShort', 'select', '분류(H-스토어 목록 표시용)', '연습 사이트에만 있는 칸', 1, ['패션', '뷰티', '식품', '리빙', '잡화', '가전']]]],
+  ['pre', '예약구매', [['preorder', 'radio', '예약구매', '아직 입고 전인 상품을 주문기간 동안 먼저 받고 정한 날짜에 발송 · 주문기간 중 마감일 · 발송기간을 바꿔도 이미 받은 주문은 처음 기간이 유지됨', 1, ['설정함', '설정안함']],
+    ['preFrom', 'date', '주문기간 — 시작', '', 1, null, null, ['preorder', '설정함']], ['preTo', 'date', '주문기간 — 마감', '', 1, null, null, ['preorder', '설정함']],
+    ['preAfter', 'radio', '예약구매 기간 종료 후 상품 판매 상태', '판매 중을 고르면 주문기간이 끝난 뒤 일반 상품으로 판매 중 상태가 됨', 1, ['판매종료', '판매 중'], null, ['preorder', '설정함']],
+    ['shipStart', 'date', '발송시작일', '', 0, null, null, ['preorder', '설정함']], ['shipEnd', 'date', '발송완료일', '이 날짜까지 모든 예약 주문을 발송', 1, null, null, ['preorder', '설정함']],
+    ['gift', 'text', '사은품', '예: 세척솔 1개 증정 · 없으면 비워 둠'], ['_giftImg', 'na', '사은품이미지(0/3)', '권장 500×500 · 사은품 이미지에는 제품과 관련 없거나 글자가 든 이미지를 등록할 수 없음']]],
+  ['name', '상품명', [['name', 'text', '상품명', '검색 SEO 가이드에 맞게 — 브랜드 + 상품 + 특징 + 구성 · 30자 안팎 · 같은 단어 반복 · 특수문자 · 홍보 문구 넣지 않기', 1]]],
+  ['price', '판매가', [['price', 'number', '판매가', '판매 구성표의 기본 가격 · 허위 · 과장 정가 표시는 표시광고법 위반', 1, null, '판매 구성표'],
+    ['discOn', 'radio', '즉시할인', '', 0, ['설정함', '설정안함']], ['disc', 'number', '할인 금액(원)', '판매가에서 바로 빼는 금액 · 최저 판매가 아래로 내리지 않기', 1, null, null, ['discOn', '설정함']],
+    ['vat', 'radio', '부가세', '공산품은 대부분 과세상품 · 가공하지 않은 농축수산물 등은 면세', 1, ['과세상품', '면세상품', '영세상품']], ['_tariff', 'na', '관부가세', '해외 구매대행 상품만 — 국내 상품은 부과 대상 아님']]],
+  ['fbn', 'N배송으로 판매하기', [['_fbn', 'na', '네이버 풀필먼트', '네이버 물류센터에 맡겨 보관 · 포장 · 배송 — N배송 FBN 신청 후 이용']]],
+  ['stock', '재고수량', [['stock', 'number', '재고수량', '옵션 재고수량을 쓰면 옵션 재고 합계로 자동 입력 · 가합의 수량과 같게', 1]]],
+  ['opt', '옵션', [['optUse', 'radio', '선택형', '', 1, ['설정함', '설정안함']], ['_optInput', 'na', '옵션 입력방식', '직접 입력하기'],
+    ['optType', 'radio', '옵션 구성타입', '단독형 = 옵션 하나만 고름 · 조합형 = 옵션별 재고수량이나 옵션가를 따로 정할 때', 1, ['단독형', '조합형'], null, ['optUse', '설정함']],
+    ['optName', 'text', '옵션명', '예: 구성 · 옵션명 개수는 1~3개', 1, null, null, ['optUse', '설정함']],
+    ['options', 'options', '옵션목록(옵션값 · 옵션가 · 재고수량)', '판매 구성표 4단계 · 옵션가 = 그 구성 가격 − 판매가 · 옵션가 0원인 옵션이 모두 품절되면 상품이 품절로 바뀜', 1, null, '판매 구성표', ['optUse', '설정함']],
+    ['optDirect', 'radio', '직접입력형', '고객이 글자를 직접 써넣는 옵션(각인 문구 등)', 0, ['설정함', '설정안함']]]],
+  ['img', '상품이미지/동영상', [['thumb', 'image', '대표이미지', '권장 1000×1000 · 정사각형 · 글자 · 로고 · 워터마크 없는 상품 사진 · 직접 찍은 사진이나 업체 제공 사진만', 1], ['extra', 'images', '추가이미지(0/9)', '권장 1000×1000 · 최대 9장'],
+    ['video', 'text', '동영상', '(선택) 유튜브 주소 · 권장 길이 최대 1분 · 상세정보 맨 위에서 재생 — 실제 스마트스토어는 파일을 올리면 10초 GIF가 자동으로 만들어짐'], ['videoTitle', 'longtext', '동영상 타이틀', '동영상을 넣을 때만 · 상품 상세 및 통합 검색 노출 때 쓰는 문구 · 상품과 관련 없는 내용은 판매금지될 수 있음', 0, [20, '']]]],
+  ['detail', '상세설명', [['detail', 'detail7', '상세설명 — 7구간', '구간마다 사진 1장(글자 없이) + 글 — 11/30 기획안의 핵심 문장 · 가격 · 구성 · 배송 조건은 꼭 글로 · 안심 · 행동유도는 H-스토어용(발송 · 교환 · 환불 / 장바구니 담기) · 개인정보(전화번호 · 이메일) · 외부 링크 넣지 않기', 1]]],
+  ['main', '상품 주요정보', [['_model', 'na', '모델명', '카탈로그 찾기 — 가격비교 상품만'], ['brand', 'text', '브랜드', '조가 정한 브랜드명', 1], ['maker', 'text', '제조사', '모르면 상품상세 참조'], ['attr', 'text', '상품속성', '용량 · 재질 · 색상 — 주요 속성 위주로(많이 고르면 검색 노출이 안 됨)'],
+    ['kc', 'radio', 'KC인증', '인증 대상인데 인증 없이 팔면 3년 이하 징역 또는 3천만 원 이하 벌금(전기생활용품안전법) · 대상 여부는 국가기술표준원 · 제품안전정보센터에서 확인 · 어린이제품은 꼭', 0, ['KC인증 있음', 'KC인증 없음']], ['_cert', 'na', '인증정보 · 인증기관 · 인증번호', ''],
+    ['origin', 'text', '원산지', '예: 국산 · 중국 · 수입산 — 모르면 상품상세 참조', 1], ['cond', 'radio', '상품상태', '중고 · 리퍼 · 전시 상품은 중고상품으로', 1, ['신상품', '중고상품']],
+    ['_mfg', 'na', '맞춤제작 · 제조일자 · 유효일자', ''], ['adultBuy', 'radio', '미성년자 구매', '주류 · 성인용품 등은 불가', 1, ['가능', '불가능']]]],
+  ['size', '사이즈', [['_size', 'na', '사이즈 · 사이즈 분류 · 모델 정보', '패션 상품만 — 실측 사이즈는 상세설명 글로']]],
+  ['notice', '상품정보제공고시', [['noticeGroup', 'text', '상품군', '예: 주방용품 · 화장품 · 의류 · 가공식품', 1], ['notice', 'text', '항목 입력', '예: 상품상세 참조로 전체 입력']]],
+  ['ship', '배송', [['_shipHow', 'na', '배송여부 · 배송방법 · 배송속성 · 택배사', '배송 · 택배 · 일반배송 — 예약구매는 일반배송만'], ['bundle', 'radio', '묶음배송', '예약구매는 묶음배송을 할 수 없음', 0, ['가능', '불가(개별계산)']],
+    ['shipFee', 'select', '상품별 배송비', '손익표 배송비를 판매자가 부담하면 무료', 1, ['무료', '유료 3,000원', '조건부 무료']], ['island', 'radio', '제주/도서산간 추가배송비', '', 0, ['설정함', '설정안함']], ['_install', 'na', '별도 설치비 · 출고지', '']]],
+  ['ret', '반품/교환', [['_retCourier', 'na', '반품/교환 택배사', ''], ['retFee', 'number', '반품배송비(편도)', '처음 배송비가 무료면 왕복 배송비가 청구됨', 1], ['exFee', 'number', '교환배송비(왕복)', '', 1], ['_retaddr', 'na', '반품/교환지', '']]],
+  ['as', 'A/S, 특이사항', [['_astel', 'na', 'A/S전화번호', '실제 번호 넣지 않음'], ['asInfo', 'text', 'A/S안내', '예: 상품상세 참조 · 법에 없는 임의의 A/S · 청약철회 기준을 쓰면 이용정지될 수 있음', 1], ['sellerNote', 'textarea', '판매자 특이사항', '청약철회 · 배송기간 · 교환/반품 추가비용 등 특이사항이 있을 때만']]],
+  ['addon', '추가상품', [['addonName', 'text', '추가상품명', '기본 상품과 함께 사면 좋은 상품 · 기본 상품과 같은 상품은 등록할 수 없음 · 없으면 비워 둠'], ['addonPrice', 'number', '추가상품가', '']]],
+  ['benefit', '구매/리뷰 혜택 조건', [['minQty', 'number', '최소구매수량', '2개부터 입력 · 비우면 1개'], ['_maxQty', 'na', '최대구매수량 · 포인트', ''], ['multiDisc', 'radio', '복수구매할인', '', 0, ['설정함', '설정안함']], ['review', 'text', '리뷰 포인트', '예: 텍스트 리뷰 500원 — 판매자 부담']]],
   ['search', '검색설정', [['tags', 'text', '태그(최대 10개)', '쉼표로 나눔']]],
   ['code', '판매자코드', [['sellerCode', 'text', '판매자코드', '판매자만 봄 · 매입처 · 매입가 메모']]],
   ['display', '노출 채널 · 전시상태', [['display', 'radio', '전시상태', '', 0, ['전시중', '전시중지']]]],
@@ -450,8 +474,8 @@ function fieldHtml(f) {
   }
   return '';
 }
-const DEPK = ['type', 'introType'];
-const NUMK = ['price', 'stock', 'retFee', 'exFee', 'addonPrice', 'goal'];
+const DEPK = ['type', 'introType', 'preorder', 'discOn', 'optUse'];
+const NUMK = ['price', 'stock', 'retFee', 'exFee', 'addonPrice', 'goal', 'disc', 'minQty'];
 function bindForm(rerender) {
   $$('[data-k]').forEach(el => {
     const k = el.dataset.k;
@@ -554,7 +578,7 @@ async function vStudio(site, ext) {
     const head = `${site === 'store' ? storeBar() : fundBar()}
       <div class="lhead"><div><h1 style="font-size:22px">${ext ? '추가 상품 등록(약식)' : site === 'store' ? '상품 등록' : '프로젝트 만들기'}</h1><div class="meta">${esc(teamLabel(tm))} · 상태 <span class="pill ${pill(status)}">${esc(status)}</span> · <span id="saveState">저장됨</span></div></div><a class="back" href="#/manage">← 상품관리</a></div>
       ${note ? `<div class="hint" style="margin-bottom:12px"><b>강사가 돌려준 고칠 곳</b> — ${esc(note)}</div>` : ''}`;
-    const actions = `<div class="bar" style="margin-top:16px"><button class="btn btn-line" id="pv">미리보기</button><button class="btn btn-line" id="sv">저장</button><button class="btn ${site === 'store' ? 'btn-store' : 'btn-fund'}" id="sb">${site === 'store' ? '저장하고 심사 요청' : '오픈 예약하기(심사 요청)'}</button></div>
+    const actions = `<div class="bar" style="margin-top:16px"><button class="btn btn-line" id="pv">미리보기</button><button class="btn btn-line" id="sv">${site === 'store' ? '임시저장' : '저장'}</button><button class="btn ${site === 'store' ? 'btn-store' : 'btn-fund'}" id="sb">${site === 'store' ? '저장하기(심사 요청)' : '오픈 예약하기(심사 요청)'}</button></div>
       <p class="cap">※ ${ext ? '추가 상품은 약식 — 스마트스토어 메뉴 중 꼭 필요한 칸만 · 11/26 추가 상품 약식 시트를 옮김 · 강사가 확인하고 공개하면 H-스토어 목록에 보임(공개 전에는 목록에 안 보임)' : '메뉴 이름 · 순서는 ' + (site === 'store' ? '스마트스토어 상품 등록' : '와디즈 프로젝트 만들기') + ' 기준 · 꼬리표 = 판매 구성표에서 옮겨 오는 칸 · 회색 = 연습에서는 입력 안 함 · 강사가 확인하고 공개하면 ' + (site === 'store' ? 'H-스토어' : 'H-펀딩랩') + '에 보임'}</p>`;
     const render = () => {
       if (site === 'store') {
