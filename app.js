@@ -38,7 +38,7 @@ const EX_STORE = {
 };
 const EX_FUND = {
   consult: '사용 안 함',
-  type: '펀딩', agree: ['자사몰이나 다른 채널에서 한 번도 판매된 적 없는 리워드예요.', '배송이 완료되고 7일까지 와디즈에서만 리워드를 판매해요.'], goal: 7350000, bizType: '개인', shipType: '배송 있음', adult: '해당 없음',
+  type: '펀딩', projIntro: '- 집과 회사에 하나씩 두고 쓰도록 텀블러 2개를 한 세트로 처음 공개합니다.\n- 커피 두 잔을 들고 나가다 하나를 흘린 아침에서 시작했습니다.', agree: ['자사몰이나 다른 채널에서 한 번도 판매된 적 없는 리워드예요.', '배송이 완료되고 7일까지 와디즈에서만 리워드를 판매해요.'], goal: 7350000, bizType: '개인', shipType: '배송 있음', adult: '해당 없음',
   title: '아침에 담은 커피, 점심까지 — 하루온 텀블러 2개 세트', thumb: 'img/ex/thumb_ex.jpg', intro: '아침에 담은 커피, 점심까지', cat: '홈 · 리빙', catShort: '리빙', tags: '텀블러, 보온텀블러, 회사텀블러',
   story: SEC7.map((s, i) => ({ sec: s[0], url: 'img/ex/d' + (i + 1) + '.jpg', alt: i < 5 ? EX_STORE.detail[i].alt : ['오픈 후 7일 안에 발송 · 무료배송', '지금 알림 신청하면 첫 판매 가격으로'][i - 5] })),
   rewards: [
@@ -353,6 +353,7 @@ const FUND_SEC = [
     ['type', 'radio', '프로젝트 유형', '펀딩 = 어디에도 판매된 적 없는 제품을 처음 공개(성공 시 선정산 가능) · 프리오더 = 이미 출시된 제품을 특별한 혜택으로 · 프리오더-앵콜 = 와디즈에서 성공한 프로젝트를 다시', 1, ['펀딩', '프리오더', '프리오더-앵콜']],
     ['agree', 'checks', '리워드 필수 조건 동의', '리워드 필수 조건 위반 시 프로젝트 취소 및 위약벌이 청구될 수 있어요.', 1, ['자사몰이나 다른 채널에서 한 번도 판매된 적 없는 리워드예요.', '배송이 완료되고 7일까지 와디즈에서만 리워드를 판매해요.'], null, ['type', '펀딩']],
     ['preBenefit', 'radio', '프리오더 필수 조건', '특별구성 · 한국단독 · 한정판 중 한 가지 혜택을 포함하고, 서포터에게 와디즈만의 혜택을 제공해야 해요. 한국단독은 프로젝트 성공 후 일부 금액을 선정산 받을 수 있고, 특별구성 · 한정판은 배송 및 환불 완료 후 정산받을 수 있어요.', 1, ['특별구성', '한국단독', '한정판'], null, ['type', '프리오더']],
+    ['projIntro', 'longtext', '프로젝트 소개', '준비하고 계신 리워드의 특별한 점을 작성해 주세요. 기존 제품 · 서비스 · 콘텐츠를 개선했다면 어떤 점이 달라졌는지 작성해 주세요.', 0, [500, '- OOO한 내용을 기획/개발해 와디즈에서 최초 공개 하고자 합니다.\n- 우리집 아이가 OO 소재의 이불을 좋아하는 모습을 보고, OO 소재로 만들어진 인형을 만들게 되었습니다.\n- 우리 회사에서 판매하고 있는 기존 모델에 OO 기능을 추가하였습니다.'], null, ['type', ['펀딩', '프리오더']]],
     ['goal', 'number', '목표 금액', '프로젝트 진행에 필요한 최소 금액 · 100% 이상 달성하면 결제, 못 하면 결제 없이 종료 · 제작비 + 포장비 + 배송비 + 서비스 요금 + 예비비로 계산', 1, null, '판매 구성표 · 손익표'],
     ['_country', 'na', '메이커 유형 · 사업자 등록증 기준 국가', ''], ['bizType', 'radio', '사업자 유형', '연습에서는 고르기만 · 실제로는 사업자 유형에 맞는 서류를 냄', 0, ['개인', '개인사업자', '법인사업자']],
     ['_idcard', 'na', '신분증 · 대표자명 · 세금계산서 발행 이메일 · 대표자 이메일 · 거주지', ''],
@@ -369,7 +370,7 @@ const FUND_SEC = [
 ];
 
 let draft = {}, curSite = '', curSec = '';
-const shown = f => !f[7] || draft[f[7][0]] === f[7][1];
+const shown = f => !f[7] || (Array.isArray(f[7][1]) ? f[7][1].includes(draft[f[7][0]]) : draft[f[7][0]] === f[7][1]);
 function fieldHtml(f) {
   const [k, type, label, help, req, opts, from] = f;
   if (!shown(f)) return '';
@@ -382,6 +383,7 @@ function fieldHtml(f) {
     case 'textarea': return `<div class="f">${lab}<textarea id="f_${k}" data-k="${k}">${esc(v ?? '')}</textarea>${hp}</div>`;
     case 'select': return `<div class="f">${lab}<select id="f_${k}" data-k="${k}"><option value="">선택</option>${opts.map(o => `<option ${v === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>${hp}</div>`;
     case 'radio': return `<div class="f">${lab}<div class="radio">${opts.map(o => `<label><input type="radio" name="r_${k}" data-k="${k}" value="${esc(o)}" ${v === o ? 'checked' : ''}> ${esc(o)}</label>`).join('')}</div>${hp}</div>`;
+    case 'longtext': return `<div class="f">${lab}<div class="help" style="margin:0 0 6px">${esc(help)}</div><textarea id="f_${k}" data-k="${k}" maxlength="${opts[0]}" rows="6" placeholder="${esc(opts[1])}">${esc(v ?? '')}</textarea><div class="help" style="text-align:right"><span data-cnt="${k}">${opts[0] - String(v || '').length}</span> 자 남음</div></div>`;
     case 'checks': return `<div class="f">${lab}<div class="hint" style="margin:0 0 8px">${esc(help)}</div><div class="stack" style="gap:8px">${opts.map((o, i) => `<label class="chk"><input type="checkbox" data-chk="${k}" value="${esc(o)}" ${(v || []).includes(o) ? 'checked' : ''}> ${esc(o)}</label>`).join('')}</div></div>`;
     case 'na': return `<div class="f na">${lab}<input disabled placeholder="연습에서는 입력 안 함">${hp}</div>`;
     case 'image': return `<div class="f">${lab}<div class="upone">${v ? img(v, label, 'upimg') : '<div class="upth">사진</div>'}<input type="file" accept="image/*" data-img="${k}" data-w="1000"></div>${hp}</div>`;
@@ -413,7 +415,7 @@ function bindForm(rerender) {
   $$('[data-k]').forEach(el => {
     const k = el.dataset.k;
     const ev = el.type === 'radio' || el.tagName === 'SELECT' ? 'change' : 'input';
-    el.addEventListener(ev, () => { draft[k] = NUMK.includes(k) ? num(el.value) : el.value; dirty(true); if (DEPK.includes(k)) rerender(); });
+    el.addEventListener(ev, () => { draft[k] = NUMK.includes(k) ? num(el.value) : el.value; dirty(true); const c = $(`[data-cnt="${k}"]`); if (c) c.textContent = (+el.maxLength || 0) - el.value.length; if (DEPK.includes(k)) rerender(); });
     if (NUMK.includes(k)) el.addEventListener('blur', () => { if (el.value) el.value = num(el.value).toLocaleString('ko-KR'); });
   });
   $$('[data-chk]').forEach(el => el.addEventListener('change', () => { const k = el.dataset.chk; draft[k] = $$(`[data-chk="${k}"]`).filter(x => x.checked).map(x => x.value); dirty(true); }));
