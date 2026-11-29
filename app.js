@@ -38,7 +38,7 @@ const EX_STORE = {
 };
 const EX_FUND = {
   consult: '사용 안 함',
-  adAgree: true, type: '펀딩', projIntro: '- 집과 회사에 하나씩 두고 쓰도록 텀블러 2개를 한 세트로 처음 공개합니다.\n- 커피 두 잔을 들고 나가다 하나를 흘린 아침에서 시작했습니다.', agree: ['자사몰이나 다른 채널에서 한 번도 판매된 적 없는 리워드예요.', '배송이 완료되고 7일까지 와디즈에서만 리워드를 판매해요.'], goal: 7350000, bizType: '개인', shipType: '배송 있음', adult: '해당 없음',
+  adAgree: true, introType: '소개 사진', introPics: ['img/ex/thumb_ex.jpg'], openStory: '프로젝트 스토리 가져옴', type: '펀딩', projIntro: '- 집과 회사에 하나씩 두고 쓰도록 텀블러 2개를 한 세트로 처음 공개합니다.\n- 커피 두 잔을 들고 나가다 하나를 흘린 아침에서 시작했습니다.', agree: ['자사몰이나 다른 채널에서 한 번도 판매된 적 없는 리워드예요.', '배송이 완료되고 7일까지 와디즈에서만 리워드를 판매해요.'], goal: 7350000, bizType: '개인', shipType: '배송 있음', adult: '해당 없음',
   title: '아침에 담은 커피, 점심까지 — 하루온 텀블러 2개 세트', thumb: 'img/ex/thumb_ex.jpg', intro: '아침에 담은 커피, 점심까지', cat: '홈 · 리빙', catShort: '리빙', tags: '텀블러, 보온텀블러, 회사텀블러',
   story: SEC7.map((s, i) => ({ sec: s[0], url: 'img/ex/d' + (i + 1) + '.jpg', alt: i < 5 ? EX_STORE.detail[i].alt : ['오픈 후 7일 안에 발송 · 무료배송', '지금 알림 신청하면 첫 판매 가격으로'][i - 5] })),
   rewards: [
@@ -204,7 +204,7 @@ function fundDetail(d, team, preview) {
   const date = s => s ? s.slice(5).replace('-', '/') : '';
   return `${preview ? '' : fundBar()}${preview ? '' : `<div class="crumb"><a class="back" href="#/">← 메인</a> · <a class="back" href="#/fund">오픈예정 목록</a></div>`}
   <div class="two">
-    <div class="hero" style="padding:0;overflow:hidden">${img(d.thumb, d.title, 'cover') || ph(team, true)}</div>
+    <div class="hero" style="padding:0;overflow:hidden">${img((d.introType === '소개 사진' && (d.introPics || [])[0]) || d.thumb, d.title, 'cover') || ph(team, true)}</div>
     <div class="stack" style="gap:14px">
       <span class="pill p-fund" style="width:max-content">오픈예정 · ${date(d.mainFrom || PRAC.main)} 오픈</span>
       <h1 style="font-size:24px">${esc(d.title || '(프로젝트 제목)')}</h1>
@@ -363,7 +363,16 @@ const FUND_SEC = [
     ['shipType', 'radio', '배송 유형', '택배 · 화물 · 직접 배송이면 배송 있음', 1, ['배송 있음', '배송 없이 전달']],
     ['_docs', 'na', '필수 자료', '카테고리에 따라 리워드 부품 · 구성품의 필수 서류(시험 성적서 · 인증서 등)를 냄 — 서류가 없거나 거짓이면 프로젝트 중단'],
   ]],
-  ['story', '스토리', [['adAgree', 'adagree', '광고 심사 동의', '와디즈에서 제공하는 광고 심사 가이드를 반드시 확인해 주세요.', 1], ['title', 'text', '프로젝트 제목', '고객이 얻는 것 + 상품 · 12/4 카피에서', 1, null, null, ['_storyOpen', true]], ['thumb', 'image', '대표 이미지', '직접 찍은 사진이나 업체 제공 사진만 · 두 사이트 목록 공통 썸네일', 1, null, null, ['_storyOpen', true]], ['intro', 'text', '프로젝트 요약', '한 줄로', 0, null, null, ['_storyOpen', true]], ['tags', 'text', '검색 태그', '쉼표로 나눔', 0, null, null, ['_storyOpen', true]], ['story', 'detail7', '스토리 이미지 7구간', '11/30 상세페이지 기획안 → 이미지 — 글은 이미지 안에 · 안심 · 행동유도는 H-펀딩랩용(오픈 후 발송 일정 / 알림 신청)', 1, null, null, ['_storyOpen', true]]]],
+  ['story', '스토리', [['adAgree', 'adagree', '광고 심사 동의', '와디즈에서 제공하는 광고 심사 가이드를 반드시 확인해 주세요.', 1],
+    ['title', 'longtext', '프로젝트 제목', '고객이 얻는 것 + 상품 · 12/4 카피에서', 1, [40, '프로젝트 제목을 입력해 주세요'], null, ['_storyOpen', true]],
+    ['thumb', 'image', '대표 이미지', '와디즈 및 포털 검색 결과, SNS 타겟 광고 등에 노출할 대표 이미지 · 1200×675 픽셀 이상 · 글자나 로고가 없는 이미지 · H-펀딩랩 목록에도 이 이미지', 1, null, null, ['_storyOpen', true]],
+    ['introType', 'radio', '소개 영상 · 사진', '프로젝트 상세페이지 최상단에 노출되는 영역 · 사진과 영상 중 한 가지만', 1, ['소개 영상', '소개 사진'], null, ['_storyOpen', true]],
+    ['introPics', 'images', '소개 사진(최대 10장)', '800×480 픽셀 이상 · 리워드 특징이 드러나고 텍스트가 포함되지 않은 이미지', 1, null, null, ['introType', '소개 사진']],
+    ['introVideo', 'text', '소개 영상 주소', '유튜브 주소 · 연습에서는 주소만 적음', 1, null, null, ['introType', '소개 영상']],
+    ['intro', 'longtext', '프로젝트 요약', 'AI가 요약하거나 검색할 때 참고하는 글 · 핵심 단어로 매력적인 요약 메시지를', 1, [100, '요약을 입력해 주세요'], null, ['_storyOpen', true]],
+    ['story', 'detail7', '프로젝트 스토리 — 7구간', '11/30 상세페이지 기획안 → 이미지 — 글은 이미지 안에 · 안심 · 행동유도는 H-펀딩랩용(오픈 후 발송 일정 / 알림 신청)', 1, null, null, ['_storyOpen', true]],
+    ['openStory', 'openstory', '오픈예정 스토리', '오픈예정 스토리를 통해 사전에 프로젝트 매력을 살려 알림 신청자들을 모아보세요.', 1, null, null, ['_storyOpen', true]],
+    ['tags', 'text', '검색용 태그(#)', '프로젝트가 더 잘 검색될 수 있도록 연관성이 높은 태그 · 최대 10개 · 쉼표로 나눔 · 예) 캠핑의자 → 캠핑', 1, null, null, ['_storyOpen', true]]]],
   ['reward', '리워드', [['rewards', 'rewards', '리워드', '판매 구성표 4단계 = 리워드 4개 · 단계 · 구성 · 가격 · 수량을 표와 같은 숫자로', 1, null, '판매 구성표']]],
   ['policy', '정책', [['shipPlan', 'text', '발송 예정', '예: 오픈 후 7일 안에', 1], ['shipFee', 'select', '배송비', '', 1, ['무료', '유료 3,000원']], ['refund', 'textarea', '교환 · 환불', '', 1]]],
   ['maker', '메이커 정보', [['maker', 'text', '메이커명', '조가 정한 브랜드명 · 실제 업체 이름 아님', 1], ['_mail', 'na', '문의 이메일 · 연락처', '실제 연락처 넣지 않음'], ['sns', 'text', '카카오톡 채널 · 홈페이지 · SNS', '12/10 만드는 조 인스타그램 주소'], ['_settle', 'na', '대표자 · 사업자 · 정산 계좌', '실제 와디즈에서는 넣는 칸 — 연습에서는 화면만 봄']]],
@@ -372,8 +381,9 @@ const FUND_SEC = [
 let draft = {}, curSite = '', curSec = '';
 const ui = { _storyOpen: false };
 const valOf = k => k[0] === '_' ? ui[k] : draft[k];
-const shown = f => !f[7] || (Array.isArray(f[7][1]) ? f[7][1].includes(valOf(f[7][0])) : valOf(f[7][0]) === f[7][1]);
-const shownReq = f => !f[7] || f[7][0][0] === '_' || shown(f); // 화면 전환(스토리 작성 열기)과 상관없이 필수 검사
+const inStory = f => ['introPics', 'introVideo'].includes(f[0]);
+const shown = f => (!inStory(f) || ui._storyOpen) && (!f[7] || (Array.isArray(f[7][1]) ? f[7][1].includes(valOf(f[7][0])) : valOf(f[7][0]) === f[7][1]));
+const shownReq = f => !f[7] || f[7][0][0] === '_' || (inStory(f) ? (Array.isArray(f[7][1]) ? f[7][1].includes(valOf(f[7][0])) : valOf(f[7][0]) === f[7][1]) : shown(f)); // 화면 전환(스토리 작성 열기)과 상관없이 필수 검사
 function fieldHtml(f) {
   const [k, type, label, help, req, opts, from] = f;
   if (!shown(f)) return '';
@@ -386,7 +396,7 @@ function fieldHtml(f) {
     case 'textarea': return `<div class="f">${lab}<textarea id="f_${k}" data-k="${k}">${esc(v ?? '')}</textarea>${hp}</div>`;
     case 'select': return `<div class="f">${lab}<select id="f_${k}" data-k="${k}"><option value="">선택</option>${opts.map(o => `<option ${v === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>${hp}</div>`;
     case 'radio': return `<div class="f">${lab}<div class="radio">${opts.map(o => `<label><input type="radio" name="r_${k}" data-k="${k}" value="${esc(o)}" ${v === o ? 'checked' : ''}> ${esc(o)}</label>`).join('')}</div>${hp}</div>`;
-    case 'longtext': return `<div class="f">${lab}<div class="help" style="margin:0 0 6px">${esc(help)}</div><textarea id="f_${k}" data-k="${k}" maxlength="${opts[0]}" rows="6" placeholder="${esc(opts[1])}">${esc(v ?? '')}</textarea><div class="help" style="text-align:right"><span data-cnt="${k}">${opts[0] - String(v || '').length}</span> 자 남음</div></div>`;
+    case 'longtext': return `<div class="f">${lab}<div class="help" style="margin:0 0 6px">${esc(help)}</div><textarea id="f_${k}" data-k="${k}" maxlength="${opts[0]}" rows="${opts[0] <= 40 ? 1 : opts[0] <= 100 ? 2 : 6}" style="${opts[0] <= 100 ? 'min-height:0' : ''}" placeholder="${esc(opts[1])}">${esc(v ?? '')}</textarea><div class="help" style="text-align:right"><span data-cnt="${k}">${opts[0] - String(v || '').length}</span> 자 남음</div></div>`;
     case 'adagree': {
       if (ui._storyOpen) return `<a href="#" class="back" data-storyback>← 언어별 스토리 관리로 돌아가기</a><h3 style="font-size:17px;margin:14px 0 4px">한국어 스토리</h3>`;
       const sf = FUND_SEC.find(x => x[0] === 'story')[2].filter(x => x[0] !== 'adAgree');
@@ -397,10 +407,11 @@ function fieldHtml(f) {
       const ad = `<div class="f" style="margin-top:28px">${lab}<div class="help" style="margin:0 0 8px">${esc(help)}</div><div class="help" style="margin:0 0 6px;font-weight:700;color:var(--body)">광고 심사 가이드</div><div class="adg">${['공통', '푸드', '뷰티', '홈리빙 · 패션잡화', '테크 · 가전', '클래스 · 컨설팅'].map(g => `<span>${g} ↓</span>`).join('')}</div><div class="help">연습 사이트라 내려받기는 안 됨 — 실제 가이드는 와디즈 메이커 스튜디오에서</div>${v ? '<p class="pill p-ok" style="width:max-content;margin-top:10px">✓ 동의 완료</p>' : `<button class="btn btn-fund" data-adagree style="width:auto;padding:10px 18px;margin-top:10px">✓ 동의하기</button>`}</div>`;
       return v ? langs + ad : ad + `<div class="adlock"><b>언어별 스토리 관리</b><span>한국어 · 작성 전 — 광고 심사에 동의하면 작성할 수 있어요</span></div>`;
     }
+    case 'openstory': return `<div class="f">${lab}<div class="help" style="margin:0 0 8px">${esc(help)}</div><label class="chk" style="opacity:.55"><input type="checkbox" disabled> 오픈예정을 진행하지 않을게요. <span class="meta">(H-펀딩랩은 오픈예정까지만 — 꼭 진행)</span></label><div class="hint" style="margin:10px 0"><b>오픈예정 스토리 작성 가이드</b><br>· 매력적인 리워드는 미리 공개! — 얼리버드 혜택을 예고하면 알림 신청 동기가 생겨요<br>· 리워드 설명은 본펀딩만큼 꼼꼼하게! — 미리 보고 오픈 즉시 참여하니, 기능 · 특징 · 스펙을 성의 있게<br>· 알림 신청 유도 이벤트는 필수! — 이벤트로 즉각적인 행동을 유도하면 알림 신청자가 늘어나요</div><div class="stack" style="gap:8px"><div><span class="pill p-gray">TIP 1</span> 오픈예정 스토리 작성이 막막하다면 기본 템플릿을 활용해 보세요. <button class="btn btn-line sm" disabled style="width:auto">기본 템플릿 사용하기</button></div><div><span class="pill p-fund">TIP 2</span> 프로젝트 스토리에 작성한 내용을 오픈예정 스토리에 그대로 가져올 수 있어요. <button class="btn btn-line sm" data-openstory style="width:auto">${v ? '✓ 가져옴' : '프로젝트 스토리 가져오기'}</button></div></div></div>`;
     case 'checks': return `<div class="f">${lab}<div class="hint" style="margin:0 0 8px">${esc(help)}</div><div class="stack" style="gap:8px">${opts.map((o, i) => `<label class="chk"><input type="checkbox" data-chk="${k}" value="${esc(o)}" ${(v || []).includes(o) ? 'checked' : ''}> ${esc(o)}</label>`).join('')}</div></div>`;
     case 'na': return `<div class="f na">${lab}<input disabled placeholder="연습에서는 입력 안 함">${hp}</div>`;
     case 'image': return `<div class="f">${lab}<div class="upone">${v ? img(v, label, 'upimg') : '<div class="upth">사진</div>'}<input type="file" accept="image/*" data-img="${k}" data-w="1000"></div>${hp}</div>`;
-    case 'images': return `<div class="f">${lab}<div class="upmany">${(v || []).map((u, i) => `<div class="upwrap">${img(u, label + (i + 1), 'upimg')}<button class="x" data-delimg="${k}" data-i="${i}" aria-label="삭제">×</button></div>`).join('')}${(v || []).length < 9 ? `<input type="file" accept="image/*" data-imgs="${k}" data-w="1000" multiple>` : ''}</div>${hp}</div>`;
+    case 'images': return `<div class="f">${lab}<div class="upmany">${(v || []).map((u, i) => `<div class="upwrap">${img(u, label + (i + 1), 'upimg')}<button class="x" data-delimg="${k}" data-i="${i}" aria-label="삭제">×</button></div>`).join('')}${(v || []).length < (k === 'introPics' ? 10 : 9) ? `<input type="file" accept="image/*" data-imgs="${k}" data-w="1000" multiple>` : ''}</div>${hp}</div>`;
     case 'detail3':
     case 'detail7': {
       const D = type === 'detail3' ? SEC3 : SEC7; const nReq = type === 'detail3' ? 1 : 5;
@@ -422,7 +433,7 @@ function fieldHtml(f) {
   }
   return '';
 }
-const DEPK = ['type'];
+const DEPK = ['type', 'introType'];
 const NUMK = ['price', 'stock', 'retFee', 'exFee', 'addonPrice', 'goal'];
 function bindForm(rerender) {
   $$('[data-k]').forEach(el => {
@@ -439,7 +450,20 @@ function bindForm(rerender) {
     $$('.adck').forEach(c => c.onchange = () => { go2.disabled = !$$('.adck').every(x => x.checked); });
     go2.onclick = () => { draft.adAgree = true; dirty(true); closeModal(); rerender(); };
   });
-  $$('[data-storyopen]').forEach(b => b.onclick = e => { e.preventDefault(); ui._storyOpen = true; rerender(); scrollTo(0, 0); });
+  $$('[data-openstory]').forEach(b => b.onclick = e => { e.preventDefault(); draft.openStory = '프로젝트 스토리 가져옴'; dirty(true); rerender(); });
+  $$('[data-storyopen]').forEach(b => b.onclick = e => {
+    e.preventDefault();
+    const open = () => { closeModal(); ui._storyOpen = true; rerender(); scrollTo(0, 0); };
+    if (ui._guideSeen) return open();
+    const G = [['이미지 안에 텍스트를 넣지 말고, 분리해서 작성해 주세요.', ['설명글은 스토리 편집기에서 텍스트로 직접 입력해 주세요.', '특히 가격, 구성품, 배송 조건 등 중요한 정보는 텍스트로 따로 입력해 주세요.'], '왜 분리해서 작성해야 하나요?', ['텍스트로 설명글을 입력해야 와디즈 검색은 물론, 외부 포털 검색에도 잘 노출돼요.', '통이미지로 구성된 스토리는 로딩 속도가 느려 서포터가 상세페이지를 벗어날 확률이 높아요.', '텍스트를 따로 작성하면 가독성이 좋아지고, 펀딩 참여 확률도 높아져요.']],
+      ['영상 형식 이미지는 동작을 이해시키기 위한 목적으로만 사용해 주세요.', ['GIF, WebP, MP4와 같이 영상 형식 이미지는 제품 및 서비스의 사용 방법, 동작 등을 이해시키기 위한 용도로만 사용해 주세요.', '영상 형식 이미지 속에 설명을 위한 텍스트는 꼭 제거해 주세요.'], '왜 텍스트가 포함된 영상 형식 이미지를 쓰면 안 되나요?', ['움직이는 이미지에 텍스트가 들어가면, 가독성이 떨어지고 참여율에도 영향을 줄 수 있어요.', '가이드를 지키지 않은 경우, 공개 후 심사 과정에서 수정 요청을 받거나 프로젝트가 일시 중단될 수 있어요.']],
+      ['스토리 작성 방법에 대해 더 알고 싶으시다면 아래 영상을 확인해 주세요!', ['와디즈 스토리 기획부터 작성 꿀팁까지 그동안 메이커님이 고민했던 부분들을 모두 설명해 드릴게요.', '글로벌 프로젝트 오픈을 고려하는 메이커님을 위해 글로벌 펀딩을 위한 스토리 꿀팁도 담았어요.'], '영상', ['「와디즈 스토리 A to Z」 — 와디즈 스토리란 · 중요한 이유 · 잘 쓰는 법 (약 14분, 실제 와디즈 화면에서 재생)']]];
+    let st = 0;
+    const draw = () => { const g = G[st]; modal(`<div class="m1" style="text-align:left">스토리 작성 가이드를 꼭 확인해 주세요!</div><div style="text-align:left"><p style="font-weight:700;margin:0 0 8px"><span style="color:var(--fund)">${st + 1}</span>/3 ${esc(g[0])}</p><ul class="help" style="margin:0 0 10px;padding-left:18px;line-height:1.7">${g[1].map(x => `<li>${esc(x)}</li>`).join('')}</ul><div class="hint"><b>${esc(g[2])}</b><br>${g[3].map(x => '· ' + esc(x)).join('<br>')}</div></div><div class="bar" style="justify-content:stretch">${st ? '<button class="btn btn-line" id="gprev" style="width:auto">이전</button>' : ''}<button class="btn btn-fund" id="gnext" style="flex:1">${st < 2 ? '다음' : '스토리 작성 시작하기'}</button></div>`);
+      if ($('#gprev')) $('#gprev').onclick = () => { st--; draw(); };
+      $('#gnext').onclick = () => { if (st < 2) { st++; draw(); } else { ui._guideSeen = true; open(); } }; };
+    draw();
+  });
   $$('[data-storyback]').forEach(b => b.onclick = e => { e.preventDefault(); ui._storyOpen = false; rerender(); });
   $$('[data-chk]').forEach(el => el.addEventListener('change', () => { const k = el.dataset.chk; draft[k] = $$(`[data-chk="${k}"]`).filter(x => x.checked).map(x => x.value); dirty(true); }));
   $$('[data-row]').forEach(el => el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', () => {
@@ -459,7 +483,7 @@ function bindForm(rerender) {
         toast('이미지 올리는 중…');
         const url = await uploadImg(f, +el.dataset.w || 1000);
         if (el.dataset.img) draft[el.dataset.img] = url;
-        if (el.dataset.imgs) { const k = el.dataset.imgs; draft[k] = (draft[k] || []).concat(url).slice(0, 9); }
+        if (el.dataset.imgs) { const k = el.dataset.imgs; draft[k] = (draft[k] || []).concat(url).slice(0, k === 'introPics' ? 10 : 9); }
         if (el.dataset.d7) { const k = el.dataset.d7; ensure7(k, +el.dataset.n); draft[k][+el.dataset.i].url = url; }
       }
       dirty(true); toast('올렸습니다 — 저장을 눌러야 반영됩니다'); rerender();
@@ -485,7 +509,7 @@ function missing(secs) {
   const miss = [];
   secs.forEach(([, title, fields]) => fields.forEach(f => {
     if (!f[4] || !shownReq(f)) return; const v = draft[f[0]];
-    const empty = f[1] === 'detail7' ? !((v || []).length >= 5 && v.slice(0, 5).every(x => x && x.url)) : f[1] === 'detail3' ? !((v || [])[0] || {}).url : f[1] === 'checks' ? (v || []).length < f[5].length : f[1] === 'options' || f[1] === 'rewards' ? !(v || []).length || (v || []).some(x => !x.name) : v === undefined || v === '' || v === 0 && f[1] !== 'number';
+    const empty = f[1] === 'detail7' ? !((v || []).length >= 5 && v.slice(0, 5).every(x => x && x.url)) : f[1] === 'detail3' ? !((v || [])[0] || {}).url : f[1] === 'checks' ? (v || []).length < f[5].length : f[1] === 'options' || f[1] === 'rewards' ? !(v || []).length || (v || []).some(x => !x.name) : v === undefined || v === '' || (Array.isArray(v) && !v.length) || v === 0 && f[1] !== 'number';
     if (empty) miss.push(title + ' · ' + f[2]);
   }));
   return miss;
