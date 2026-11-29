@@ -31,7 +31,7 @@ const SEC7 = [
 const TXT7 = ['아침에 담은 커피, 점심까지\n아침 7:40, 출근길', '"하나 더 있으면 하나씩 들고 나갈 텐데"\n커피 두 잔 들고 나가다 하나를 흘린 아침', '둘이 하나씩 — 각자 색으로\n하루온 텀블러 500ml · 색상 4종 · 색상을 각각 골라 2개 세트', '만드는 과정과 사용 장면\n공장 · 공정 사진, 보온 시험 성적서, 실제 사용 사진 — 있을 때만 넣기\n아래 영상: 거꾸로 들고 흔들어 보기(예시 그림 — 실제로는 직접 찍은 누수 시험 영상)', '원하는 만큼 골라 담기\n첫 판매 2개 세트 53,900원(30세트 한정) · 기본 1개 29,900원 · 묶음 2개 세트 57,900원 · 한정 블루 2개 + 빨대 57,900원', '받아 보고 마음에 안 들면 7일 안에\n무료배송 · 받은 날부터 7일 안에 교환 · 환불', '지금 장바구니에 담아 두세요\n첫 판매 2개 세트 53,900원 · 30세트 한정'];
 const TXT7F = ['오픈 후 7일 안에 발송\n무료배송 · 받은 날부터 7일 안에 교환 · 환불', '지금 알림 신청하면 첫 판매 가격으로\n2개 세트 53,900원 · 30세트 한정'];
 const EX_STORE = {
-  cat: '생활/건강 > 주방용품 > 텀블러', catShort: '리빙', name: '하루온 텀블러 500ml 보온 보냉 — 둘이 쓰는 2개 세트', brand: '하루온 키친',
+  cat: '생활/건강 > 주방용품 > 텀블러', catShort: '리빙', name: '하루온 보온 보냉 텀블러 500ml 2개 세트', brand: '하루온 키친',
   preorder: '설정안함', price: 29900, discOn: '설정안함', vat: '과세상품', stock: 300, optUse: '설정함', optType: '단독형', optName: '구성', optDirect: '설정안함',
   options: [{ name: '첫 판매 가격 · 둘이 쓰는 2개 세트 (30세트 한정)', add: 24000, stock: 30 }, { name: '기본 · 텀블러 1개', add: 0, stock: 90 }, { name: '묶음 · 2개 세트', add: 28000, stock: 25 }, { name: '한정 · 블루 2개 세트 + 빨대', add: 28000, stock: 50 }],
   thumb: 'img/ex/thumb_ex2.jpg', extra: [],
@@ -39,7 +39,7 @@ const EX_STORE = {
   // 사진은 글자 없이 · 문장은 사진 아래 글로(와디즈 스토리 가이드 · 네이버 검색) — 1~5구간은 두 사이트 공통, 안심 · 행동유도만 사이트별
   detail: SEC7.map((s, i) => ({ sec: s[0], url: 'img/ex/' + (i < 5 ? 'p' + (i + 1) : 'q' + (i + 1)) + '.jpg', alt: TXT7[i], video: i === 3 ? 'img/ex/leak.mp4' : '' })),
   maker: '상품상세 참조', attr: '500ml · 스테인리스 · 4색', kc: 'KC인증 없음', origin: '상품상세 참조', cond: '신상품', adultBuy: '가능', noticeGroup: '주방용품', notice: '상품상세 참조',
-  bundle: '가능', shipFee: '무료', island: '설정안함', retFee: 3000, exFee: 6000, asInfo: '상품상세 참조', addonName: '텀블러 세척솔', addonPrice: 2900, review: '텍스트 리뷰 500원', tags: '텀블러, 보온텀블러, 커플텀블러, 텀블러세트', sellerCode: '하루온 키친 · 공급가 12,600', display: '전시중',
+  bundle: '가능', shipFee: '무료', island: '설정안함', retFee: 3000, exFee: 6000, asInfo: '상품상세 참조', addonName: '텀블러 세척솔', addonPrice: 2900, review: '텍스트 리뷰 500원', tags: '출근길텀블러, 커플선물, 겨울텀블러', sellerCode: '하루온 키친 · 공급가 12,600', display: '전시중',
 };
 const EX_FUND = {
   consult: '사용 안 함',
