@@ -270,3 +270,5 @@ table.edt td:first-child input{min-width:220px}
 .sorttab button.on{background:var(--fg);border-color:var(--fg);color:var(--surface)}
 .sorttab button:disabled{opacity:.45;cursor:default}
 .rk{position:absolute;left:10px;top:10px;background:#E8590C;color:#fff;font-size:13px;font-weight:800;padding:4px 10px;border-radius:999px}
+
+.seo:empty{display:none}.seo{margin-top:6px;padding:8px 10px;border-radius:8px;background:#fdecea;color:#c5221f;font-size:12.5px;line-height:1.6;display:flex;flex-direction:column}.seo b{font-weight:700}

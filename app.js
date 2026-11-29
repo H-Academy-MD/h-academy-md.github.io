@@ -348,7 +348,7 @@ const STORE_SEC = [
     ['preAfter', 'radio', '예약구매 기간 종료 후 상품 판매 상태', '판매 중을 고르면 주문기간이 끝난 뒤 일반 상품으로 판매 중 상태가 됨', 1, ['판매종료', '판매 중'], null, ['preorder', '설정함']],
     ['shipStart', 'date', '발송시작일', '', 0, null, null, ['preorder', '설정함']], ['shipEnd', 'date', '발송완료일', '이 날짜까지 모든 예약 주문을 발송', 1, null, null, ['preorder', '설정함']],
     ['gift', 'text', '사은품', '예: 세척솔 1개 증정 · 없으면 비워 둠'], ['_giftImg', 'na', '사은품이미지(0/3)', '권장 500×500 · 사은품 이미지에는 제품과 관련 없거나 글자가 든 이미지를 등록할 수 없음']]],
-  ['name', '상품명', [['name', 'text', '상품명', '검색 SEO 가이드에 맞게 — 브랜드 + 상품 + 특징 + 구성 · 30자 안팎 · 같은 단어 반복 · 특수문자 · 홍보 문구 넣지 않기', 1]]],
+  ['name', '상품명', [['name', 'text', '상품명', '검색 SEO 가이드에 맞게 — 브랜드 · 속성 · 상품 · 용량 · 구성만 간결하게(예: 하루온 보온 보냉 텀블러 500ml 2개 세트) · 특수문자 · 같은 단어 반복 · 홍보 문구는 검색 품질 체크에 걸림', 1]]],
   ['price', '판매가', [['price', 'number', '판매가', '판매 구성표의 기본 가격 · 허위 · 과장 정가 표시는 표시광고법 위반', 1, null, '판매 구성표'],
     ['discOn', 'radio', '즉시할인', '', 0, ['설정함', '설정안함']], ['disc', 'number', '할인 금액(원)', '판매가에서 바로 빼는 금액 · 최저 판매가 아래로 내리지 않기', 1, null, null, ['discOn', '설정함']],
     ['vat', 'radio', '부가세', '공산품은 대부분 과세상품 · 가공하지 않은 농축수산물 등은 면세', 1, ['과세상품', '면세상품', '영세상품']], ['_tariff', 'na', '관부가세', '해외 구매대행 상품만 — 국내 상품은 부과 대상 아님']]],
@@ -374,7 +374,7 @@ const STORE_SEC = [
   ['as', 'A/S, 특이사항', [['_astel', 'na', 'A/S전화번호', '실제 번호 넣지 않음'], ['asInfo', 'text', 'A/S안내', '예: 상품상세 참조 · 법에 없는 임의의 A/S · 청약철회 기준을 쓰면 이용정지될 수 있음', 1], ['sellerNote', 'textarea', '판매자 특이사항', '청약철회 · 배송기간 · 교환/반품 추가비용 등 특이사항이 있을 때만']]],
   ['addon', '추가상품', [['addonName', 'text', '추가상품명', '기본 상품과 함께 사면 좋은 상품 · 기본 상품과 같은 상품은 등록할 수 없음 · 없으면 비워 둠'], ['addonPrice', 'number', '추가상품가', '']]],
   ['benefit', '구매/리뷰 혜택 조건', [['minQty', 'number', '최소구매수량', '2개부터 입력 · 비우면 1개'], ['_maxQty', 'na', '최대구매수량 · 포인트', ''], ['multiDisc', 'radio', '복수구매할인', '', 0, ['설정함', '설정안함']], ['review', 'text', '리뷰 포인트', '예: 텍스트 리뷰 500원 — 판매자 부담']]],
-  ['search', '검색설정', [['tags', 'text', '태그(최대 10개)', '쉼표로 나눔']]],
+  ['search', '검색설정', [['tags', 'text', '태그(최대 10개)', '쉼표로 나눔 · 사용 용도 · 사용자 특성 · 시즌 · 감성 단어로(예: 출근길텀블러, 커플선물, 겨울텀블러) · 브랜드 · 카테고리 · 무료배송 · 할인은 넣지 않음']]],
   ['code', '판매자코드', [['sellerCode', 'text', '판매자코드', '판매자만 봄 · 매입처 · 매입가 메모']]],
   ['display', '노출 채널 · 전시상태', [['display', 'radio', '전시상태', '', 0, ['전시중', '전시중지']]]],
 ];
@@ -433,7 +433,7 @@ function fieldHtml(f) {
   const hp = help ? `<div class="help">${esc(help)}</div>` : '';
   switch (type) {
     case 'text': case 'number': case 'date':
-      return `<div class="f">${lab}<input id="f_${k}" data-k="${k}" type="${type === 'number' ? 'text' : type}" ${type === 'number' ? 'inputmode="numeric"' : ''} value="${esc(type === 'number' && v !== undefined && v !== '' ? num(v).toLocaleString('ko-KR') : v ?? '')}">${hp}</div>`;
+      return `<div class="f">${lab}<input id="f_${k}" data-k="${k}" type="${type === 'number' ? 'text' : type}" ${type === 'number' ? 'inputmode="numeric"' : ''} value="${esc(type === 'number' && v !== undefined && v !== '' ? num(v).toLocaleString('ko-KR') : v ?? '')}">${hp}${seoOn(k) ? `<div class="seo" data-seo="${k}" aria-live="polite">${seoHtml(k, v)}</div>` : ''}</div>`;
     case 'textarea': return `<div class="f">${lab}<textarea id="f_${k}" data-k="${k}">${esc(v ?? '')}</textarea>${hp}</div>`;
     case 'select': return `<div class="f">${lab}<select id="f_${k}" data-k="${k}"><option value="">선택</option>${opts.map(o => `<option ${v === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>${hp}</div>`;
     case 'radio': return `<div class="f">${lab}<div class="radio">${opts.map(o => `<label><input type="radio" name="r_${k}" data-k="${k}" value="${esc(o)}" ${v === o ? 'checked' : ''}> ${esc(o)}</label>`).join('')}</div>${hp}</div>`;
@@ -476,7 +476,40 @@ function fieldHtml(f) {
 }
 const DEPK = ['type', 'introType', 'preorder', 'discOn', 'optUse'];
 const NUMK = ['price', 'stock', 'retFee', 'exFee', 'addonPrice', 'goal', 'disc', 'minQty'];
+// 스마트스토어 '검색 품질 체크'처럼 상품명 · 태그를 쓰는 동안 바로 안내(저장은 막지 않음) — 네이버 검색 SEO 가이드 요점
+const SEO_PROMO = ['무료배송', '무배', '할인', '세일', '특가', '최저가', '신상품', '신상', '주문폭주', '이벤트', '증정', '사은품', '당일발송', '품절임박', '1+1', '2+1', '초특가', '대박', '인기', '추천', '베스트'];
+const SEO_TAGX = ['무료배송', '무배', '할인', '세일', '특가', '최저가', '이벤트', '증정', '사은품'];
+const seoOn = k => curSite === 'store' && (k === 'name' || k === 'tags');
+function seoIssues(k, v) {
+  v = String(v || '').trim(); if (!v) return [];
+  const out = [];
+  if (k === 'name') {
+    const sp = [...new Set(v.match(/[★☆♥♡♣♠◆◇■□●○◎▶◀▲▼△▽※→←↑↓↔~!@#$^*=|\\<>?{}\[\]「」『』【】♬♪—–…]|\p{Extended_Pictographic}/gu) || [])];
+    if (sp.length) out.push(`특수문자 ${sp.join(' ')} — 상품명에는 쓰지 않음`);
+    const w = v.toLowerCase().split(/[\s,·/()]+/).filter(x => x.length >= 2); const dup = [...new Set(w.filter((x, i) => w.indexOf(x) !== i))];
+    if (dup.length) out.push(`같은 단어 반복 '${dup.join("' · '")}' — 한 번만`);
+    const pr0 = SEO_PROMO.filter(x => v.includes(x)), pr = pr0.filter(x => !pr0.some(y => y !== x && y.includes(x))); if (pr.length) out.push(`홍보 문구 '${pr.join("' · '")}' — 상품명에서 빼고 할인 · 배송비 · 사은품은 각 칸에`);
+    if (/(^|\s)(st|ST|스타일|느낌)(\s|$)/.test(v)) out.push(`'st · 스타일 · 느낌' — 다른 브랜드를 따라한 표현(이미테이션)은 쓰지 않음`);
+    const ag = v.match(/\d0대|중년|노년/g); if (ag) out.push(`연령 타겟 '${[...new Set(ag)].join("' · '")}' — 상품명에 넣지 않음`);
+    if (v.length > 50) out.push(`${v.length}자 — 너무 김 · 브랜드 · 속성 · 상품 · 용량 · 구성만 간결하게`);
+  } else {
+    const tags = v.split(/[,#\n]+/).map(x => x.trim()).filter(Boolean);
+    if (tags.length > 10) out.push(`태그 ${tags.length}개 — 최대 10개`);
+    const fv = k2 => { const e = $('#f_' + k2); return e ? e.value : draft[k2]; };
+    const br = String(fv('brand') || '').trim(), br1 = br.split(/\s+/)[0] || '';
+    const bad = tags.filter(t => br && (t.includes(br.replace(/\s+/g, '')) || (br1.length >= 2 && t.includes(br1))));
+    if (bad.length) out.push(`브랜드 '${bad.join("' · '")}' — 태그가 아니라 브랜드 칸에 입력`);
+    const px = tags.filter(t => SEO_TAGX.some(x => t.includes(x))); if (px.length) out.push(`'${px.join("' · '")}' — 배송비 · 할인 · 사은품은 각 칸에 입력`);
+    const cats = [fv('catShort'), ...String(fv('cat') || '').split('>').map(x => x.trim())].filter(x => x && x.length >= 2);
+    const cx = tags.filter(t => cats.includes(t)); if (cx.length) out.push(`카테고리 이름 '${cx.join("' · '")}' — 카테고리 칸에 이미 있음 · 용도 · 사용자 · 시즌 · 감성 단어로`);
+    const dup = [...new Set(tags.filter((x, i) => tags.indexOf(x) !== i))]; if (dup.length) out.push(`같은 태그 반복 '${dup.join("' · '")}'`);
+  }
+  return out;
+}
+const seoHtml = (k, v) => { const m = seoIssues(k, v); return m.length ? `<b>검색 품질 체크</b>${m.map(x => `<span>· ${esc(x)}</span>`).join('')}` : ''; };
 function bindForm(rerender) {
+  $$('[data-seo]').forEach(box => { const inp = $('#f_' + box.dataset.seo); if (inp) inp.addEventListener('input', () => { box.innerHTML = seoHtml(box.dataset.seo, inp.value); }); });
+  const br = $('#f_brand'), tg = $('[data-seo="tags"]'); if (br && tg) br.addEventListener('input', () => { tg.innerHTML = seoHtml('tags', $('#f_tags') ? $('#f_tags').value : draft.tags); });
   $$('[data-k]').forEach(el => {
     const k = el.dataset.k;
     const ev = el.type === 'radio' || el.tagName === 'SELECT' ? 'change' : 'input';
