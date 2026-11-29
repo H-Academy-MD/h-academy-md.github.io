@@ -16,6 +16,8 @@ const baseTeam = t => String(t || '').replace(/[ab]$/, '');
 const teamInfo = t => t === 'ex' ? { t: 'ex', n: '하루온 텀블러', c: '리빙' } : C.TEAMS.find(x => x.t === baseTeam(t));
 const teamLabel = t => t === 'ex' ? '예시' : isExtra(t) ? baseTeam(t) + '조 · 추가 ' + (t.slice(-1) === 'a' ? 1 : 2) : t + '조';
 const order = t => t === 'ex' ? -1 : parseInt(t, 10) * 10 + (t.slice(-1) === 'a' ? 1 : t.slice(-1) === 'b' ? 2 : 0);
+// 연습 일정은 9개 조 공통(실제 와디즈는 오픈 예약 뒤 '일정' 메뉴에서 정함)
+const PRAC = { from: '2026-12-09', to: '2026-12-15', main: '2026-12-16' };
 const SEC3 = [['후킹', '첫 화면 — 무엇을 파는지 1초 안에'], ['제품 소개', '무엇이 좋은지 · 구성'], ['판매 구성', '가격 · 구성 — 약식 시트와 같은 숫자']];
 const SEC7 = [
   ['후킹', '첫 화면 — 대표 컷 · 변화 한 문장 · 숫자 하나'], ['공감', '고객 장면 시트의 장면 · 고객이 한 말'],
@@ -36,8 +38,8 @@ const EX_STORE = {
 };
 const EX_FUND = {
   consult: '사용 안 함',
-  type: '펀딩', goal: 7350000, openFrom: '2026-12-09', openTo: '2026-12-15', mainFrom: '2026-12-16',
-  title: '아침에 담은 커피, 점심까지 — 하루온 텀블러 2개 세트', thumb: 'img/ex/thumb_ex.jpg', intro: '아침에 담은 커피, 점심까지', cat: '리빙 · 주방', catShort: '리빙', tags: '텀블러, 보온텀블러, 회사텀블러',
+  type: '펀딩', goal: 7350000, bizType: '개인', shipType: '배송 있음', adult: '해당 없음',
+  title: '아침에 담은 커피, 점심까지 — 하루온 텀블러 2개 세트', thumb: 'img/ex/thumb_ex.jpg', intro: '아침에 담은 커피, 점심까지', cat: '홈 · 리빙', catShort: '리빙', tags: '텀블러, 보온텀블러, 회사텀블러',
   story: SEC7.map((s, i) => ({ sec: s[0], url: 'img/ex/d' + (i + 1) + '.jpg', alt: i < 5 ? EX_STORE.detail[i].alt : ['오픈 후 7일 안에 발송 · 무료배송', '지금 알림 신청하면 첫 판매 가격으로'][i - 5] })),
   rewards: [
     { name: '2개 세트 · 첫 판매 가격', badge: '슈퍼얼리버드', price: 53900, disc: 5900, desc: '텀블러 2개 · 색상 각각 선택 · 먼저 신청한 고객만', limit: 30, opt: '세트 구성' },
@@ -204,11 +206,11 @@ function fundDetail(d, team, preview) {
   <div class="two">
     <div class="hero" style="padding:0;overflow:hidden">${img(d.thumb, d.title, 'cover') || ph(team, true)}</div>
     <div class="stack" style="gap:14px">
-      <span class="pill p-fund" style="width:max-content">오픈예정${d.mainFrom ? ' · ' + date(d.mainFrom) + ' 오픈' : ''}</span>
+      <span class="pill p-fund" style="width:max-content">오픈예정 · ${date(d.mainFrom || PRAC.main)} 오픈</span>
       <h1 style="font-size:24px">${esc(d.title || '(프로젝트 제목)')}</h1>
       <div class="meta">${esc(d.maker || '')}${d.cat ? ' · ' + esc(d.cat) : ''}</div>
       <div class="goal"><div class="count num"><span>목표금액 <b>${won(d.goal)}</b></span></div>
-        <div class="count num"><span><b>${num(d.alarms)}</b>명 알림 신청</span>${d.openFrom ? `<span>오픈예정 ${date(d.openFrom)}~${date(d.openTo)}</span>` : ''}</div></div>
+        <div class="count num"><span><b>${num(d.alarms)}</b>명 알림 신청</span><span>오픈예정 ${date(d.openFrom || PRAC.from)}~${date(d.openTo || PRAC.to)}</span></div></div>
       <div class="mbar"><button class="btn btn-fund" id="alarmBtn" ${preview ? 'disabled' : ''}>${ss.get('al_' + team) ? '알림 신청 완료' : '오픈 알림 신청하기'}</button></div>
       ${rw[0] && rw[0].badge && rw[0].badge !== '사용 안함' ? `<div class="hint"><b>${esc(rw[0].badge)} ${num(rw[0].limit)}개</b> — ${esc(rw[0].name)} ${won(rw[0].price)}. 실제 결제는 없습니다.</div>` : ''}
     </div>
@@ -347,8 +349,18 @@ const EXTRA_SEC = [
 // 와디즈 메이커 스튜디오 '작성 현황' 메뉴 순서(2026-11 확인): 서비스 요금 · 프로젝트 정보 · 스토리 · 리워드 · 정책 · 메이커 정보 → 오픈 예약하기
 const FUND_SEC = [
   ['fee', '서비스 요금', [['consult', 'radio', '컨설팅 서비스', '와디즈 서비스 수수료 12% · 결제 · 정산 수수료 3% + 99,000원(부가세 별도) · 컨설팅은 선택(약 10%) — 연습에서는 목표금액 계산에만 씀', 1, ['사용 안 함', '사용']]]],
-  ['info', '프로젝트 정보', [['type', 'radio', '프로젝트 유형', '펀딩 = 새 제품을 처음 선보임 · 프리오더 = 이미 유통 중인 제품', 1, ['펀딩', '프리오더']], ['title', 'text', '프로젝트 제목', '고객이 얻는 것 + 상품 · 12/4 카피에서', 1], ['thumb', 'image', '대표 이미지', '직접 찍은 사진이나 업체 제공 사진만', 1], ['intro', 'text', '한 줄 소개', ''], ['cat', 'select', '카테고리', '', 1, ['패션 · 잡화', '뷰티', '푸드', '리빙 · 주방', '가전 · 디지털']], ['catShort', 'select', '분류(목록 표시용)', '', 1, ['패션', '뷰티', '식품', '리빙', '잡화', '가전']], ['tags', 'text', '검색 태그', '쉼표로 나눔'], ['goal', 'number', '목표금액', '제작비 + 포장비 + 배송비 + 서비스 요금(수수료) · 제반 비용 + 예비비 − 이미 확보한 자금', 1, null, '판매 구성표 · 손익표'], ['openFrom', 'date', '오픈예정 시작일', '7~25일 · 연습은 12/9부터', 1], ['openTo', 'date', '오픈예정 끝나는 날', '연습은 12/15 심사까지', 1], ['mainFrom', 'date', '본펀딩 시작 예정일', '연습에서는 열리지 않음']]],
-  ['story', '스토리', [['story', 'detail7', '스토리 이미지 7구간', '11/30 상세페이지 기획안 → 이미지 — 글은 이미지 안에 · 안심 · 행동유도는 H-펀딩랩용(오픈 후 발송 일정 / 알림 신청)', 1]]],
+  ['info', '프로젝트 정보', [
+    ['type', 'radio', '프로젝트 유형', '펀딩 = 어디에도 판매된 적 없는 제품을 처음 공개(성공 시 선정산 가능) · 프리오더 = 이미 출시된 제품을 특별한 혜택으로 · 프리오더-앵콜 = 와디즈에서 성공한 프로젝트를 다시', 1, ['펀딩', '프리오더', '프리오더-앵콜']],
+    ['goal', 'number', '목표 금액', '프로젝트 진행에 필요한 최소 금액 · 100% 이상 달성하면 결제, 못 하면 결제 없이 종료 · 제작비 + 포장비 + 배송비 + 서비스 요금 + 예비비로 계산', 1, null, '판매 구성표 · 손익표'],
+    ['_country', 'na', '메이커 유형 · 사업자 등록증 기준 국가', ''], ['bizType', 'radio', '사업자 유형', '연습에서는 고르기만 · 실제로는 사업자 유형에 맞는 서류를 냄', 0, ['개인', '개인사업자', '법인사업자']],
+    ['_idcard', 'na', '신분증 · 대표자명 · 세금계산서 발행 이메일 · 대표자 이메일 · 거주지', ''],
+    ['cat', 'select', '대표 카테고리', '고객이 찾아 들어오는 곳', 1, ['패션 · 잡화', '뷰티', '푸드', '홈 · 리빙', '가전 · 디지털']], ['cat2', 'select', '보조 카테고리(선택)', '더 많은 카테고리에 보이게', 0, ['패션 · 잡화', '뷰티', '푸드', '홈 · 리빙', '가전 · 디지털']],
+    ['catShort', 'select', '분류(H-펀딩랩 목록 표시용)', '연습 사이트에만 있는 칸', 1, ['패션', '뷰티', '식품', '리빙', '잡화', '가전']],
+    ['adult', 'radio', '성인 인증 필요 여부(선택)', '19세 이상만 쓸 수 있는 리워드(주류 · 전통주 등)가 있을 때만', 0, ['해당 없음', '성인 인증이 필요한 리워드가 있음']],
+    ['shipType', 'radio', '배송 유형', '택배 · 화물 · 직접 배송이면 배송 있음', 1, ['배송 있음', '배송 없이 전달']],
+    ['_docs', 'na', '필수 자료', '카테고리에 따라 리워드 부품 · 구성품의 필수 서류(시험 성적서 · 인증서 등)를 냄 — 서류가 없거나 거짓이면 프로젝트 중단'],
+  ]],
+  ['story', '스토리', [['title', 'text', '프로젝트 제목', '고객이 얻는 것 + 상품 · 12/4 카피에서', 1], ['thumb', 'image', '대표 이미지', '직접 찍은 사진이나 업체 제공 사진만 · 두 사이트 목록 공통 썸네일', 1], ['intro', 'text', '프로젝트 요약', '한 줄로'], ['tags', 'text', '검색 태그', '쉼표로 나눔'], ['story', 'detail7', '스토리 이미지 7구간', '11/30 상세페이지 기획안 → 이미지 — 글은 이미지 안에 · 안심 · 행동유도는 H-펀딩랩용(오픈 후 발송 일정 / 알림 신청)', 1]]],
   ['reward', '리워드', [['rewards', 'rewards', '리워드', '판매 구성표 4단계 = 리워드 4개 · 단계 · 구성 · 가격 · 수량을 표와 같은 숫자로', 1, null, '판매 구성표']]],
   ['policy', '정책', [['shipPlan', 'text', '발송 예정', '예: 오픈 후 7일 안에', 1], ['shipFee', 'select', '배송비', '', 1, ['무료', '유료 3,000원']], ['refund', 'textarea', '교환 · 환불', '', 1]]],
   ['maker', '메이커 정보', [['maker', 'text', '메이커명', '조가 정한 브랜드명 · 실제 업체 이름 아님', 1], ['_mail', 'na', '문의 이메일 · 연락처', '실제 연락처 넣지 않음'], ['sns', 'text', '카카오톡 채널 · 홈페이지 · SNS', '12/10 만드는 조 인스타그램 주소'], ['_settle', 'na', '대표자 · 사업자 · 정산 계좌', '실제 와디즈에서는 넣는 칸 — 연습에서는 화면만 봄']]],
