@@ -296,3 +296,6 @@ body.hasfix{padding-bottom:84px}
 .g-st .thumb,.g-st .ph,.g-st .empty{aspect-ratio:1/1}
 .g-fd .thumb,.g-fd .ph,.g-fd .empty{aspect-ratio:16/9}
 @media (max-width:720px){.g-st .empty,.g-fd .empty{aspect-ratio:auto}}
+
+.hero.wide{aspect-ratio:16/9;height:auto;align-self:start}
+.hero.wide .ph{aspect-ratio:16/9}

@@ -43,7 +43,7 @@ const EX_STORE = {
 };
 const EX_FUND = {
   consult: '사용 안 함',
-  adAgree: true, introType: '소개 사진', introPics: ['img/ex/p1.jpg'], openStory: '프로젝트 스토리 가져옴', type: '펀딩', projIntro: '- 맞벌이 부부가 하나씩 들고 나가도록 텀블러 2개를 한 세트로 처음 공개합니다.\n- 커피 두 잔을 들고 나가다 하나를 흘린 아침에서 시작했습니다.', agree: ['자사몰이나 다른 채널에서 한 번도 판매된 적 없는 리워드예요.', '배송이 완료되고 7일까지 와디즈에서만 리워드를 판매해요.'], goal: 7350000, bizType: '개인', shipType: '배송 있음', adult: '해당 없음',
+  adAgree: true, introType: '소개 사진', introPics: ['img/ex/p1w.jpg'], openStory: '프로젝트 스토리 가져옴', type: '펀딩', projIntro: '- 맞벌이 부부가 하나씩 들고 나가도록 텀블러 2개를 한 세트로 처음 공개합니다.\n- 커피 두 잔을 들고 나가다 하나를 흘린 아침에서 시작했습니다.', agree: ['자사몰이나 다른 채널에서 한 번도 판매된 적 없는 리워드예요.', '배송이 완료되고 7일까지 와디즈에서만 리워드를 판매해요.'], goal: 7350000, bizType: '개인', shipType: '배송 있음', adult: '해당 없음',
   title: '하루온 텀블러 2개 세트 — 둘이 쓰는 세트', thumb: 'img/ex/thumb_fx.jpg', intro: '아침에 담은 커피, 점심까지', cat: '홈 · 리빙', catShort: '리빙', tags: '텀블러, 보온텀블러, 커플텀블러',
   story: SEC7.map((s, i) => ({ sec: s[0], url: 'img/ex/p' + (i + 1) + '.jpg', alt: i < 5 ? TXT7[i] : TXT7F[i - 5], video: i === 3 ? 'img/ex/leak.mp4' : '' })),
   rewards: [
@@ -178,19 +178,19 @@ async function vList(site) {
 /* ===== 상세 — H-스토어 ===== */
 let cartSel = { opt: -1, qty: 1, add: false, wish: false };
 // 상세 맨 위 사진 — 대표이미지 + 추가이미지를 옆으로 넘겨 봄(휴대폰은 밀기 · PC는 화살표) · 오른쪽 아래 n/전체 (스마트스토어 상세와 같은 방식)
-function gallery(list, name, team) {
+function gallery(list, name, team, cls = 'st') {
   const L = list.filter(u => safeUrl(u) || /^data:image\//.test(u || ''));
-  if (!L.length) return `<div class="hero st">${ph(team, true)}</div>`;
-  return `<div class="hero st gal" style="padding:0">
+  if (!L.length) return `<div class="hero ${cls}">${ph(team, cls === 'st')}</div>`;
+  return `<div class="hero ${cls} gal" style="padding:0">
     <div class="gtrack" tabindex="0" aria-label="상품 사진 ${L.length}장 — 옆으로 넘겨 보기">${L.map((u, i) => `<div class="gslide">${img(u, i ? `${name} 추가 사진 ${i}` : name, 'cover')}</div>`).join('')}</div>
     ${L.length > 1 ? `<button class="garr gprev" aria-label="이전 사진" hidden>‹</button><button class="garr gnext" aria-label="다음 사진">›</button>` : ''}
-    <span class="gcnt"><b>1</b> / ${L.length}</span></div>`;
+    ${L.length > 1 ? `<span class="gcnt"><b>1</b> / ${L.length}</span>` : ''}</div>`;
 }
 function bindGallery() {
   $$('.gal').forEach(g => {
     const tr = $('.gtrack', g), n = tr.children.length, cnt = $('.gcnt b', g), pv = $('.gprev', g), nx = $('.gnext', g);
     const cur = () => Math.round(tr.scrollLeft / Math.max(1, tr.clientWidth));
-    const upd = () => { const i = cur(); cnt.textContent = i + 1; if (pv) pv.hidden = i <= 0; if (nx) nx.hidden = i >= n - 1; };
+    const upd = () => { const i = cur(); if (cnt) cnt.textContent = i + 1; if (pv) pv.hidden = i <= 0; if (nx) nx.hidden = i >= n - 1; };
     const go = d => tr.scrollTo({ left: (cur() + d) * tr.clientWidth, behavior: 'smooth' });
     tr.addEventListener('scroll', () => requestAnimationFrame(upd), { passive: true });
     if (pv) pv.onclick = () => go(-1); if (nx) nx.onclick = () => go(1);
@@ -246,7 +246,8 @@ function fundDetail(d, team, preview) {
   const date = s => s ? s.slice(5).replace('-', '/') : '';
   return `${preview ? '' : fundBar()}${preview ? '' : `<div class="crumb"><a class="back" href="#/">← 메인</a> · <a class="back" href="#/fund">오픈예정 목록</a></div>`}
   <div class="two">
-    <div class="hero" style="padding:0;overflow:hidden;${d.introType === '소개 영상' && ytId(d.introVideo) ? 'aspect-ratio:auto;background:#000;display:flex;align-items:center' : ''}">${(d.introType === '소개 영상' && ytFrame(d.introVideo, d.title)) || img((d.introType === '소개 사진' && (d.introPics || [])[0]) || d.thumb, d.title, 'cover') || ph(team, true)}</div>
+    ${d.introType === '소개 영상' && ytId(d.introVideo) ? `<div class="hero wide" style="padding:0;overflow:hidden;background:#000">${ytFrame(d.introVideo, d.title)}</div>`
+      : gallery(d.introType === '소개 사진' && (d.introPics || []).length ? d.introPics : [d.thumb], d.title, team, 'wide')}
     <div class="stack" style="gap:14px">
       <span class="pill p-fund" style="width:max-content">오픈예정 · ${date(d.mainFrom || PRAC.main)} 오픈</span>
       <h1 style="font-size:24px">${esc(d.title || '(프로젝트 제목)')}</h1>
@@ -452,7 +453,7 @@ const FUND_SEC = [
     ['title', 'longtext', '프로젝트 제목', '고객이 얻는 것 + 상품 · 12/4 카피에서', 1, [40, '프로젝트 제목을 입력해 주세요'], null, ['_storyOpen', true]],
     ['thumb', 'image', '대표 이미지', '와디즈 및 포털 검색 결과, SNS 타겟 광고 등에 노출할 대표 이미지 · 가로형 1200×675 픽셀 이상 · 3MB 이하 · 글자 없이 실물 제품 한 컷 가운데 크게 · 합성 · 전후 비교 · 테두리 · 인증 마크 · 로고 넣지 않기(심사 때 수정 안내) · H-펀딩랩 목록에도 이 이미지', 1, null, null, ['_storyOpen', true]],
     ['introType', 'radio', '소개 영상 · 사진', '프로젝트 상세페이지 최상단에 노출되는 영역 · 사진과 영상 중 한 가지만', 1, ['소개 영상', '소개 사진'], null, ['_storyOpen', true]],
-    ['introPics', 'images', '소개 사진(최대 10장)', '800×480 픽셀 이상 · 리워드 특징이 드러나고 텍스트가 포함되지 않은 이미지', 1, null, null, ['introType', '소개 사진']],
+    ['introPics', 'images', '소개 사진(최대 10장)', '800×480 픽셀 이상 · 리워드 특징이 드러나고 텍스트가 포함되지 않은 이미지 · 프로젝트 맨 위에 가로형으로 보임(1200×675 권장) · 여러 장이면 옆으로 넘겨 봄', 1, null, null, ['introType', '소개 사진']],
     ['introVideo', 'text', '소개 영상 주소', '유튜브 주소(일부 공개도 됨) — 넣으면 상세 맨 위에서 재생 · 가로형 영상', 1, null, null, ['introType', '소개 영상']],
     ['intro', 'longtext', '프로젝트 요약', 'AI가 요약하거나 검색할 때 참고하는 글 · 핵심 단어로 매력적인 요약 메시지를', 1, [100, '요약을 입력해 주세요'], null, ['_storyOpen', true]],
     ['story', 'detail7', '프로젝트 스토리 — 7구간', '이미지와 텍스트는 따로따로 — 구간마다 사진 1장(글자 없이) + 글 · 이미지 너비 740px 이상 · 움짤 속 글자 최소화 · 도서산간 배송비는 명확하게 · \'100%\' · \'무조건\' 등 금지 표현 주의 · 안심 · 행동유도는 H-펀딩랩용(오픈 후 발송 일정 / 알림 신청)', 1, null, null, ['_storyOpen', true]],
@@ -496,7 +497,7 @@ function fieldHtml(f) {
     case 'checks': return `<div class="f">${lab}<div class="hint" style="margin:0 0 8px">${esc(help)}</div><div class="stack" style="gap:8px">${opts.map((o, i) => `<label class="chk"><input type="checkbox" data-chk="${k}" value="${esc(o)}" ${(v || []).includes(o) ? 'checked' : ''}> ${esc(o)}</label>`).join('')}</div></div>`;
     case 'na': return `<div class="f na">${lab}<input disabled placeholder="연습에서는 입력 안 함">${hp}</div>`;
     case 'image': return `<div class="f">${lab}<div class="upone">${v ? img(v, label, 'upimg') : '<div class="upth">사진</div>'}<input type="file" accept="image/*" data-img="${k}" data-w="${curSite === 'fund' && k === 'thumb' ? 1200 : 1000}"></div>${hp}</div>`;
-    case 'images': return `<div class="f">${lab}<div class="upmany">${(v || []).map((u, i) => `<div class="upwrap">${img(u, label + (i + 1), 'upimg')}<button class="x" data-delimg="${k}" data-i="${i}" aria-label="삭제">×</button></div>`).join('')}${(v || []).length < (k === 'introPics' ? 10 : 9) ? `<input type="file" accept="image/*" data-imgs="${k}" data-w="1000" multiple>` : ''}</div>${hp}</div>`;
+    case 'images': return `<div class="f">${lab}<div class="upmany">${(v || []).map((u, i) => `<div class="upwrap">${img(u, label + (i + 1), 'upimg')}<button class="x" data-delimg="${k}" data-i="${i}" aria-label="삭제">×</button></div>`).join('')}${(v || []).length < (k === 'introPics' ? 10 : 9) ? `<input type="file" accept="image/*" data-imgs="${k}" data-w="${k === 'introPics' ? 1200 : 1000}" multiple>` : ''}</div>${hp}</div>`;
     case 'detail3':
     case 'detail7': {
       const D = type === 'detail3' ? SEC3 : SEC7; const nReq = type === 'detail3' ? 1 : 5;
