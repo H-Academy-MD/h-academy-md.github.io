@@ -44,7 +44,7 @@ const EX_STORE = {
 const EX_FUND = {
   consult: '사용 안 함',
   adAgree: true, introType: '소개 사진', introPics: ['img/ex/p1.jpg'], openStory: '프로젝트 스토리 가져옴', type: '펀딩', projIntro: '- 맞벌이 부부가 하나씩 들고 나가도록 텀블러 2개를 한 세트로 처음 공개합니다.\n- 커피 두 잔을 들고 나가다 하나를 흘린 아침에서 시작했습니다.', agree: ['자사몰이나 다른 채널에서 한 번도 판매된 적 없는 리워드예요.', '배송이 완료되고 7일까지 와디즈에서만 리워드를 판매해요.'], goal: 7350000, bizType: '개인', shipType: '배송 있음', adult: '해당 없음',
-  title: '하루온 텀블러 2개 세트 — 둘이 쓰는 세트', thumb: 'img/ex/thumb_ex2.jpg', intro: '아침에 담은 커피, 점심까지', cat: '홈 · 리빙', catShort: '리빙', tags: '텀블러, 보온텀블러, 커플텀블러',
+  title: '하루온 텀블러 2개 세트 — 둘이 쓰는 세트', thumb: 'img/ex/thumb_fx.jpg', intro: '아침에 담은 커피, 점심까지', cat: '홈 · 리빙', catShort: '리빙', tags: '텀블러, 보온텀블러, 커플텀블러',
   story: SEC7.map((s, i) => ({ sec: s[0], url: 'img/ex/p' + (i + 1) + '.jpg', alt: i < 5 ? TXT7[i] : TXT7F[i - 5], video: i === 3 ? 'img/ex/leak.mp4' : '' })),
   rewards: [
     { name: '둘이 쓰는 2개 세트 · 첫 판매 가격', badge: '슈퍼얼리버드', price: 53900, disc: 5900, desc: '텀블러 2개 · 색상 각각 선택 · 먼저 신청한 고객만', limit: 30, opt: '세트 구성' },
@@ -170,7 +170,7 @@ async function vList(site) {
     view.innerHTML = `${st ? storeBar() : fundBar()}
       <div class="lhead"><div><h1 style="font-size:24px">${st ? '전체 상품' : '오픈예정 프로젝트'}</h1><div class="meta">${st ? '예비 MD 9개 팀이 직접 등록한 상품' : '알림 신청하면 오픈 소식을 가장 먼저 받습니다'}</div></div>
       <div class="sorttab">${[['pop', '인기순'], ['team', '조 순서']].map(x => `<button class="${(x[0] === 'pop') === pop ? 'on' : ''}" data-sort="${x[0]}" ${x[0] === 'pop' && !hasScore ? 'disabled title="곧 열림"' : ''}>${x[1]}</button>`).join('')}</div></div>
-      <div class="grid3">${all}</div>${pop ? `<p class="cap">※ 인기순 = ${st ? '장바구니 담기' : '알림 신청'} 많은 순 · 같으면 조 순서</p>` : ''}`;
+      <div class="grid3 ${st ? 'g-st' : 'g-fd'}">${all}</div>${pop ? `<p class="cap">※ 인기순 = ${st ? '장바구니 담기' : '알림 신청'} 많은 순 · 같으면 조 순서</p>` : ''}`;
     $$('[data-sort]').forEach(b => b.onclick = () => { ss.set('sort_' + site, b.dataset.sort); vList(site); });
   } catch (e) { view.innerHTML = (st ? storeBar() : fundBar()) + errBox(e); }
 }
@@ -403,7 +403,7 @@ const STORE_SEC = [
     ['optName', 'text', '옵션명', '예: 구성 · 옵션명 개수는 1~3개', 1, null, null, ['optUse', '설정함']],
     ['options', 'options', '옵션목록(옵션값 · 옵션가 · 재고수량)', '판매 구성표 4단계 · 옵션가 = 그 구성 가격 − 판매가 · 옵션가 0원인 옵션이 모두 품절되면 상품이 품절로 바뀜', 1, null, '판매 구성표', ['optUse', '설정함']],
     ['optDirect', 'radio', '직접입력형', '고객이 글자를 직접 써넣는 옵션(각인 문구 등)', 0, ['설정함', '설정안함']]]],
-  ['img', '상품이미지/동영상', [['thumb', 'image', '대표이미지', '권장 1000×1000 · 정사각형 · 글자 · 로고 · 워터마크 없는 상품 사진 · 직접 찍은 사진이나 업체 제공 사진만', 1], ['extra', 'images', '추가이미지(0/9)', '권장 1000×1000 · 최대 9장 · 대표이미지 옆으로 넘겨 보는 사진 — 옵션별 사진(색상 · 구성)과 사용 장면을 한 장씩 · 글자 없이'],
+  ['img', '상품이미지/동영상', [['thumb', 'image', '대표이미지', '1:1 정사각형 · 권장 1000×1000 · 글자 없이 제품 한 컷 가운데 크게 · 가격 · 할인율 · 배송비 · 홍보 문구 · 로고 · 워터마크 넣지 않기 · 판매 상품과 같은 것만(어기면 네이버쇼핑 검색 노출 제한) · 직접 찍은 사진이나 업체 제공 사진만', 1], ['extra', 'images', '추가이미지(0/9)', '권장 1000×1000 · 최대 9장 · 대표이미지 옆으로 넘겨 보는 사진 — 옵션별 사진(색상 · 구성)과 사용 장면을 한 장씩 · 글자 없이'],
     ['video', 'text', '동영상', '(선택) 유튜브 주소 · 권장 길이 최대 1분 · 상세정보 맨 위에서 재생 — 실제 스마트스토어는 파일을 올리면 10초 GIF가 자동으로 만들어짐'], ['videoTitle', 'longtext', '동영상 타이틀', '동영상을 넣을 때만 · 상품 상세 및 통합 검색 노출 때 쓰는 문구 · 상품과 관련 없는 내용은 판매금지될 수 있음', 0, [20, '']]]],
   ['detail', '상세설명', [['detail', 'detail7', '상세설명 — 7구간', '구간마다 사진 1장(글자 없이) + 글 — 11/30 기획안의 핵심 문장 · 가격 · 구성 · 배송 조건은 꼭 글로 · 안심 · 행동유도는 H-스토어용(발송 · 교환 · 환불 / 장바구니 담기) · 개인정보(전화번호 · 이메일) · 외부 링크 넣지 않기', 1]]],
   ['main', '상품 주요정보', [['_model', 'na', '모델명', '카탈로그 찾기 — 가격비교 상품만'], ['brand', 'text', '브랜드', '조가 정한 브랜드명', 1], ['maker', 'text', '제조사', '모르면 상품상세 참조'], ['attr', 'text', '상품속성', '용량 · 재질 · 색상 — 주요 속성 위주로(많이 고르면 검색 노출이 안 됨)'],
@@ -427,7 +427,7 @@ const EXTRA_SEC = [
   ['cat', '카테고리', [['catShort', 'select', '분류(목록 표시용)', '', 1, ['패션', '뷰티', '식품', '리빙', '잡화', '가전']]]],
   ['price', '판매가', [['price', 'number', '판매가', '추가 상품 약식 시트의 판매가', 1, null, '약식 시트']]],
   ['opt', '옵션', [['optName', 'text', '옵션명', '구성이 하나면 비워 둠'], ['options', 'options', '옵션값', '구성이 여러 개일 때만 · 옵션가 = 그 구성 가격 − 판매가']]],
-  ['img', '상품이미지', [['thumb', 'image', '대표이미지', '정사각형 · 글자 · 로고 · 워터마크 없는 상품 사진 · 직접 찍은 사진이나 업체 제공 사진만', 1]]],
+  ['img', '상품이미지', [['thumb', 'image', '대표이미지', '1:1 정사각형 · 글자 없이 제품 한 컷 가운데 크게 · 가격 · 홍보 문구 · 로고 · 워터마크 넣지 않기 · 직접 찍은 사진이나 업체 제공 사진만', 1]]],
   ['detail', '상세설명', [['detail', 'detail3', '상세 이미지 1~3장', '약식 — 후킹은 꼭 · 제품 소개 · 판매 구성은 있으면 · 사진(글자 없이) + 글', 1]]],
   ['ship', '배송', [['shipFee', 'select', '배송비', '손익표 배송비는 판매자 부담이면 무료', 1, ['무료', '유료 3,000원', '조건부 무료']]]],
 ];
@@ -450,7 +450,7 @@ const FUND_SEC = [
   ]],
   ['story', '스토리', [['adAgree', 'adagree', '광고 심사 동의', '와디즈에서 제공하는 광고 심사 가이드를 반드시 확인해 주세요.', 1],
     ['title', 'longtext', '프로젝트 제목', '고객이 얻는 것 + 상품 · 12/4 카피에서', 1, [40, '프로젝트 제목을 입력해 주세요'], null, ['_storyOpen', true]],
-    ['thumb', 'image', '대표 이미지', '와디즈 및 포털 검색 결과, SNS 타겟 광고 등에 노출할 대표 이미지 · 1200×675 픽셀 이상 · 글자나 로고가 없는 이미지 · H-펀딩랩 목록에도 이 이미지', 1, null, null, ['_storyOpen', true]],
+    ['thumb', 'image', '대표 이미지', '와디즈 및 포털 검색 결과, SNS 타겟 광고 등에 노출할 대표 이미지 · 가로형 1200×675 픽셀 이상 · 3MB 이하 · 글자 없이 실물 제품 한 컷 가운데 크게 · 합성 · 전후 비교 · 테두리 · 인증 마크 · 로고 넣지 않기(심사 때 수정 안내) · H-펀딩랩 목록에도 이 이미지', 1, null, null, ['_storyOpen', true]],
     ['introType', 'radio', '소개 영상 · 사진', '프로젝트 상세페이지 최상단에 노출되는 영역 · 사진과 영상 중 한 가지만', 1, ['소개 영상', '소개 사진'], null, ['_storyOpen', true]],
     ['introPics', 'images', '소개 사진(최대 10장)', '800×480 픽셀 이상 · 리워드 특징이 드러나고 텍스트가 포함되지 않은 이미지', 1, null, null, ['introType', '소개 사진']],
     ['introVideo', 'text', '소개 영상 주소', '유튜브 주소(일부 공개도 됨) — 넣으면 상세 맨 위에서 재생 · 가로형 영상', 1, null, null, ['introType', '소개 영상']],
@@ -495,7 +495,7 @@ function fieldHtml(f) {
     case 'openstory': return `<div class="f">${lab}<div class="help" style="margin:0 0 8px">${esc(help)}</div><label class="chk" style="opacity:.55"><input type="checkbox" disabled> 오픈예정을 진행하지 않을게요. <span class="meta">(H-펀딩랩은 오픈예정까지만 — 꼭 진행)</span></label><div class="hint" style="margin:10px 0"><b>오픈예정 스토리 작성 가이드</b><br>· 매력적인 리워드는 미리 공개! — 얼리버드 혜택을 예고하면 알림 신청 동기가 생겨요<br>· 리워드 설명은 본펀딩만큼 꼼꼼하게! — 미리 보고 오픈 즉시 참여하니, 기능 · 특징 · 스펙을 성의 있게<br>· 알림 신청 유도 이벤트는 필수! — 이벤트로 즉각적인 행동을 유도하면 알림 신청자가 늘어나요</div><div class="stack" style="gap:8px"><div><span class="pill p-gray">TIP 1</span> 오픈예정 스토리 작성이 막막하다면 기본 템플릿을 활용해 보세요. <button class="btn btn-line sm" disabled style="width:auto">기본 템플릿 사용하기</button></div><div><span class="pill p-fund">TIP 2</span> 프로젝트 스토리에 작성한 내용을 오픈예정 스토리에 그대로 가져올 수 있어요. <button class="btn btn-line sm" data-openstory style="width:auto">${v ? '✓ 가져옴' : '프로젝트 스토리 가져오기'}</button></div></div></div>`;
     case 'checks': return `<div class="f">${lab}<div class="hint" style="margin:0 0 8px">${esc(help)}</div><div class="stack" style="gap:8px">${opts.map((o, i) => `<label class="chk"><input type="checkbox" data-chk="${k}" value="${esc(o)}" ${(v || []).includes(o) ? 'checked' : ''}> ${esc(o)}</label>`).join('')}</div></div>`;
     case 'na': return `<div class="f na">${lab}<input disabled placeholder="연습에서는 입력 안 함">${hp}</div>`;
-    case 'image': return `<div class="f">${lab}<div class="upone">${v ? img(v, label, 'upimg') : '<div class="upth">사진</div>'}<input type="file" accept="image/*" data-img="${k}" data-w="1000"></div>${hp}</div>`;
+    case 'image': return `<div class="f">${lab}<div class="upone">${v ? img(v, label, 'upimg') : '<div class="upth">사진</div>'}<input type="file" accept="image/*" data-img="${k}" data-w="${curSite === 'fund' && k === 'thumb' ? 1200 : 1000}"></div>${hp}</div>`;
     case 'images': return `<div class="f">${lab}<div class="upmany">${(v || []).map((u, i) => `<div class="upwrap">${img(u, label + (i + 1), 'upimg')}<button class="x" data-delimg="${k}" data-i="${i}" aria-label="삭제">×</button></div>`).join('')}${(v || []).length < (k === 'introPics' ? 10 : 9) ? `<input type="file" accept="image/*" data-imgs="${k}" data-w="1000" multiple>` : ''}</div>${hp}</div>`;
     case 'detail3':
     case 'detail7': {

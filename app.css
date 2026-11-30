@@ -292,3 +292,7 @@ body.hasfix{padding-bottom:84px}
 .garr{position:absolute;top:50%;transform:translateY(-50%);width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.85);box-shadow:0 1px 4px rgba(0,0,0,.18);font-size:26px;line-height:1;color:#333;cursor:pointer}
 .gprev{left:10px}.gnext{right:10px}
 @media (hover:none){.garr{display:none}}
+
+.g-st .thumb,.g-st .ph,.g-st .empty{aspect-ratio:1/1}
+.g-fd .thumb,.g-fd .ph,.g-fd .empty{aspect-ratio:16/9}
+@media (max-width:720px){.g-st .empty,.g-fd .empty{aspect-ratio:auto}}
