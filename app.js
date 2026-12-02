@@ -160,9 +160,9 @@ function vHome() {
     <h1>예비 MD들이 기획한 상품,<br>먼저 만나 보세요</h1>
     <p class="hm-sub">마음에 드는 상품은 장바구니에, 기다려지는 프로젝트는 알림 신청으로 응원해 주세요</p></div>
     <div class="tiles">
-      <a class="tile st" href="#/store"><span class="tn">H-스토어</span><span class="td">조별 상품 둘러보기</span><span class="ta" aria-hidden="true">→</span></a>
+      <a class="tile st" href="#/store"><span class="tn">H-스토어</span><span class="td">마음에 드는 상품 장바구니 담기</span><span class="ta" aria-hidden="true">→</span></a>
       <a class="tile fd" href="#/fund"><span class="tn">H-펀딩랩</span><span class="td">오픈예정 프로젝트 알림 신청</span><span class="ta" aria-hidden="true">→</span></a>
-      <a class="tile ig" href="#/feed"><span class="tn">H-피드</span><span class="td">교육생들이 만든 광고 보기</span><span class="ta" aria-hidden="true">→</span></a>
+      <a class="tile ig" href="#/feed"><span class="tn">H-피드</span><span class="td">끌리는 광고 눌러 보기</span><span class="ta" aria-hidden="true">→</span></a>
     </div>
     <p class="hm-when">H-스토어 12/8 · H-펀딩랩 12/9 오픈 · H-피드 12/10 광고 게재</p></div>
   <div class="foot"><span>수업 연습용 가상 사이트 — 실제 판매 · 결제 · 배송 없음</span><a href="#/manage">상품관리</a></div>`;
