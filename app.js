@@ -374,7 +374,7 @@ function gate(kind, next) {
   };
 }
 const myTeam = () => ss.get('team') || '';
-const teamOpts = (sel, withEx) => `<option value="">조를 고르세요</option>${withEx ? `<option value="ex" ${sel === 'ex' ? 'selected' : ''}>예시 — 하루온 키친</option>` : ''}${C.TEAMS.map(t => `<option value="${t.t}" ${sel === t.t ? 'selected' : ''}>${t.t}조 — ${esc(t.n)}</option>`).join('')}`;
+const teamOpts = (sel, withEx, bare) => `<option value="">조를 고르세요</option>${withEx ? `<option value="ex" ${sel === 'ex' ? 'selected' : ''}>예시 — 하루온 키친</option>` : ''}${C.TEAMS.map(t => `<option value="${t.t}" ${sel === t.t ? 'selected' : ''}>${t.t}조${bare ? '' : ' — ' + esc(t.n)}</option>`).join('')}`; // bare = 조 번호만(개인 연습 — 각자 고른 상품이라 조 상품명은 헷갈림)
 // 상품관리 입장 — 조 등록(조 비밀번호) / 개인 연습(조 + 이름 + 본인 번호 · 처음만 반 비밀번호)
 function loginPage(next) {
   const me = ss.get('me') ? JSON.parse(ss.get('me')) : {};
@@ -387,7 +387,7 @@ function loginPage(next) {
         <button class="btn btn-fund" type="submit">조 등록 입장</button></form>
       <form class="card gate" id="gp" style="max-width:none;margin:0"><h2 style="font-size:19px">개인 연습 <span class="pill p-gray" style="vertical-align:middle">우리 반만</span></h2>
         <p class="meta" style="margin:0">각자 고른 상품으로 1인 1페이지를 등록해 봅니다. 사이트 목록 · 공유 링크에는 나오지 않고, 갤러리에 올리면 우리 반만 보고 반응 · 평가를 남깁니다.</p>
-        <div class="f"><label for="pTeam">조</label><select id="pTeam" required>${teamOpts(me.team || myTeam(), false)}</select></div>
+        <div class="f"><label for="pTeam">조</label><select id="pTeam" required>${teamOpts(me.team || myTeam(), false, true)}</select></div>
         <div class="f"><label for="pName">이름</label><input id="pName" maxlength="10" autocomplete="off" value="${esc(me.name || '')}" required></div>
         <div class="f"><label for="pPin">본인 번호(숫자 4자리)</label><input id="pPin" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="off" required><div class="hint">처음 입장할 때 내가 정하는 번호 — 다음부터 이 번호로 들어옴 · 잊으면 강사에게</div></div>
         <div class="f"><label for="pPw">반 비밀번호 <small class="meta">(처음 한 번만)</small></label><input id="pPw" type="password" inputmode="numeric" autocomplete="off"></div>
