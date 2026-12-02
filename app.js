@@ -900,12 +900,15 @@ function adConv() { const id = ss.get('adref:' + location.hash); if (!id) return
 const feedBar = () => `<div class="siteBar fdbar"><a class="logo ig" href="#/feed">H-피드</a><nav>${viewTok() ? '<a class="back" href="#/ads">광고 관리자</a><a class="back" href="#/manage">상품관리</a>' : ''}<a class="back" href="#/">메인</a></nav></div>`;
 const adsBar = () => `<div class="siteBar adbar"><a class="logo mt" href="#/ads"><b>H-</b>광고 관리자</a><nav><a class="back" href="#/feed">H-피드 보기</a><a class="back" href="#/manage">상품관리</a><a class="back" href="#/">메인</a></nav></div>`;
 const adCard = (a, preview) => `<article class="igpost" data-ad="${esc(a.id || '')}">
-  <div class="ighd"><span class="igav">${esc((a.brand || '?').replace(/[^가-힣A-Za-z0-9]/g, '').slice(0, 1) || '?')}</span><div><b>${esc(a.brand || '')}</b><small>광고</small></div><span class="igdots">···</span></div>
+  <div class="ighd"><span class="igav">${esc((a.brand || '?').replace(/[^가-힣A-Za-z0-9]/g, '').slice(0, 1) || '?')}</span><div><b>${esc(a.brand || '')}</b><small>광고${a.ex ? ' · 예시' : ''}</small></div><span class="igdots">···</span></div>
   <div class="igimg" style="aspect-ratio:${a.fmt === '4:5' ? '4/5' : '1/1'}">${a.img ? img(a.img, a.title || '광고 이미지', 'cover') : '<span class="meta">미디어(이미지)</span>'}</div>
   <a class="igcta ${a.site === 'fund' ? 'fd' : 'st'}" href="${preview ? '#' : esc(a.land || '#')}" data-adclick="${esc(a.id || '')}"><span><b>${esc(a.title || '제목')}</b>${a.desc ? `<small>${esc(a.desc)}</small>` : ''}</span><em>${esc(a.cta || '더 알아보기')} ›</em></a>
   <div class="igact" aria-hidden="true">♡ &nbsp;💬 &nbsp;➤</div>
   <p class="igtxt"><b>${esc(a.brand || '')}</b> ${esc(a.text || '기본 문구')}</p></article>`;
 // H-피드 — '오늘의 나(고객 역할)'를 고르면 그 타깃 광고만 보임 · 지인도 입장 없이
+// 예시 광고(하루온 텀블러) — 늘 피드 맨 뒤에 · 눌러도 집계 없음 · H-스토어 예시 상품으로 연결
+const EX_AD = { id: 'EX', ex: true, site: 'store', fmt: '4:5', img: 'img/ex/ad_ex.jpg', brand: '예시 — 하루온 키친', title: '보온 보냉 텀블러 2개 세트', desc: '첫 판매 가격 · 무료배송', cta: '지금 구매하기', text: '출근길에 담은 커피가 점심까지 따뜻해요. 둘이 하나씩 각자 색으로 들고 나가세요.', land: '#/store/ex', ageMin: 25, ageMax: 44, gender: '전체', interests: ['주방', '홈 · 리빙'] };
+const exAdFits = P => { const B = { '18~24': [18, 24], '25~34': [25, 34], '35~44': [35, 44], '45~54': [45, 54], '55~64': [55, 64], '65+': [65, 65] }[P.age]; return (!B || !(B[1] < EX_AD.ageMin || B[0] > EX_AD.ageMax)) && (!P.gender || EX_AD.gender === '전체' || EX_AD.gender === P.gender) && (!P.interest || EX_AD.interests.includes(P.interest)); };
 let feedP = {}; // 걸러 보기 조건 — 이 화면에서만(다시 들어오면 늘 '전체'부터)
 async function vFeed() {
   const P = feedP; const fr = isFriend();
@@ -920,9 +923,10 @@ async function vFeed() {
   $('#feed').innerHTML = '<p class="meta">불러오는 중…</p>';
   try {
     const { ads } = await api('adFeed', { ...feedArgs(), persona: P });
+    if (exAdFits(P)) ads.push(EX_AD);
     const any = P.age || P.gender || P.interest;
     if (!ads.length) {
-      const total = any ? (await api('adFeed', { ...feedArgs(), persona: {} }).catch(() => ({ ads: [] }))).ads.length : 0;
+      const total = any ? (await api('adFeed', { ...feedArgs(), persona: {} }).catch(() => ({ ads: [] }))).ads.length + 1 : 0;
       $('#feed').innerHTML = total ? `<div class="hint">이 조건(연령 · 성별 · 관심사)으로 설정된 광고는 없습니다 — 전체 광고 ${total}개 · <a href="#" id="pclr">조건 지우고 전체 보기</a></div>`
         : `<div class="hint">아직 게재된 광고가 없습니다.${fr ? ' 잠시 뒤 다시 들러 주세요.' : ' 광고 관리자에서 광고를 게시하면 여기에 뜹니다(12/10 광고 만들기).'}</div>`;
       if ($('#pclr')) $('#pclr').onclick = e => { e.preventDefault(); feedP = {}; vFeed(); };
@@ -933,12 +937,14 @@ async function vFeed() {
     const seen = new Set();
     const io = new IntersectionObserver(es => es.forEach(e => {
       const el = e.target; const id = el.dataset.ad;
+      if (id === 'EX') return;
       if (e.isIntersecting) { el._t = setTimeout(() => { if (seen.has(id)) return; seen.add(id); const k = 'adimp:' + id + ':' + new Date().toISOString().slice(0, 10); if (ss.get(k)) return; ss.set(k, 1); api('adEvent', { ...feedArgs(), id, kind: 'imp' }).catch(() => {}); }, 1000); }
       else clearTimeout(el._t);
     }), { threshold: 0.5 });
     $$('.igpost').forEach(el => io.observe(el));
     $$('[data-adclick]').forEach(a => a.onclick = async e => {
       e.preventDefault(); const id = a.dataset.adclick; const land = a.getAttribute('href');
+      if (id === 'EX') { location.hash = land; return; }
       try { await api('adEvent', { ...feedArgs(), id, kind: 'click' }); } catch (err) {}
       ss.set('adref:' + land, id); ss.set('lpback', '#/feed'); location.hash = land;
     });
@@ -984,7 +990,7 @@ async function vAds(owner, editId) {
   const tabs = auth.p && auth.t ? `<div class="sorttab">${[['me', '내 광고(개인)'], ['team', '우리 조 광고']].map(x => `<a class="${x[0] === owner ? 'on' : ''}" href="#/ads/${x[0]}" style="text-decoration:none">${x[1]}</a>`).join('')}</div>` : '';
   const mrow = (a, w, lab) => { const m = adMetrics(a.stats, w); return `<td class="meta">${lab}</td><td class="r num">${m.imp}</td><td class="r num">${m.click}</td><td class="r num">${m.ctr}</td><td class="r num">${m.conv}</td><td class="r num">${m.cvr}</td><td class="r num">${won(m.cost)}</td><td class="r num">${m.cpm ? won(m.cpm) : '—'}</td><td class="r num">${m.cpa ? won(m.cpa) : '—'}</td>`; };
   const rowsH = ads.length ? `<div class="card tblw"><table><thead><tr><th>광고</th><th>게재</th><th></th><th class="r">노출</th><th class="r">클릭</th><th class="r">CTR</th><th class="r">전환</th><th class="r">CVR</th><th class="r">지출<small>(가정)</small></th><th class="r">CPM</th><th class="r">CPA<small>(가정)</small></th><th></th></tr></thead><tbody>${ads.map(a => `<tr class="adtop"><td rowspan="3"><b>${esc(a.adname || a.title)}</b><br><small class="meta">${esc(a.campaign || '')}${a.campaign ? ' · ' : ''}${a.site === 'store' ? 'H-스토어' : 'H-펀딩랩'} · ${esc(a.goal)} · ${a.fmt}</small></td><td rowspan="3"><span class="pill ${a.on ? 'p-ok' : 'p-gray'}">${a.on ? '진행 중' : '중지'}</span></td>${mrow(a, '', '<b>전체</b>')}<td rowspan="3"><a class="btn btn-line sm" href="#/ads/${owner}/${a.id}" style="width:auto">수정</a></td></tr><tr>${mrow(a, 'c', '반 친구')}</tr><tr>${mrow(a, 'f', '지인')}</tr>`).join('')}</tbody></table></div>`
-    : '<div class="hint">아직 만든 광고가 없습니다. [+ 만들기]로 시작하세요.</div>';
+    : `<div class="adwrap" style="grid-template-columns:minmax(0,1fr) 320px"><div class="hint">아직 만든 광고가 없습니다. [+ 만들기]로 시작하세요.<br><br><b>예시 — 하루온 텀블러 광고</b><br>· 캠페인 목표: 판매 · 연결 페이지: H-스토어<br>· 타겟: 25~44 · 전체 · 주방, 홈 · 리빙<br>· 미디어: 세로 4:5 — 광고 이미지에는 문구를 넣어도 됨<br>· 제목: ${esc(EX_AD.title)}<br>· 설명: ${esc(EX_AD.desc)}<br>· 기본 문구: ${esc(EX_AD.text)}<br>· 행동 유도: ${esc(EX_AD.cta)}</div><div>${adCard({ ...EX_AD, land: '#/store/ex' })}</div></div>`;
   const ageSel = (id, v) => `<select id="${id}" style="width:110px">${AD_AGEOPT.map(n => `<option value="${n}" ${+v === n ? 'selected' : ''}>${n === 65 ? '65+' : n}</option>`).join('')}</select>`;
   view.innerHTML = `${adsBar()}<div class="lhead"><div><h1 style="font-size:22px">광고 관리자 — ${esc(brand)}</h1><div class="meta">메타 광고 관리자와 같은 순서(캠페인 → 광고 세트 → 광고) · H-피드에 게재 · 실제 집행 · 결제 없음 · 광고 ${ads.length}/5</div></div>${tabs}</div>
     <div class="card" style="padding:14px 16px;margin-bottom:14px"><b>지인에게 보낼 H-피드 링크</b> <span class="meta">이 링크로 들어온 지인 <b>${res.brought || 0}명</b> — 입장 없이 연령 · 성별 · 관심사를 고르고 광고를 봄 · 반 친구 / 지인 숫자가 따로 집계됨</span>
