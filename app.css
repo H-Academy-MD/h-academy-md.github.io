@@ -299,3 +299,5 @@ body.hasfix{padding-bottom:84px}
 
 .hero.wide{aspect-ratio:16/9;height:auto;align-self:start}
 .hero.wide .ph{aspect-ratio:16/9}
+
+a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center}

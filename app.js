@@ -69,6 +69,8 @@ function demoApi(a, p) {
   const d = demoDB.get(); const key = p.team + '|' + p.site; const row = d.items[key] || { status: '작성 전', draft: null, pub: null, note: '' };
   const cnt = (k, t) => d[k].filter(r => r.team === t).length;
   const stats = () => { const s = {}; const b = (t, k, ch) => { s[t] = s[t] || { sv: 0, fv: 0, alarm: 0, cart: 0, ch: {} }; s[t][k]++; s[t].ch[ch] = s[t].ch[ch] || { sv: 0, fv: 0, alarm: 0, cart: 0 }; s[t].ch[ch][k]++; }; d.visit.forEach(r => b(r.team, r.site === 'store' ? 'sv' : 'fv', r.ch)); d.alarm.forEach(r => b(r.team, 'alarm', r.ch)); d.cart.forEach(r => b(r.team, 'cart', r.ch)); return s; };
+  const dview = t => { t = String(t || ''); return t === 'demo-a' ? '강사' : t.startsWith('demo-t') ? t.slice(6) + '조' : t.startsWith('demo-p') ? t.slice(6) : (() => { throw new Error('연습 갤러리는 우리 반만 봅니다 — 상품관리에서 입장해 주세요'); })(); };
+  const pst = (team, name, memo) => { const o = {}; ['store', 'fund'].forEach(si => { const R = (d.preact || []).filter(x => x.team === team && x.name === name && x.site === si); const S = (d.pscore || []).filter(x => x.team === team && x.name === name && x.site === si); const pr = (d.persons || {})[team + '|' + name] || {}; o[si] = { visit: R.filter(x => x.kind === 'visit').length, n: S.length, avg: S.length ? Math.round(S.reduce((a, x) => a + x.total, 0) / S.length * 10) / 10 : 0, on: !!pr['g_' + si], saved: !!pr[si] }; if (si === 'store') o[si].cart = R.filter(x => x.kind === 'cart').length; else o[si].alarm = R.filter(x => x.kind === 'alarm').length; if (memo) o[si].memo = S.filter(x => x.memo).map(x => ({ total: x.total, memo: x.memo })); }); return o; };
   const out = (() => {
     switch (a) {
       case 'list': return { items: Object.entries(d.items).filter(([k, v]) => k.endsWith('|' + p.site) && v.pub).map(([k, v]) => { const t = k.split('|')[0]; const x = v.pub; return { team: t, title: p.site === 'store' ? x.name : x.title, brand: x.brand || x.maker, price: +x.price || 0, thumb: x.thumb, cat: x.catShort, alarms: cnt('alarm', t), carts: cnt('cart', t) }; }).map(x => ({ ...x, extra: isExtra(x.team) })).sort((x, y) => order(x.team) - order(y.team)) };
@@ -81,12 +83,18 @@ function demoApi(a, p) {
       case 'meLogin': { if (!p.team) throw new Error('조를 골라 주세요'); const n = String(p.name || '').replace(/\s+/g, ''); if (n.length < 2) throw new Error('이름을 2글자 이상 써 주세요'); if (!/^\d{4}$/.test(p.pin || '')) throw new Error('본인 번호는 숫자 4자리입니다'); d.persons = d.persons || {}; const k = p.team + '|' + n; const isNew = !d.persons[k]; if (isNew) d.persons[k] = { team: p.team, name: n, store: null, fund: null, updated: '' }; return { token: 'demo-p' + k, team: p.team, name: n, isNew }; }
       case 'meLoad': { const k = String(p.token).replace('demo-p', ''); const r = (d.persons || {})[k]; if (!r) throw new Error('다시 입장해 주세요'); return { me: { team: r.team, name: r.name }, draft: r[p.site] }; }
       case 'meSave': { const k = String(p.token).replace('demo-p', ''); const r = (d.persons || {})[k]; if (!r) throw new Error('다시 입장해 주세요'); r[p.site] = p.data; r.updated = new Date().toLocaleString('ko-KR'); break; }
+      case 'mePublish': { const k = String(p.token).replace('demo-p', ''); const r = (d.persons || {})[k]; if (!r) throw new Error('다시 입장해 주세요'); if (p.on && !r[p.site]) throw new Error('먼저 저장해 주세요'); r['g_' + p.site] = p.on ? JSON.parse(JSON.stringify(r[p.site])) : null; return { on: !!p.on }; }
+      case 'meStats': { const k = String(p.token).replace('demo-p', ''); const r = (d.persons || {})[k]; if (!r) throw new Error('다시 입장해 주세요'); return { stats: pst(r.team, r.name, true) }; }
+      case 'gList': return { items: Object.values(d.persons || {}).filter(r => r['g_' + p.site]).map(r => { const x = r['g_' + p.site]; const t = pst(r.team, r.name)[p.site]; return { team: r.team, name: r.name, title: p.site === 'store' ? x.name : x.title, brand: x.brand || x.maker || '', thumb: x.thumb || '', cat: x.catShort || '', price: p.site === 'store' ? Math.max(0, (+x.price || 0) - (x.discOn === '설정함' ? +x.disc || 0 : 0)) : 0, visit: t.visit, cart: t.cart || 0, alarm: t.alarm || 0, avg: t.avg, n: t.n }; }) };
+      case 'gItem': { const r = (d.persons || {})[p.team + '|' + p.name]; if (!r || !r['g_' + p.site]) throw new Error('갤러리에서 내린 페이지입니다'); const vw = dview(p.token); const t = pst(r.team, r.name)[p.site]; const sc = (d.pscore || []).find(x => x.team === p.team && x.name === p.name && x.site === p.site && x.by === vw); return { item: r['g_' + p.site], self: vw === p.team + '|' + p.name, stats: { visit: t.visit, cart: t.cart || 0, alarm: t.alarm || 0, avg: t.avg, n: t.n }, mine: sc ? { scores: sc.scores, memo: sc.memo } : null, reacted: (d.preact || []).filter(x => x.team === p.team && x.name === p.name && x.site === p.site && x.by === vw).map(x => x.kind) }; }
+      case 'gReact': { const vw = dview(p.token); if (vw === p.team + '|' + p.name) return { self: true }; d.preact = d.preact || []; if (p.kind !== 'visit' && d.preact.some(x => x.team === p.team && x.name === p.name && x.site === p.site && x.kind === p.kind && x.by === vw)) return { dup: true }; d.preact.push({ team: p.team, name: p.name, site: p.site, kind: p.kind, by: vw }); break; }
+      case 'gScore': { const vw = dview(p.token); if (vw === p.team + '|' + p.name) throw new Error('내 페이지는 평가하지 않습니다'); const mx = [50, 20, 10, 10, 10]; const scores = mx.map((m, k) => Math.max(0, Math.min(m, Math.round(+(p.scores || [])[k] || 0)))); const total = scores.reduce((a, b) => a + b, 0); d.pscore = (d.pscore || []).filter(x => !(x.team === p.team && x.name === p.name && x.site === p.site && x.by === vw)); d.pscore.push({ team: p.team, name: p.name, site: p.site, by: vw, scores, total, memo: String(p.memo || '').slice(0, 120) }); return { total }; }
       case 'peers': return { peers: Object.values(d.persons || {}).filter(r => r.team === p.team).map(r => ({ team: r.team, name: r.name, store: !!r.store, fund: !!r.fund, updated: r.updated, draft: p.site ? r[p.site] : undefined })) };
       case 'load': return { row: { team: p.team, site: p.site, ...row } };
       case 'mine': return { mine: { store: (d.items[p.team + '|store'] || {}).status || '작성 전', fund: (d.items[p.team + '|fund'] || {}).status || '작성 전', noteStore: (d.items[p.team + '|store'] || {}).note, noteFund: (d.items[p.team + '|fund'] || {}).note, stats: stats()[p.team] || {}, extras: p.team === 'ex' ? [] : ['a', 'b'].map(x => { const r = d.items[p.team + x + '|store'] || {}; return { id: p.team + x, status: r.status || '작성 전', note: r.note || '', name: (r.draft || {}).name || '', stats: stats()[p.team + x] || {} }; }) } };
       case 'save': case 'submit': row.draft = p.data; row.status = a === 'submit' ? '심사 요청' : (row.status === '공개' ? '공개(수정 중)' : row.status === '심사 요청' ? '심사 요청' : '작성 중'); d.items[key] = row; return { status: row.status };
       case 'upload': return { url: 'data:' + p.mime + ';base64,' + p.b64 };
-      case 'adminList': return { rows: ['ex', ...C.TEAMS.map(x => x.t), ...Object.keys(d.items).map(k => k.split('|')[0]).filter(isExtra)].flatMap(t => (isExtra(t) ? ['store'] : ['store', 'fund']).map(s => { const r = d.items[t + '|' + s] || { status: '작성 전' }; return { team: t, site: s, status: r.status, hasDraft: !!r.draft, hasPub: !!r.pub, note: r.note, draft: r.draft }; })), stats: stats(), persons: Object.values(d.persons || {}).map(r => ({ team: r.team, name: r.name, store: !!r.store, fund: !!r.fund, updated: r.updated })) };
+      case 'adminList': return { rows: ['ex', ...C.TEAMS.map(x => x.t), ...Object.keys(d.items).map(k => k.split('|')[0]).filter(isExtra)].flatMap(t => (isExtra(t) ? ['store'] : ['store', 'fund']).map(s => { const r = d.items[t + '|' + s] || { status: '작성 전' }; return { team: t, site: s, status: r.status, hasDraft: !!r.draft, hasPub: !!r.pub, note: r.note, draft: r.draft }; })), stats: stats(), persons: Object.values(d.persons || {}).map(r => ({ team: r.team, name: r.name, store: !!r.store, fund: !!r.fund, updated: r.updated, gStore: !!r.g_store, gFund: !!r.g_fund, stats: pst(r.team, r.name) })) };
       case 'adminSet': if (p.status === '공개') { if (!row.draft) throw new Error('작성본이 없습니다'); row.pub = row.draft; row.status = '공개'; row.note = ''; } else if (p.status === '고칠 곳') { row.status = '고칠 곳 있음'; row.note = p.note; } else if (p.status === '내리기') { row.pub = null; row.status = '작성 중'; } d.items[key] = row; break;
     }
     return {};
@@ -123,7 +131,7 @@ const closeModal = () => { $('#modal').innerHTML = ''; };
 const go = h => { location.hash = h; };
 const storeBar = () => `<div class="siteBar"><a class="logo st" href="#/store"><b>H-</b>스토어</a><nav><a class="back" href="#/">메인</a><a class="back" href="#/store">전체 상품</a></nav></div>`;
 const fundBar = () => `<div class="siteBar"><a class="logo" href="#/fund"><b>H-</b>펀딩랩</a><nav><a class="back" href="#/">메인</a><a class="back" href="#/fund">오픈예정</a></nav></div>`;
-const mgrBar = () => `<div class="siteBar"><a class="logo" href="#/manage">상품관리</a><nav><a class="back" href="#/">메인</a></nav></div>`;
+const mgrBar = () => `<div class="siteBar"><a class="logo" href="#/manage">상품관리</a><nav><a class="back" href="#/gallery/store">연습 갤러리</a><a class="back" href="#/">메인</a></nav></div>`;
 const ph = (t, big) => { const i = teamInfo(t) || { n: '상품', c: '리빙' }; return `<div class="ph" style="background:${CATC[i.c] || '#4D5B66'};${big ? 'border-radius:14px;aspect-ratio:1/1;' : ''}">${esc(i.n.split(' ')[0])}</div>`; };
 const img = (u, alt, cls = '') => safeUrl(u) || /^data:image\//.test(u || '') ? `<img class="${cls}" src="${esc(u)}" alt="${esc(alt)}" loading="lazy">` : '';
 const loading = () => { view.innerHTML = '<p class="meta" style="padding:40px 0;text-align:center">불러오는 중…</p>'; };
@@ -182,6 +190,7 @@ async function vList(site) {
 
 /* ===== 상세 — H-스토어 ===== */
 let cartSel = { opt: -1, qty: 1, add: false, wish: false };
+let galCtx = null; // 연습 갤러리 상세면 { site, team, name, key, self } — 반응을 개인 집계로 보냄
 // 상세 맨 위 사진 — 대표이미지 + 추가이미지를 옆으로 넘겨 봄(휴대폰은 밀기 · PC는 화살표) · 오른쪽 아래 n/전체 (스마트스토어 상세와 같은 방식)
 function gallery(list, name, team, cls = 'st') {
   const L = list.filter(u => safeUrl(u) || /^data:image\//.test(u || ''));
@@ -288,7 +297,7 @@ async function vItem(site, team) {
 }
 // 구매 버튼 — 상세 안쪽(.mbar) + 화면 아래 고정 바(.fixbar)에 같은 버튼. 안쪽 버튼이 화면에 안 보일 때(위로 지나갔거나 휴대폰에서 아직 아래에 있을 때) 고정 바가 올라옴(쇼핑몰 하단 고정 CTA)
 const storeBtns = (wish, preview) => `<div class="mbar"><div class="cta3"><button class="btn btn-line b-wish" aria-label="찜하기" style="padding:0">${wish ? '♥' : '♡'}</button><button class="btn btn-sline b-cart" ${preview ? 'disabled' : ''}>장바구니</button><button class="btn btn-store b-buy" ${preview ? 'disabled' : ''}>구매하기</button></div></div>`;
-const fundBtns = (team, d, preview) => `<div class="mbar"><button class="btn btn-fund b-alarm" ${preview ? 'disabled' : ''}>${ss.get('al_' + team) ? '알림 신청 완료' : '오픈 알림 신청하기'}${num(d.alarms) ? ` <span class="cnt">· ${num(d.alarms)}명 신청</span>` : ''}</button></div>`;
+const fundBtns = (team, d, preview) => `<div class="mbar"><button class="btn btn-fund b-alarm" ${preview ? 'disabled' : ''}>${ss.get(galCtx ? 'gal_al_' + galCtx.key : 'al_' + team) ? '알림 신청 완료' : '오픈 알림 신청하기'}${num(d.alarms) ? ` <span class="cnt">· ${num(d.alarms)}명 신청</span>` : ''}</button></div>`;
 let fixIO = null;
 function watchFix() {
   if (fixIO) { fixIO.disconnect(); fixIO = null; }
@@ -315,7 +324,8 @@ function bindItem(site, team, d, draw) {
       const o = (d.options || [])[cartSel.opt];
       btn.disabled = true;
       try {
-        if (!ss.get('ct_' + team)) { await api('cart', { team, option: o ? o.name : '', qty: cartSel.qty, addon: cartSel.add ? d.addonName : '', ch: CH }); ss.set('ct_' + team, 1); }
+        if (galCtx) { if (galCtx.self) { toast('내 페이지 — 반응은 반 친구들이 눌러야 집계됩니다'); return; } await api('gReact', { token: viewTok(), site: 'store', team: galCtx.team, name: galCtx.name, kind: 'cart' }); }
+        else if (!ss.get('ct_' + team)) { await api('cart', { team, option: o ? o.name : '', qty: cartSel.qty, addon: cartSel.add ? d.addonName : '', ch: CH }); ss.set('ct_' + team, 1); }
         modal(buy ? `<div class="m1">구매하기를 눌렀습니다.</div><div class="m2">교육용 실습으로 실제 결제는 진행되지 않습니다 · 장바구니 수에 함께 집계됩니다.</div><button class="btn btn-line" data-close>확인</button>`
           : `<div class="m1">장바구니에 담겼습니다.</div><div class="m2">교육용 실습으로 실제 구매는 진행되지 않습니다.</div><button class="btn btn-line" data-close>확인</button>`);
       } catch (e) { toast(e.message); } finally { btn.disabled = false; }
@@ -324,7 +334,13 @@ function bindItem(site, team, d, draw) {
     $$('.b-buy').forEach(b => b.onclick = () => go(b, true));
   } else {
     $$('[data-pt]').forEach(a => a.onclick = e => { e.preventDefault(); ftab = a.dataset.pt; draw(); });
-    $$('.b-alarm').forEach(b => b.onclick = () => {
+    $$('.b-alarm').forEach(b => b.onclick = async () => {
+      if (galCtx) {
+        if (galCtx.self) { toast('내 페이지 — 반응은 반 친구들이 눌러야 집계됩니다'); return; }
+        if (ss.get('gal_al_' + galCtx.key)) { toast('이미 알림 신청을 하셨습니다'); return; }
+        try { await api('gReact', { token: viewTok(), site: 'fund', team: galCtx.team, name: galCtx.name, kind: 'alarm' }); ss.set('gal_al_' + galCtx.key, 1); d.alarms = num(d.alarms) + 1; draw(); modal(`<div class="m1">알림 신청이 완료되었습니다.</div><div class="m2">연습 갤러리 — 반 안에서만 집계됩니다.</div><button class="btn btn-line" data-close>닫기</button>`); } catch (e) { toast(e.message); }
+        return;
+      }
       if (ss.get('al_' + team)) { toast('이미 알림 신청을 하셨습니다'); return; }
       modal(`<div class="m1">오픈 알림 신청</div><div class="f" style="text-align:left"><label for="nick">이름 또는 별명</label><input id="nick" maxlength="20" placeholder="예: 성신"></div>
         <div class="f" style="text-align:left"><label for="want">관심 있는 리워드</label><select id="want">${(d.rewards || []).map(r => `<option>${esc((r.badge && r.badge !== '사용 안함' ? r.badge + ' · ' : '') + r.name)}</option>`).join('')}</select></div>
@@ -343,6 +359,7 @@ function bindItem(site, team, d, draw) {
 /* ===== 상품관리 — 입장 ===== */
 const auth = { get t() { return ss.get('tok_t'); }, get p() { return ss.get('tok_p'); }, get a() { return ss.get('tok_a'); } };
 const tokT = () => auth.a || auth.t; // 조 칸 — 강사는 모든 조 · 조 입장권은 자기 조만
+const viewTok = () => auth.p || auth.t || auth.a; // 연습 갤러리 — 반 안이면 누구나(개인 입장권이 있으면 그 사람으로 집계)
 let meMode = false; // 개인 연습 화면이면 true(업로드 입장권 구분)
 const logout = which => { which.forEach(k => sessionStorage.removeItem('tok_' + k)); if (which.includes('p')) { sessionStorage.removeItem('me'); } };
 function gate(kind, next) {
@@ -368,8 +385,8 @@ function loginPage(next) {
         <div class="f"><label for="tTeam">조</label><select id="tTeam" required>${teamOpts(myTeam(), false)}</select></div>
         <div class="f"><label for="tPw">조 비밀번호</label><input id="tPw" type="password" inputmode="numeric" autocomplete="off" required></div>
         <button class="btn btn-fund" type="submit">조 등록 입장</button></form>
-      <form class="card gate" id="gp" style="max-width:none;margin:0"><h2 style="font-size:19px">개인 연습 <span class="pill p-gray" style="vertical-align:middle">비공개</span></h2>
-        <p class="meta" style="margin:0">나 혼자 등록해 보는 칸입니다. 사이트 목록 · 공유 링크에 절대 나오지 않고 나와 강사만 봅니다. 조원은 조 등록 화면에서 가져갈 수 있습니다.</p>
+      <form class="card gate" id="gp" style="max-width:none;margin:0"><h2 style="font-size:19px">개인 연습 <span class="pill p-gray" style="vertical-align:middle">우리 반만</span></h2>
+        <p class="meta" style="margin:0">각자 고른 상품으로 1인 1페이지를 등록해 봅니다. 사이트 목록 · 공유 링크에는 나오지 않고, 갤러리에 올리면 우리 반만 보고 반응 · 평가를 남깁니다.</p>
         <div class="f"><label for="pTeam">조</label><select id="pTeam" required>${teamOpts(me.team || myTeam(), false)}</select></div>
         <div class="f"><label for="pName">이름</label><input id="pName" maxlength="10" autocomplete="off" value="${esc(me.name || '')}" required></div>
         <div class="f"><label for="pPin">본인 번호(숫자 4자리)</label><input id="pPin" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="off" required><div class="hint">처음 입장할 때 내가 정하는 번호 — 다음부터 이 번호로 들어옴 · 잊으면 강사에게</div></div>
@@ -388,16 +405,83 @@ function loginPage(next) {
     catch (err) { toast(err.message); b.disabled = false; }
   };
 }
-// 개인 연습 홈
-function vPractice() {
+// 개인 연습 홈 — 1인 1페이지(각자 고른 상품) · 갤러리에 올리면 반 안에서 반응 · 평가가 쌓임
+async function vPractice() {
   if (!auth.p) return loginPage();
   const me = JSON.parse(ss.get('me') || '{}');
-  view.innerHTML = `${mgrBar()}<div class="lhead"><div><h1 style="font-size:22px">개인 연습 — ${esc(me.name || '')}</h1><div class="meta">${esc(me.team || '')}조 · <span class="pill p-gray">비공개</span> 사이트 목록 · 공유 링크에 나오지 않음</div></div><button class="btn btn-line sm" id="lo" style="width:auto">나가기</button></div>
-    <div class="mgr two">
-      <a class="mbtn" href="#/practice/store"><b>H-스토어 상품 등록 연습</b><span>스마트스토어 상품 등록과 같은 순서 · 12/8</span></a>
-      <a class="mbtn" href="#/practice/fund"><b>H-펀딩랩 프로젝트 만들기 연습</b><span>와디즈 프로젝트 만들기와 같은 메뉴 · 12/9</span></a></div>
-    <div class="hint" style="margin-top:14px"><b>이렇게 씁니다</b><br>· 실제 등록 화면과 똑같이 채우고 저장 · 미리보기로 내 상품 페이지를 확인<br>· '빈칸 검사'로 빠진 칸을 확인 — 실제 심사 요청은 조 등록에서만<br>· 조에서 고른 연습본은 조 등록 화면의 '조원 연습본 가져오기'로 옮겨 다듬음</div>`;
+  view.innerHTML = `${mgrBar()}<div class="lhead"><div><h1 style="font-size:22px">개인 연습 — ${esc(me.name || '')}</h1><div class="meta">${esc(me.team || '')}조 · 각자 고른 상품으로 1인 1페이지 · 사이트 목록 · 공유 링크에는 나오지 않음</div></div><button class="btn btn-line sm" id="lo" style="width:auto">나가기</button></div><div id="pg"><p class="meta">불러오는 중…</p></div>`;
   $('#lo').onclick = () => { logout(['p']); go('#/manage'); };
+  let st;
+  try { st = (await api('meStats', { token: auth.p })).stats; } catch (e) { if (/입장/.test(e.message)) { logout(['p']); return loginPage(); } $('#pg').innerHTML = errBox(e); return; }
+  const pc = (a, b) => b ? (a / b * 100).toFixed(1) + '%' : '—';
+  const card = si => { const x = st[si]; const S = si === 'store'; const state = x.on ? '갤러리에 올림' : x.saved ? '작성 중(나만 봄)' : '작성 전';
+    return `<div class="card" style="display:flex;flex-direction:column;gap:10px;padding:18px"><div class="lhead" style="margin:0"><b style="font-size:16px">${S ? 'H-스토어 상품 등록' : 'H-펀딩랩 프로젝트 만들기'}</b><span class="pill ${x.on ? (S ? 'p-store' : 'p-fund') : 'p-gray'}">${state}</span></div>
+      <div class="meta">${S ? '스마트스토어 상품 등록과 같은 순서 · 12/8' : '와디즈 프로젝트 만들기와 같은 메뉴 · 12/9'}</div>
+      ${x.on ? `<div class="kpi" style="grid-template-columns:repeat(3,1fr);margin:0"><div class="card"><div class="l">방문</div><div class="v num">${x.visit || 0}</div></div><div class="card"><div class="l">${S ? '장바구니 · 전환율' : '알림 신청 · 전환율'}</div><div class="v num">${S ? x.cart || 0 : x.alarm || 0} <small class="meta">${pc(S ? x.cart || 0 : x.alarm || 0, x.visit || 0)}</small></div></div><div class="card"><div class="l">평가 평균(100)</div><div class="v num">${x.n ? x.avg : '—'} <small class="meta">${x.n}명</small></div></div></div>
+        ${(x.memo || []).length ? `<div class="hint"><b>받은 한 줄 의견</b>${x.memo.map(m => `<br>· ${esc(m.memo)} <span class="meta">(${m.total}점)</span>`).join('')}</div>` : ''}` : ''}
+      <div class="bar" style="gap:8px"><a class="btn ${S ? 'btn-store' : 'btn-fund'}" href="#/practice/${si}" style="width:auto">${x.saved ? '고치기' : '등록 시작'}</a>${x.on ? `<a class="btn btn-line" href="#/gallery/${si}/${encodeURIComponent(me.team)}/${encodeURIComponent(me.name)}" style="width:auto">갤러리에서 보기</a><button class="btn btn-line" data-off="${si}" style="width:auto">갤러리에서 내리기</button>` : ''}</div></div>`; };
+  $('#pg').innerHTML = `<div class="mgr two">${card('store')}${card('fund')}</div>
+    <div class="hint" style="margin-top:14px"><b>이렇게 씁니다</b><br>· 내가 고른 상품을 실제 등록 화면과 똑같이 채우고 저장 — 저장만 하면 나만 봄<br>· '빈칸 검사'를 통과하면 <b>갤러리에 올리기</b> — 반 친구들이 보고 장바구니 · 알림 신청 · 평가(현대 평가표 배점)를 남김<br>· 고친 뒤 다시 올리면 갤러리본이 바뀜 · 반응 숫자는 그대로 이어짐<br>· <a href="#/gallery/store">연습 갤러리 보러 가기 →</a></div>`;
+  $$('[data-off]').forEach(b => b.onclick = async () => { try { await api('mePublish', { token: auth.p, site: b.dataset.off, on: false }); toast('갤러리에서 내렸습니다'); vPractice(); } catch (e) { toast(e.message); } });
+}
+// 연습 갤러리 목록 — 반 안에서만 · 인기순 / 평가순 / 조 순서
+async function vGallery(site) {
+  if (!viewTok()) return loginPage();
+  const st = site === 'store'; loading();
+  try {
+    const { items } = await api('gList', { token: viewTok(), site });
+    const mode = ss.get('gsort_' + site) || 'pop';
+    const sc = it => st ? it.cart : it.alarm;
+    const L = items.slice().sort((a, b) => mode === 'score' ? b.avg - a.avg || b.n - a.n : mode === 'pop' ? sc(b) - sc(a) || order(a.team) - order(b.team) : order(a.team) - order(b.team) || a.name.localeCompare(b.name, 'ko'));
+    const me = auth.p ? JSON.parse(ss.get('me') || '{}') : null;
+    view.innerHTML = `${mgrBar()}<div class="lhead"><div><h1 style="font-size:22px">연습 갤러리 — ${st ? 'H-스토어' : 'H-펀딩랩'}</h1><div class="meta">우리 반만 봅니다 · 사이트 목록 · 공유 링크에는 나오지 않음 · ${items.length}개</div></div>
+      <div class="sorttab">${[['store', 'H-스토어'], ['fund', 'H-펀딩랩']].map(x => `<a class="${x[0] === site ? 'on' : ''}" href="#/gallery/${x[0]}" style="text-decoration:none">${x[1]}</a>`).join('')}</div></div>
+      <div class="sorttab" style="margin-bottom:12px">${[['pop', '인기순'], ['score', '평가순'], ['team', '조 순서']].map(x => `<button class="${x[0] === mode ? 'on' : ''}" data-gs="${x[0]}">${x[1]}</button>`).join('')}</div>
+      ${L.length ? `<div class="grid3 ${st ? 'g-st' : 'g-fd'}">${L.map(it => `<a class="card pcard" href="#/gallery/${site}/${encodeURIComponent(it.team)}/${encodeURIComponent(it.name)}">
+        ${safeUrl(it.thumb) || /^data:/.test(it.thumb || '') ? `<div class="thumb ${st ? 'st' : ''}" style="padding:0">${img(it.thumb, it.title, 'cover')}</div>` : ph(it.team)}
+        <div class="in"><span class="pill ${me && me.team === it.team && me.name === it.name ? (st ? 'p-store' : 'p-fund') : 'p-gray'}" style="width:max-content">${esc(it.team)}조 · ${esc(it.name)}${me && me.team === it.team && me.name === it.name ? ' (나)' : ''}</span>
+        <h3>${esc(it.title || '(이름 없음)')}</h3>${st ? `<div class="big num" style="font-size:18px">${won(it.price)}</div>` : ''}
+        <div class="meta num">방문 ${it.visit} · ${st ? '장바구니' : '알림 신청'} <b style="color:var(--${st ? 'store' : 'fund'})">${sc(it)}</b> · 평가 ${it.n ? it.avg + '점(' + it.n + '명)' : '—'}</div></div></a>`).join('')}</div>`
+      : `<div class="hint">아직 갤러리에 올린 페이지가 없습니다. 개인 연습에서 빈칸 검사를 통과하면 올릴 수 있습니다.</div>`}
+      <p class="cap">※ 평가 = 현대 평가표 배점(상품 이해도 · USP 50 · 기획력 · 흐름 20 · 콘텐츠 · 메시지 10 · 가독성 10 · 구매전환 · 완성도 10) 평균 · 내 페이지는 반응 · 평가가 세지지 않음</p>`;
+    $$('[data-gs]').forEach(b => b.onclick = () => { ss.set('gsort_' + site, b.dataset.gs); vGallery(site); });
+  } catch (e) { if (/입장/.test(e.message)) return loginPage(); view.innerHTML = mgrBar() + errBox(e); }
+}
+// 연습 갤러리 상세 — 실제 상세와 같은 화면 + 평가 칸
+const SCORE_ITEMS = [['상품 이해도 · USP', 50], ['기획력 · 흐름(고객 고민 → 문제 → 솔루션 → 근거 → 설득)', 20], ['콘텐츠 · 메시지', 10], ['가독성', 10], ['구매전환 · 완성도', 10]];
+async function vGalItem(site, team, name) {
+  if (!viewTok()) return loginPage();
+  loading();
+  try {
+    const r = await api('gItem', { token: viewTok(), site, team, name });
+    const key = site + '|' + team + '|' + name;
+    galCtx = { site, team, name, key, self: r.self };
+    if (!r.self && !ss.get('gv_' + key)) { ss.set('gv_' + key, 1); api('gReact', { token: viewTok(), site, team, name, kind: 'visit' }).catch(() => {}); }
+    if ((r.reacted || []).includes('alarm')) ss.set('gal_al_' + key, 1);
+    const item = { ...r.item, alarms: r.stats.alarm };
+    const scoreBox = () => r.self ? `<div class="hint">내 페이지입니다 — 방문 ${r.stats.visit} · ${site === 'store' ? '장바구니 ' + r.stats.cart : '알림 신청 ' + r.stats.alarm} · 평가 ${r.stats.n ? r.stats.avg + '점(' + r.stats.n + '명)' : '아직 없음'} · <a href="#/practice/${site}">고치러 가기 →</a></div>`
+      : `<form class="card" id="scf" style="display:flex;flex-direction:column;gap:10px;padding:18px"><b style="font-size:16px">평가 — 현대 평가표 배점 <span class="meta" style="font-weight:500">(${r.mine ? '내가 준 점수 · 고칠 수 있음' : '조원 · 반 친구 누구나'})</span></b>
+        ${SCORE_ITEMS.map((x, k) => `<div class="f" style="margin:0"><label for="sc${k}">${esc(x[0])} <small class="meta">(0~${x[1]})</small></label><input id="sc${k}" type="number" min="0" max="${x[1]}" step="1" inputmode="numeric" value="${r.mine ? r.mine.scores[k] : ''}" required></div>`).join('')}
+        <div class="f" style="margin:0"><label for="scm">한 줄 의견 <small class="meta">(받는 사람에게 이름 없이 보임)</small></label><input id="scm" maxlength="120" value="${esc(r.mine ? r.mine.memo : '')}" placeholder="예: 첫 화면 문장이 고객 고민부터 시작해서 좋음 · 증명 사진이 약함"></div>
+        <div class="bar"><span class="meta" id="sct">합계 —</span><button class="btn ${site === 'store' ? 'btn-store' : 'btn-fund'}" type="submit" style="width:auto">${r.mine ? '점수 고치기' : '평가 남기기'}</button></div></form>`;
+    const draw = () => {
+      view.innerHTML = `<div class="hint" style="margin-bottom:10px"><b>연습 갤러리 · ${esc(team)}조 ${esc(name)}</b> — 우리 반만 보는 화면입니다. <a href="#/gallery/${site}">← 갤러리 목록</a></div>`
+        + (site === 'store' ? storeDetail(item, team) : fundDetail(item, team))
+        + `<div class="sec">${scoreBox()}</div>`
+        + `<div class="fixbar" id="fixbar" aria-hidden="true"><div class="wrap">${site === 'store' ? storeBtns(cartSel.wish) : fundBtns(team, item)}</div></div>`;
+      bindItem(site, team, item, draw); watchFix();
+      const f = $('#scf');
+      if (f) {
+        const tot = () => { const t = SCORE_ITEMS.reduce((a, x, k) => a + Math.max(0, Math.min(x[1], +$('#sc' + k).value || 0)), 0); $('#sct').textContent = '합계 ' + t + '점'; };
+        SCORE_ITEMS.forEach((x, k) => $('#sc' + k).addEventListener('input', tot)); tot();
+        f.onsubmit = async e => { e.preventDefault(); const b = $('#scf button'); b.disabled = true;
+          try { const scores = SCORE_ITEMS.map((x, k) => +$('#sc' + k).value || 0); const q = await api('gScore', { token: viewTok(), site, team, name, scores, memo: $('#scm').value }); r.mine = { scores, memo: $('#scm').value }; toast('평가를 남겼습니다 — 합계 ' + q.total + '점'); draw(); }
+          catch (err) { toast(err.message); b.disabled = false; } };
+      }
+    };
+    cartSel = { opt: -1, qty: 1, add: false, wish: false }; ftab = 'story';
+    draw();
+  } catch (e) { if (/입장/.test(e.message)) return loginPage(); view.innerHTML = mgrBar() + errBox(e); }
 }
 async function vManage() {
   if (!tokT()) return loginPage();
@@ -708,10 +792,10 @@ async function vStudio(site, ext, me) {
     const secs = ext ? EXTRA_SEC : site === 'store' ? STORE_SEC : FUND_SEC;
     curSec = curSec && (secs.some(s => s[0] === curSec) || (curSec === 'status' && site === 'fund' && !ext)) ? curSec : (site === 'fund' && !ext ? 'status' : secs[0][0]);
     const head = `${site === 'store' ? storeBar() : fundBar()}
-      ${me ? `<div class="hint" style="margin-bottom:10px"><b>개인 연습 · 비공개</b> — 사이트 목록 · 공유 링크에 나오지 않습니다. 나와 강사만 보고, 조원은 조 등록 화면에서 가져갈 수 있습니다.</div>` : ''}
-      <div class="lhead"><div><h1 style="font-size:22px">${ext ? '추가 상품 등록(약식)' : site === 'store' ? '상품 등록' : '프로젝트 만들기'}${me ? ' — 연습' : ''}</h1><div class="meta">${me ? esc(meInfo.name) + ' · ' + esc(meInfo.team) + '조' : esc(teamLabel(tm))} · 상태 <span class="pill ${pill(status)}">${esc(status)}</span> · <span id="saveState">저장됨</span></div></div><div class="bar" style="gap:8px;align-items:center">${!me && !ext && tm !== 'ex' ? '<button class="btn btn-line sm" id="peer" style="width:auto">조원 연습본 가져오기</button>' : ''}<a class="back" href="${me ? '#/practice' : '#/manage'}">← ${me ? '개인 연습' : '상품관리'}</a></div></div>
+      ${me ? `<div class="hint" style="margin-bottom:10px"><b>개인 연습 · 내가 고른 상품</b> — 저장만 하면 나만 봅니다. 빈칸 검사를 통과해 갤러리에 올리면 우리 반만 봅니다(사이트 목록 · 공유 링크에는 안 나옴).</div>` : ''}
+      <div class="lhead"><div><h1 style="font-size:22px">${ext ? '추가 상품 등록(약식)' : site === 'store' ? '상품 등록' : '프로젝트 만들기'}${me ? ' — 연습' : ''}</h1><div class="meta">${me ? esc(meInfo.name) + ' · ' + esc(meInfo.team) + '조' : esc(teamLabel(tm))} · 상태 <span class="pill ${pill(status)}">${esc(status)}</span> · <span id="saveState">저장됨</span></div></div><div class="bar" style="gap:8px;align-items:center"><a class="back" href="${me ? '#/practice' : '#/manage'}">← ${me ? '개인 연습' : '상품관리'}</a></div></div>
       ${note ? `<div class="hint" style="margin-bottom:12px"><b>강사가 돌려준 고칠 곳</b> — ${esc(note)}</div>` : ''}`;
-    const actions = `<div class="bar" style="margin-top:16px"><button class="btn btn-line" id="pv">미리보기</button><button class="btn btn-line" id="sv">${site === 'store' ? '임시저장' : '저장'}</button><button class="btn ${site === 'store' ? 'btn-store' : 'btn-fund'}" id="sb">${me ? '빈칸 검사' : site === 'store' ? '저장하기(심사 요청)' : '오픈 예약하기(심사 요청)'}</button></div>
+    const actions = `<div class="bar" style="margin-top:16px"><button class="btn btn-line" id="pv">미리보기</button><button class="btn btn-line" id="sv">${site === 'store' ? '임시저장' : '저장'}</button><button class="btn ${site === 'store' ? 'btn-store' : 'btn-fund'}" id="sb">${me ? '빈칸 검사 · 갤러리에 올리기' : site === 'store' ? '저장하기(심사 요청)' : '오픈 예약하기(심사 요청)'}</button></div>
       <p class="cap">※ ${ext ? '추가 상품은 약식 — 스마트스토어 메뉴 중 꼭 필요한 칸만 · 11/26 추가 상품 약식 시트를 옮김 · 강사가 확인하고 공개하면 H-스토어 목록에 보임(공개 전에는 목록에 안 보임)' : '메뉴 이름 · 순서는 ' + (site === 'store' ? '스마트스토어 상품 등록' : '와디즈 프로젝트 만들기') + ' 기준 · 꼬리표 = 판매 구성표에서 옮겨 오는 칸 · 회색 = 연습에서는 입력 안 함 · 강사가 확인하고 공개하면 ' + (site === 'store' ? 'H-스토어' : 'H-펀딩랩') + '에 보임'}</p>`;
     const render = () => {
       if (site === 'store') {
@@ -728,19 +812,9 @@ async function vStudio(site, ext, me) {
       }
       bindForm(render); dirty(isDirty);
       $('#sv').onclick = () => doSave(false);
-      $('#sb').onclick = () => { const m = missing(secs); if (m.length) { modal(`<div class="m1">아직 비어 있는 칸</div><div style="text-align:left;font-size:14px;line-height:1.7">${m.map(x => '· ' + esc(x)).join('<br>')}</div><button class="btn btn-line" data-close>채우러 가기</button>`); return; } if (me) { modal(`<div class="m1">빈칸 없음</div><div class="m2">실제였다면 심사 요청을 할 수 있는 상태입니다. 저장해 두면 조원이 조 등록 화면에서 가져갈 수 있습니다.</div><button class="btn btn-line" data-close>확인</button>`); return; } doSave(true); };
-      if ($('#peer')) $('#peer').onclick = async () => {
-        try {
-          const { peers } = await api('peers', { token: tokT(), team: tm, site });
-          const has = peers.filter(x => x.draft);
-          if (!has.length) { modal(`<div class="m1">가져올 연습본이 없습니다</div><div class="m2">${esc(teamLabel(tm))} 조원이 개인 연습에서 ${site === 'store' ? 'H-스토어' : 'H-펀딩랩'}를 저장하면 여기에 보입니다.</div><button class="btn btn-line" data-close>닫기</button>`); return; }
-          modal(`<div class="m1">조원 연습본 가져오기</div><div class="m2">고른 연습본으로 지금 작성 중인 내용을 바꿉니다(사진 포함). 가져온 뒤 저장해야 조 칸에 남습니다.</div>
-            <div style="text-align:left;display:flex;flex-direction:column;gap:8px">${has.map((x, i) => `<div class="wzrow"><b>${esc(x.name)}</b><span class="meta">${esc((x.draft.name || x.draft.title || '(이름 없음)'))} · ${esc(x.updated || '')}</span><button class="btn btn-line sm" data-ppv="${i}">보기</button><button class="btn ${site === 'store' ? 'btn-store' : 'btn-fund'} sm" data-take="${i}">가져오기</button></div>`).join('')}</div>
-            <button class="btn btn-line" data-close>닫기</button>`).querySelector('.modal').classList.add('wide');
-          $$('[data-ppv]').forEach(b => b.onclick = () => { const d = { ...has[+b.dataset.ppv].draft, alarms: 0 }; closeModal(); modal(`<div style="text-align:left;max-height:75vh;overflow:auto">${site === 'store' ? storeDetail(d, tm, true) : fundDetail(d, tm, true)}</div><button class="btn btn-line" data-close>닫기</button>`).querySelector('.modal').classList.add('wide'); bindGallery(); });
-          $$('[data-take]').forEach(b => b.onclick = () => { const x = has[+b.dataset.take]; draft = JSON.parse(JSON.stringify(x.draft)); closeModal(); render(); dirty(true); toast(x.name + ' 연습본을 가져왔습니다 — 다듬고 저장하세요'); });
-        } catch (e) { toast(e.message); }
-      };
+      $('#sb').onclick = () => { const m = missing(secs); if (m.length) { modal(`<div class="m1">아직 비어 있는 칸</div><div style="text-align:left;font-size:14px;line-height:1.7">${m.map(x => '· ' + esc(x)).join('<br>')}</div><button class="btn btn-line" data-close>채우러 가기</button>`); return; } if (me) { modal(`<div class="m1">빈칸 없음</div><div class="m2">실제였다면 심사 요청을 할 수 있는 상태입니다. 갤러리에 올리면 반 친구들이 보고 장바구니 · 알림 신청 · 평가를 남깁니다(사이트 목록 · 공유 링크에는 안 나옴).</div><div class="bar" style="justify-content:center"><button class="btn btn-line" data-close>나중에</button><button class="btn ${site === 'store' ? 'btn-store' : 'btn-fund'}" id="pub">저장하고 갤러리에 올리기</button></div>`);
+          $('#pub').onclick = async () => { $('#pub').disabled = true; try { await api('meSave', { token: auth.p, site, data: draft }); await api('mePublish', { token: auth.p, site, on: true }); dirty(false); closeModal(); toast('갤러리에 올렸습니다'); go('#/gallery/' + site + '/' + encodeURIComponent(meInfo.team) + '/' + encodeURIComponent(meInfo.name)); } catch (e) { toast(e.message); $('#pub').disabled = false; } };
+          return; } doSave(true); };
       $('#pv').onclick = () => { const d = { ...draft, alarms: 0 }; modal(`<div style="text-align:left;max-height:75vh;overflow:auto">${site === 'store' ? storeDetail(d, tm, true) : fundDetail(d, tm, true)}</div><button class="btn btn-line" data-close>닫기</button>`).querySelector('.modal').classList.add('wide'); bindGallery(); };
     };
     const doSave = async submit => {
@@ -762,6 +836,7 @@ async function vAdmin() {
   loading();
   try {
     const { rows, stats, persons = [] } = await api('adminList', { token: auth.a });
+    const gst = (x, si) => { const v = (x.stats || {})[si] || {}; return `${v.visit || 0} · ${si === 'store' ? v.cart || 0 : v.alarm || 0} · ${v.n ? v.avg + '(' + v.n + ')' : '—'}`; };
     const pc = (a, b) => b ? (a / b * 100).toFixed(1) + '%' : '—';
     const xs = [...new Set(rows.map(r => r.team).filter(isExtra))];
     const teams = ['ex', ...C.TEAMS.map(t => t.t), ...xs].sort((a, b) => order(a) - order(b));
@@ -774,7 +849,7 @@ async function vAdmin() {
       <div class="card"><div class="l">장바구니 담기 전환율(전체)</div><div class="v num">${pc(tot.cart, tot.sv)}</div></div>
       <div class="card"><div class="l">알림 신청 전환율(전체)</div><div class="v num">${pc(tot.alarm, tot.fv)}</div></div></div>
       <div class="sec"><h2>심사 · 공개</h2><div class="card tblw"><table><thead><tr><th>조</th><th>H-스토어</th><th>H-펀딩랩</th></tr></thead><tbody>${teams.map(t => `<tr><td><b>${esc(teamLabel(t))}</b> ${esc(isExtra(t) ? ((R(t, 'store').draft || {}).name || '') : (teamInfo(t) || {}).n || '')}</td><td>${cell(t, 'store')}</td><td>${isExtra(t) ? '<span class="meta">추가 상품은 H-스토어만</span>' : cell(t, 'fund')}</td></tr>`).join('')}</tbody></table></div></div>
-      <div class="sec"><h2>개인 연습 <small class="meta" style="font-weight:500">비공개 · ${persons.length}명 · H-스토어 ${persons.filter(x => x.store).length} · H-펀딩랩 ${persons.filter(x => x.fund).length}</small></h2>${persons.length ? `<div class="card tblw"><table><thead><tr><th>조</th><th>이름</th><th>H-스토어</th><th>H-펀딩랩</th><th>수정 시각</th></tr></thead><tbody>${persons.slice().sort((a, b) => order(a.team) - order(b.team) || a.name.localeCompare(b.name, 'ko')).map(x => `<tr><td>${esc(x.team)}조</td><td><b>${esc(x.name)}</b></td><td>${x.store ? `<button class="btn btn-line sm" data-mpv="${esc(x.team)}|${esc(x.name)}|store">보기</button>` : '<span class="meta">—</span>'}</td><td>${x.fund ? `<button class="btn btn-line sm" data-mpv="${esc(x.team)}|${esc(x.name)}|fund">보기</button>` : '<span class="meta">—</span>'}</td><td class="meta">${esc(x.updated || '')}</td></tr>`).join('')}</tbody></table></div><p class="cap">※ 본인 번호를 잊은 교육생은 구글 시트 '개인' 탭에서 그 사람 줄의 번호 칸을 지우면, 다음 입장 때 반 비밀번호와 함께 새로 정합니다</p>` : '<p class="meta">아직 개인 연습 칸을 만든 사람이 없습니다.</p>'}</div>
+      <div class="sec"><h2>개인 연습 <small class="meta" style="font-weight:500">각자 고른 상품 · ${persons.length}명 · 갤러리 H-스토어 ${persons.filter(x => x.gStore).length} · H-펀딩랩 ${persons.filter(x => x.gFund).length} · <a href="#/gallery/store">연습 갤러리 →</a></small></h2>${persons.length ? `<div class="card tblw"><table><thead><tr><th>조</th><th>이름</th><th>H-스토어</th><th class="r">방문 · 장바구니 · 평가</th><th>H-펀딩랩</th><th class="r">방문 · 알림 · 평가</th><th>수정 시각</th></tr></thead><tbody>${persons.slice().sort((a, b) => order(a.team) - order(b.team) || a.name.localeCompare(b.name, 'ko')).map(x => `<tr><td>${esc(x.team)}조</td><td><b>${esc(x.name)}</b></td><td>${x.store ? `${x.gStore ? '<span class="pill p-store">갤러리</span> ' : ''}<button class="btn btn-line sm" data-mpv="${esc(x.team)}|${esc(x.name)}|store">보기</button>` : '<span class="meta">—</span>'}</td><td class="r num">${gst(x, 'store')}</td><td>${x.fund ? `${x.gFund ? '<span class="pill p-fund">갤러리</span> ' : ''}<button class="btn btn-line sm" data-mpv="${esc(x.team)}|${esc(x.name)}|fund">보기</button>` : '<span class="meta">—</span>'}</td><td class="r num">${gst(x, 'fund')}</td><td class="meta">${esc(x.updated || '')}</td></tr>`).join('')}</tbody></table></div><p class="cap">※ 보기 = 저장된 연습본 · 평가 = 평균(평가한 사람 수) · 누가 몇 점을 줬는지 · 한 줄 의견은 시트 '개인평가' 탭 · 본인 번호를 잊은 교육생은 시트 '개인' 탭 그 줄 번호 칸을 지우면 다음 입장 때 반 비밀번호와 함께 새로 정함</p>` : '<p class="meta">아직 개인 연습 칸을 만든 사람이 없습니다.</p>'}</div>
       <div class="sec"><h2>조별 반응</h2><div class="card tblw"><table><thead><tr><th>조</th><th class="r">스토어 방문</th><th class="r">장바구니</th><th class="r">전환율</th><th class="r">펀딩랩 방문</th><th class="r">알림 신청</th><th class="r">전환율</th><th>채널별</th></tr></thead><tbody>
       ${teams.map(t => { const x = stats[t] || {}; const chs = Object.entries(x.ch || {}).map(([c, v]) => `${esc(c)} ${v.sv + v.fv}/${v.cart + v.alarm}`).join(' · '); return `<tr><td>${esc(teamLabel(t))}</td><td class="r num">${x.sv || 0}</td><td class="r num">${x.cart || 0}</td><td class="r num">${pc(x.cart || 0, x.sv || 0)}</td><td class="r num">${x.fv || 0}</td><td class="r num">${x.alarm || 0}</td><td class="r num">${pc(x.alarm || 0, x.fv || 0)}</td><td class="meta">${chs || '—'}</td></tr>`; }).join('')}
       </tbody></table></div><p class="cap">※ 채널별 = 채널 방문/반응(장바구니 + 알림 신청) · 원본 기록은 구글 시트 방문 · 장바구니 · 알림신청 탭 · 12/14 중간 집계 · 12/15 심사 근거</p></div>`;
@@ -790,7 +865,7 @@ async function vAdmin() {
 /* ===== 길 찾기 ===== */
 function route() {
   if (fixIO) { fixIO.disconnect(); fixIO = null; } document.body.classList.remove('hasfix');
-  closeModal();
+  closeModal(); galCtx = null;
   const h = (location.hash || '#/').slice(1).split('/').filter(Boolean);
   isDirty = false;
   scrollTo(0, 0);
@@ -799,6 +874,7 @@ function route() {
   if (h[0] === 'manage') return h[1] ? vStudio(h[1] === 'store' ? 'store' : 'fund', h[1] === 'store' && /^[ab]$/.test(h[2] || '') ? h[2] : '') : vManage();
   if (h[0] === 'admin') return vAdmin();
   if (h[0] === 'practice') return h[1] === 'store' || h[1] === 'fund' ? vStudio(h[1], '', true) : vPractice();
+  if (h[0] === 'gallery') return h[2] && h[3] ? vGalItem(h[1] === 'fund' ? 'fund' : 'store', h[2], decodeURIComponent(h[3])) : vGallery(h[1] === 'fund' ? 'fund' : 'store');
   vHome();
 }
 if (DEMO) $('#demo').hidden = false;

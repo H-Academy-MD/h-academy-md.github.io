@@ -20,7 +20,9 @@ const SHEETS = {
   alarm: ['알림신청', ['시각', '조', '이름(별명)', '관심 리워드', '채널']],
   cart: ['장바구니', ['시각', '조', '옵션', '수량', '추가상품', '채널']],
   log: ['기록', ['시각', '종류', '조', '내용']],
-  person: ['개인', ['조', '이름', '번호(암호화)', 'H-스토어 연습본', 'H-펀딩랩 연습본', '수정 시각', '만든 시각']],
+  person: ['개인', ['조', '이름', '번호(암호화)', 'H-스토어 연습본', 'H-펀딩랩 연습본', '수정 시각', '만든 시각', 'H-스토어 갤러리본', 'H-펀딩랩 갤러리본']],
+  preact: ['개인반응', ['시각', '조', '이름', '사이트', '종류', '누가']],
+  pscore: ['개인평가', ['시각', '조', '이름', '사이트', '평가자', '상품 이해도 · USP(50)', '기획력 · 흐름(20)', '콘텐츠 · 메시지(10)', '가독성(10)', '구매전환 · 완성도(10)', '합계', '한 줄 의견']],
 };
 
 /* ---------- 처음 한 번 실행 ---------- */
@@ -83,12 +85,19 @@ function route_(p) {
   if (a === 'mine') { canTeam_(p.token, team_(p.team)); return { ok: true, mine: mine_(p.team) }; }
   if (a === 'save') { canTeam_(p.token, ts_(p.team, p.site)); return save_(p.team, site_(p.site), p.data, false); }
   if (a === 'submit') { canTeam_(p.token, ts_(p.team, p.site)); return save_(p.team, site_(p.site), p.data, true); }
-  if (a === 'peers') { canTeam_(p.token, team_(p.team)); return { ok: true, peers: peers_(p.team, p.site ? site_(p.site) : '') }; }
+  if (a === 'peers') { need_(p.token, 'a'); return { ok: true, peers: peers_(team_(p.team), p.site ? site_(p.site) : '') }; } // 강사만 — 개인 연습본(저장본) 보기
   if (a === 'upload') { const k = tok_(p.token); if (k.indexOf('p:') === 0) return upload_(k.slice(2).replace('|', '_'), p.name, p.mime, p.b64); canTeam_(p.token, team_(p.team)); return upload_(p.team + '조', p.name, p.mime, p.b64); }
   // 개인 연습 (조 + 이름 + 본인 번호 4자리 · 처음 만들 때만 반 비밀번호) — 항상 비공개
   if (a === 'meLogin') return meLogin_(p.team, p.name, p.pin, p.pw);
   if (a === 'meLoad') { const me = me_(p.token); return { ok: true, me: { team: me.team, name: me.name }, draft: personDraft_(me, site_(p.site)) }; }
   if (a === 'meSave') return personSave_(me_(p.token), site_(p.site), p.data);
+  if (a === 'mePublish') return personPublish_(me_(p.token), site_(p.site), !!p.on);
+  if (a === 'meStats') { const me = me_(p.token); return { ok: true, stats: personStats_(me.team, me.name, true) }; }
+  // 연습 갤러리 — 반 안에서만(조 · 개인 · 강사 입장권) · 메인 목록 · 공유 링크에는 안 나옴
+  if (a === 'gList') { viewer_(p.token); return { ok: true, items: galleryList_(site_(p.site)) }; }
+  if (a === 'gItem') { const v = viewer_(p.token); return galleryItem_(site_(p.site), team_(p.team), pname_(p.name), v); }
+  if (a === 'gReact') return galleryReact_(viewer_(p.token), site_(p.site), team_(p.team), pname_(p.name), p.kind);
+  if (a === 'gScore') return galleryScore_(viewer_(p.token), site_(p.site), team_(p.team), pname_(p.name), p.scores, p.memo);
   // 강사 (강사 비밀번호)
   if (a === 'adminLogin') return login_(p.pw, 'ADMIN_PW', 'a');
   if (a === 'adminList') { need_(p.token, 'a'); return { ok: true, rows: adminRows_(), stats: stats_(), persons: personsAll_() }; }
@@ -181,7 +190,7 @@ function personSave_(me, site, data) {
     return { ok: true };
   } finally { lock.releaseLock(); }
 }
-// 조원 연습본 — 조 입장권(자기 조) · 강사만. site 를 주면 작성본까지
+// 개인 연습본 — 강사만. site 를 주면 작성본까지
 function peers_(team, site) {
   const v = sh_('person').getDataRange().getValues(); const out = [];
   for (let i = 1; i < v.length; i++) {
@@ -192,7 +201,84 @@ function peers_(team, site) {
   }
   return out;
 }
-function personsAll_() { const v = sh_('person').getDataRange().getValues(); return v.slice(1).map(r => ({ team: String(r[0]), name: String(r[1]), store: !!r[3], fund: !!r[4], updated: r[5] ? String(r[5]) : '' })); }
+function personsAll_() { const v = sh_('person').getDataRange().getValues(); const st = personStatsAll_(); return v.slice(1).map(r => { const k = String(r[0]) + '|' + String(r[1]); return { team: String(r[0]), name: String(r[1]), store: !!r[3], fund: !!r[4], updated: r[5] ? String(r[5]) : '', gStore: !!r[7], gFund: !!r[8], stats: st[k] || {} }; }); }
+function personPublish_(me, site, on) {
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const i = personRow_(me.team, me.name); if (!i) throw new Error('다시 입장해 주세요');
+    const d = sh_('person').getRange(i, site === 'store' ? 4 : 5).getValue();
+    if (on && !d) throw new Error('먼저 저장해 주세요');
+    sh_('person').getRange(i, site === 'store' ? 8 : 9).setValue(on ? d : '');
+    add_('log', [now_(), on ? '갤러리 올림' : '갤러리 내림', me.team, me.name + ' ' + site]);
+    return { ok: true, on: on };
+  } finally { lock.releaseLock(); }
+}
+// 갤러리 보는 사람 — 조 · 개인 · 강사 입장권 누구나. 누가 눌렀는지는 '3|홍길동' · '3조' · '강사'
+function viewer_(token) {
+  const k = tok_(token);
+  if (k === 'a') return '강사';
+  if (k.indexOf('t:') === 0) return k.slice(2) + '조';
+  if (k.indexOf('p:') === 0) return k.slice(2);
+  throw new Error('연습 갤러리는 우리 반만 봅니다 — 상품관리에서 입장해 주세요');
+}
+function personStatsAll_() {
+  const m = {}; const get = (k, s) => { m[k] = m[k] || { store: { visit: 0, cart: 0, score: 0, n: 0 }, fund: { visit: 0, alarm: 0, score: 0, n: 0 } }; return m[k][s]; };
+  sh_('preact').getDataRange().getValues().slice(1).forEach(r => { const o = get(String(r[1]) + '|' + String(r[2]), r[3] === 'fund' ? 'fund' : 'store'); const kd = String(r[4]); if (kd === 'visit') o.visit++; else if (kd === 'cart' && o.cart !== undefined) o.cart++; else if (kd === 'alarm' && o.alarm !== undefined) o.alarm++; });
+  sh_('pscore').getDataRange().getValues().slice(1).forEach(r => { const o = get(String(r[1]) + '|' + String(r[2]), r[3] === 'fund' ? 'fund' : 'store'); o.score += +r[10] || 0; o.n++; });
+  Object.values(m).forEach(x => ['store', 'fund'].forEach(s => { x[s].avg = x[s].n ? Math.round(x[s].score / x[s].n * 10) / 10 : 0; delete x[s].score; }));
+  return m;
+}
+function personStats_(team, name, withMemo) {
+  const st = personStatsAll_()[team + '|' + name] || { store: { visit: 0, cart: 0, n: 0, avg: 0 }, fund: { visit: 0, alarm: 0, n: 0, avg: 0 } };
+  const i = personRow_(team, name); const r = i ? sh_('person').getRange(i, 1, 1, 9).getValues()[0] : [];
+  st.store.on = !!r[7]; st.fund.on = !!r[8]; st.store.saved = !!r[3]; st.fund.saved = !!r[4];
+  if (withMemo) { st.store.memo = []; st.fund.memo = []; sh_('pscore').getDataRange().getValues().slice(1).forEach(x => { if (String(x[1]) === team && String(x[2]) === name && x[11]) st[x[3] === 'fund' ? 'fund' : 'store'].memo.push({ total: +x[10] || 0, memo: String(x[11]) }); }); }
+  return st;
+}
+function galleryList_(site) {
+  const v = sh_('person').getDataRange().getValues(); const st = personStatsAll_(); const out = [];
+  for (let i = 1; i < v.length; i++) {
+    const d = parse_(v[i][site === 'store' ? 7 : 8]); if (!d) continue;
+    const team = String(v[i][0]), name = String(v[i][1]); const x = (st[team + '|' + name] || {})[site] || {};
+    out.push({ team: team, name: name, title: site === 'store' ? d.name : d.title, brand: d.brand || d.maker || '', thumb: d.thumb || '', cat: d.catShort || '',
+      price: site === 'store' ? Math.max(0, (+d.price || 0) - (d.discOn === '설정함' ? +d.disc || 0 : 0)) : 0,
+      visit: x.visit || 0, cart: x.cart || 0, alarm: x.alarm || 0, avg: x.avg || 0, n: x.n || 0 });
+  }
+  return out;
+}
+function galleryItem_(site, team, name, viewer) {
+  const i = personRow_(team, name); if (!i) throw new Error('없는 페이지입니다');
+  const d = parse_(sh_('person').getRange(i, site === 'store' ? 8 : 9).getValue()); if (!d) throw new Error('갤러리에서 내린 페이지입니다');
+  const x = (personStatsAll_()[team + '|' + name] || {})[site] || {};
+  let mine = null; const sv = sh_('pscore').getDataRange().getValues();
+  for (let j = 1; j < sv.length; j++) if (String(sv[j][1]) === team && String(sv[j][2]) === name && sv[j][3] === site && String(sv[j][4]) === viewer) mine = { scores: sv[j].slice(5, 10).map(Number), memo: String(sv[j][11] || '') };
+  const reacted = sh_('preact').getDataRange().getValues().slice(1).filter(r => String(r[1]) === team && String(r[2]) === name && r[3] === site && String(r[5]) === viewer).map(r => String(r[4]));
+  return { ok: true, item: d, self: viewer === team + '|' + name, stats: { visit: x.visit || 0, cart: x.cart || 0, alarm: x.alarm || 0, avg: x.avg || 0, n: x.n || 0 }, mine: mine, reacted: reacted };
+}
+function galleryReact_(viewer, site, team, name, kind) {
+  if (['visit', 'cart', 'alarm'].indexOf(kind) < 0) throw new Error('알 수 없는 반응');
+  if (viewer === team + '|' + name) return { ok: true, self: true }; // 내 페이지는 세지 않음
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    if (kind !== 'visit') { const v = sh_('preact').getDataRange().getValues(); for (let j = 1; j < v.length; j++) if (String(v[j][1]) === team && String(v[j][2]) === name && v[j][3] === site && String(v[j][4]) === kind && String(v[j][5]) === viewer) return { ok: true, dup: true }; }
+    add_('preact', [now_(), team, name, site, kind, viewer]);
+    return { ok: true };
+  } finally { lock.releaseLock(); }
+}
+const SCORE_MAX = [50, 20, 10, 10, 10];
+function galleryScore_(viewer, site, team, name, scores, memo) {
+  if (viewer === team + '|' + name) throw new Error('내 페이지는 평가하지 않습니다');
+  const sc = SCORE_MAX.map((mx, k) => Math.max(0, Math.min(mx, Math.round(+((scores || [])[k]) || 0))));
+  const total = sc.reduce((a, b) => a + b, 0);
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const sh = sh_('pscore'); const v = sh.getDataRange().getValues();
+    const row = [now_(), team, name, site, viewer].concat(sc, [total, clip_(memo, 120)]);
+    for (let j = 1; j < v.length; j++) if (String(v[j][1]) === team && String(v[j][2]) === name && v[j][3] === site && String(v[j][4]) === viewer) { sh.getRange(j + 1, 1, 1, row.length).setValues([row]); return { ok: true, total: total, updated: true }; }
+    sh.appendRow(row);
+    return { ok: true, total: total };
+  } finally { lock.releaseLock(); }
+}
 function need_(token, kind) {
   const k = token && CacheService.getScriptCache().get('tok_' + token);
   if (!k || (kind === 'a' && k !== 'a')) throw new Error('다시 입장해 주세요');
