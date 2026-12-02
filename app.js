@@ -69,6 +69,8 @@ function demoApi(a, p) {
   const d = demoDB.get(); const key = p.team + '|' + p.site; const row = d.items[key] || { status: '작성 전', draft: null, pub: null, note: '' };
   const cnt = (k, t) => d[k].filter(r => r.team === t).length;
   const stats = () => { const s = {}; const b = (t, k, ch) => { s[t] = s[t] || { sv: 0, fv: 0, alarm: 0, cart: 0, ch: {} }; s[t][k]++; s[t].ch[ch] = s[t].ch[ch] || { sv: 0, fv: 0, alarm: 0, cart: 0 }; s[t].ch[ch][k]++; }; d.visit.forEach(r => b(r.team, r.site === 'store' ? 'sv' : 'fv', r.ch)); d.alarm.forEach(r => b(r.team, 'alarm', r.ch)); d.cart.forEach(r => b(r.team, 'cart', r.ch)); return s; };
+  const downer = (t, want) => { t = String(t || ''); if (t.startsWith('demo-p') && want !== 'team') return t.slice(6); if (t.startsWith('demo-t') && want !== 'me') return t.slice(6); throw new Error('다시 입장해 주세요'); };
+  const adst = () => { const m = {}; (d.adlog || []).forEach(x => { const o = m[x.id] = m[x.id] || { imp: 0, click: 0, conv: 0 }; o[x.kind]++; }); return m; };
   const dview = t => { t = String(t || ''); return t === 'demo-a' ? '강사' : t.startsWith('demo-t') ? t.slice(6) + '조' : t.startsWith('demo-p') ? t.slice(6) : (() => { throw new Error('연습 갤러리는 우리 반만 봅니다 — 상품관리에서 입장해 주세요'); })(); };
   const pst = (team, name, memo) => { const o = {}; ['store', 'fund'].forEach(si => { const R = (d.preact || []).filter(x => x.team === team && x.name === name && x.site === si); const S = (d.pscore || []).filter(x => x.team === team && x.name === name && x.site === si); const pr = (d.persons || {})[team + '|' + name] || {}; o[si] = { visit: R.filter(x => x.kind === 'visit').length, n: S.length, avg: S.length ? Math.round(S.reduce((a, x) => a + x.total, 0) / S.length * 10) / 10 : 0, on: !!pr['g_' + si], saved: !!pr[si] }; if (si === 'store') o[si].cart = R.filter(x => x.kind === 'cart').length; else o[si].alarm = R.filter(x => x.kind === 'alarm').length; if (memo) o[si].memo = S.filter(x => x.memo).map(x => ({ total: x.total, memo: x.memo })); }); return o; };
   const out = (() => {
@@ -89,12 +91,16 @@ function demoApi(a, p) {
       case 'gItem': { const r = (d.persons || {})[p.team + '|' + p.name]; if (!r || !r['g_' + p.site]) throw new Error('갤러리에서 내린 페이지입니다'); const vw = dview(p.token); const t = pst(r.team, r.name)[p.site]; const sc = (d.pscore || []).find(x => x.team === p.team && x.name === p.name && x.site === p.site && x.by === vw); return { item: r['g_' + p.site], self: vw === p.team + '|' + p.name, stats: { visit: t.visit, cart: t.cart || 0, alarm: t.alarm || 0, avg: t.avg, n: t.n }, mine: sc ? { scores: sc.scores, memo: sc.memo } : null, reacted: (d.preact || []).filter(x => x.team === p.team && x.name === p.name && x.site === p.site && x.by === vw).map(x => x.kind) }; }
       case 'gReact': { const vw = dview(p.token); if (vw === p.team + '|' + p.name) return { self: true }; d.preact = d.preact || []; if (p.kind !== 'visit' && d.preact.some(x => x.team === p.team && x.name === p.name && x.site === p.site && x.kind === p.kind && x.by === vw)) return { dup: true }; d.preact.push({ team: p.team, name: p.name, site: p.site, kind: p.kind, by: vw }); break; }
       case 'gScore': { const vw = dview(p.token); if (vw === p.team + '|' + p.name) throw new Error('내 페이지는 평가하지 않습니다'); const mx = [50, 20, 10, 10, 10]; const scores = mx.map((m, k) => Math.max(0, Math.min(m, Math.round(+(p.scores || [])[k] || 0)))); const total = scores.reduce((a, b) => a + b, 0); d.pscore = (d.pscore || []).filter(x => !(x.team === p.team && x.name === p.name && x.site === p.site && x.by === vw)); d.pscore.push({ team: p.team, name: p.name, site: p.site, by: vw, scores, total, memo: String(p.memo || '').slice(0, 120) }); return { total }; }
+      case 'adMine': { const ow = downer(p.token, p.owner); const st = adst(); return { ads: (d.ads || []).filter(a => a.owner === ow).map(a => ({ ...a, stats: st[a.id] || {} })) }; }
+      case 'adSave': { const ow = downer(p.token, p.owner); const x = p.ad || {}; if (!x.img) throw new Error('광고 이미지를 올려 주세요'); if (!String(x.text || '').trim()) throw new Error('메인 문구를 써 주세요'); if (!String(x.title || '').trim()) throw new Error('제목을 써 주세요'); d.ads = d.ads || []; if (x.id) { const i = d.ads.findIndex(a => a.id === x.id && a.owner === ow); if (i < 0) throw new Error('없는 광고입니다'); d.ads[i] = { ...d.ads[i], ...x, owner: ow }; } else { if (d.ads.filter(a => a.owner === ow).length >= 5) throw new Error('광고는 5개까지 만듭니다'); d.ads.push({ ...x, id: 'AD' + Date.now().toString(36).toUpperCase(), owner: ow, on: true }); } break; }
+      case 'adFeed': { const vw = dview(p.token); const P = p.persona || {}; return { ads: (d.ads || []).filter(a => a.on !== false && (!a.ages.length || a.ages.includes(P.age)) && (a.gender === '전체' || a.gender === P.gender) && (!a.interests.length || a.interests.includes(P.interest))).map(a => { const per = a.owner.includes('|'); const [t, n] = a.owner.split('|'); return { ...a, land: per ? '#/gallery/' + a.site + '/' + encodeURIComponent(t) + '/' + encodeURIComponent(n) : '#/' + a.site + '/' + a.owner, brand: per ? t + '조 ' + n : a.owner + '조', mine: a.owner === vw || a.owner + '조' === vw }; }) }; }
+      case 'adEvent': { const vw = dview(p.token); const ad = (d.ads || []).find(a => a.id === p.id); if (!ad) throw new Error('없는 광고입니다'); if (ad.owner === vw || ad.owner + '조' === vw) return { self: true }; d.adlog = d.adlog || []; if (p.kind !== 'imp' && d.adlog.some(x => x.id === p.id && x.kind === p.kind && x.by === vw)) return { dup: true }; d.adlog.push({ id: p.id, kind: p.kind, by: vw }); break; }
       case 'peers': return { peers: Object.values(d.persons || {}).filter(r => r.team === p.team).map(r => ({ team: r.team, name: r.name, store: !!r.store, fund: !!r.fund, updated: r.updated, draft: p.site ? r[p.site] : undefined })) };
       case 'load': return { row: { team: p.team, site: p.site, ...row } };
       case 'mine': return { mine: { store: (d.items[p.team + '|store'] || {}).status || '작성 전', fund: (d.items[p.team + '|fund'] || {}).status || '작성 전', noteStore: (d.items[p.team + '|store'] || {}).note, noteFund: (d.items[p.team + '|fund'] || {}).note, stats: stats()[p.team] || {}, extras: p.team === 'ex' ? [] : ['a', 'b'].map(x => { const r = d.items[p.team + x + '|store'] || {}; return { id: p.team + x, status: r.status || '작성 전', note: r.note || '', name: (r.draft || {}).name || '', stats: stats()[p.team + x] || {} }; }) } };
       case 'save': case 'submit': row.draft = p.data; row.status = a === 'submit' ? '심사 요청' : (row.status === '공개' ? '공개(수정 중)' : row.status === '심사 요청' ? '심사 요청' : '작성 중'); d.items[key] = row; return { status: row.status };
       case 'upload': return { url: 'data:' + p.mime + ';base64,' + p.b64 };
-      case 'adminList': return { rows: ['ex', ...C.TEAMS.map(x => x.t), ...Object.keys(d.items).map(k => k.split('|')[0]).filter(isExtra)].flatMap(t => (isExtra(t) ? ['store'] : ['store', 'fund']).map(s => { const r = d.items[t + '|' + s] || { status: '작성 전' }; return { team: t, site: s, status: r.status, hasDraft: !!r.draft, hasPub: !!r.pub, note: r.note, draft: r.draft }; })), stats: stats(), persons: Object.values(d.persons || {}).map(r => ({ team: r.team, name: r.name, store: !!r.store, fund: !!r.fund, updated: r.updated, gStore: !!r.g_store, gFund: !!r.g_fund, stats: pst(r.team, r.name) })) };
+      case 'adminList': return { rows: ['ex', ...C.TEAMS.map(x => x.t), ...Object.keys(d.items).map(k => k.split('|')[0]).filter(isExtra)].flatMap(t => (isExtra(t) ? ['store'] : ['store', 'fund']).map(s => { const r = d.items[t + '|' + s] || { status: '작성 전' }; return { team: t, site: s, status: r.status, hasDraft: !!r.draft, hasPub: !!r.pub, note: r.note, draft: r.draft }; })), stats: stats(), persons: Object.values(d.persons || {}).map(r => ({ team: r.team, name: r.name, store: !!r.store, fund: !!r.fund, updated: r.updated, gStore: !!r.g_store, gFund: !!r.g_fund, stats: pst(r.team, r.name) })), ads: (d.ads || []).map(a => ({ ...a, stats: adst()[a.id] || {} })) };
       case 'adminSet': if (p.status === '공개') { if (!row.draft) throw new Error('작성본이 없습니다'); row.pub = row.draft; row.status = '공개'; row.note = ''; } else if (p.status === '고칠 곳') { row.status = '고칠 곳 있음'; row.note = p.note; } else if (p.status === '내리기') { row.pub = null; row.status = '작성 중'; } d.items[key] = row; break;
     }
     return {};
@@ -132,7 +138,7 @@ const go = h => { location.hash = h; };
 const storeBar = () => `<div class="siteBar"><a class="logo st" href="#/store"><b>H-</b>스토어</a><nav><a class="back" href="#/">메인</a><a class="back" href="#/store">전체 상품</a></nav></div>`;
 const fundBar = () => `<div class="siteBar"><a class="logo" href="#/fund"><b>H-</b>펀딩랩</a><nav><a class="back" href="#/">메인</a><a class="back" href="#/fund">오픈예정</a></nav></div>`;
 // 상품관리 위 메뉴 — 조 등록 · 개인 연습을 언제든 오갈 수 있게(한쪽에 입장해 있어도 다른 쪽 입장 화면으로 감)
-const mgrBar = () => { const h = location.hash; const on = x => h.startsWith(x) ? ' style="color:var(--fg);font-weight:700"' : ''; return `<div class="siteBar"><a class="logo" href="#/manage">상품관리</a><nav><a class="back" href="#/manage"${on('#/manage')}>조 등록</a><a class="back" href="#/practice"${on('#/practice')}>개인 연습</a><a class="back" href="#/gallery/store"${on('#/gallery')}>연습 갤러리</a><a class="back" href="#/">메인</a></nav></div>`; };
+const mgrBar = () => { const h = location.hash; const on = x => h.startsWith(x) ? ' style="color:var(--fg);font-weight:700"' : ''; return `<div class="siteBar"><a class="logo" href="#/manage">상품관리</a><nav><a class="back" href="#/manage"${on('#/manage')}>조 등록</a><a class="back" href="#/practice"${on('#/practice')}>개인 연습</a><a class="back" href="#/gallery/store"${on('#/gallery')}>연습 갤러리</a><a class="back" href="#/feed"${on('#/feed') || on('#/ads')}>광고 연습</a><a class="back" href="#/">메인</a></nav></div>`; };
 const ph = (t, big) => { const i = teamInfo(t) || { n: '상품', c: '리빙' }; return `<div class="ph" style="background:${CATC[i.c] || '#4D5B66'};${big ? 'border-radius:14px;aspect-ratio:1/1;' : ''}">${esc(i.n.split(' ')[0])}</div>`; };
 const img = (u, alt, cls = '') => safeUrl(u) || /^data:image\//.test(u || '') ? `<img class="${cls}" src="${esc(u)}" alt="${esc(alt)}" loading="lazy">` : '';
 const loading = () => { view.innerHTML = '<p class="meta" style="padding:40px 0;text-align:center">불러오는 중…</p>'; };
@@ -327,6 +333,7 @@ function bindItem(site, team, d, draw) {
       try {
         if (galCtx) { if (galCtx.self) { toast('내 페이지 — 반응은 반 친구들이 눌러야 집계됩니다'); return; } await api('gReact', { token: viewTok(), site: 'store', team: galCtx.team, name: galCtx.name, kind: 'cart' }); }
         else if (!ss.get('ct_' + team)) { await api('cart', { team, option: o ? o.name : '', qty: cartSel.qty, addon: cartSel.add ? d.addonName : '', ch: CH }); ss.set('ct_' + team, 1); }
+        adConv();
         modal(buy ? `<div class="m1">구매하기를 눌렀습니다.</div><div class="m2">교육용 실습으로 실제 결제는 진행되지 않습니다 · 장바구니 수에 함께 집계됩니다.</div><button class="btn btn-line" data-close>확인</button>`
           : `<div class="m1">장바구니에 담겼습니다.</div><div class="m2">교육용 실습으로 실제 구매는 진행되지 않습니다.</div><button class="btn btn-line" data-close>확인</button>`);
       } catch (e) { toast(e.message); } finally { btn.disabled = false; }
@@ -339,7 +346,7 @@ function bindItem(site, team, d, draw) {
       if (galCtx) {
         if (galCtx.self) { toast('내 페이지 — 반응은 반 친구들이 눌러야 집계됩니다'); return; }
         if (ss.get('gal_al_' + galCtx.key)) { toast('이미 알림 신청을 하셨습니다'); return; }
-        try { await api('gReact', { token: viewTok(), site: 'fund', team: galCtx.team, name: galCtx.name, kind: 'alarm' }); ss.set('gal_al_' + galCtx.key, 1); d.alarms = num(d.alarms) + 1; draw(); modal(`<div class="m1">알림 신청이 완료되었습니다.</div><div class="m2">연습 갤러리 — 반 안에서만 집계됩니다.</div><button class="btn btn-line" data-close>닫기</button>`); } catch (e) { toast(e.message); }
+        try { await api('gReact', { token: viewTok(), site: 'fund', team: galCtx.team, name: galCtx.name, kind: 'alarm' }); ss.set('gal_al_' + galCtx.key, 1); adConv(); d.alarms = num(d.alarms) + 1; draw(); modal(`<div class="m1">알림 신청이 완료되었습니다.</div><div class="m2">연습 갤러리 — 반 안에서만 집계됩니다.</div><button class="btn btn-line" data-close>닫기</button>`); } catch (e) { toast(e.message); }
         return;
       }
       if (ss.get('al_' + team)) { toast('이미 알림 신청을 하셨습니다'); return; }
@@ -349,7 +356,7 @@ function bindItem(site, team, d, draw) {
       $('#ok').onclick = async () => {
         const nick = $('#nick').value.trim(); if (!nick) { $('#nick').focus(); return; }
         $('#ok').disabled = true;
-        try { const r = await api('alarm', { team, nick, want: $('#want') ? $('#want').value : '', ch: CH }); ss.set('al_' + team, 1); d.alarms = r.count; closeModal(); draw();
+        try { const r = await api('alarm', { team, nick, want: $('#want') ? $('#want').value : '', ch: CH }); ss.set('al_' + team, 1); adConv(); d.alarms = r.count; closeModal(); draw();
           modal(`<div class="m1">알림 신청이 완료되었습니다.</div><div class="m2">교육용 실습으로 실제 오픈 · 결제는 진행되지 않습니다.</div><button class="btn btn-line" data-close>닫기</button>`); }
         catch (e) { toast(e.message); $('#ok').disabled = false; }
       };
@@ -836,7 +843,7 @@ async function vAdmin() {
   if (!auth.a) return gate('a', vAdmin);
   loading();
   try {
-    const { rows, stats, persons = [] } = await api('adminList', { token: auth.a });
+    const { rows, stats, persons = [], ads = [] } = await api('adminList', { token: auth.a });
     const gst = (x, si) => { const v = (x.stats || {})[si] || {}; return `${v.visit || 0} · ${si === 'store' ? v.cart || 0 : v.alarm || 0} · ${v.n ? v.avg + '(' + v.n + ')' : '—'}`; };
     const pc = (a, b) => b ? (a / b * 100).toFixed(1) + '%' : '—';
     const xs = [...new Set(rows.map(r => r.team).filter(isExtra))];
@@ -851,6 +858,9 @@ async function vAdmin() {
       <div class="card"><div class="l">알림 신청 전환율(전체)</div><div class="v num">${pc(tot.alarm, tot.fv)}</div></div></div>
       <div class="sec"><h2>심사 · 공개</h2><div class="card tblw"><table><thead><tr><th>조</th><th>H-스토어</th><th>H-펀딩랩</th></tr></thead><tbody>${teams.map(t => `<tr><td><b>${esc(teamLabel(t))}</b> ${esc(isExtra(t) ? ((R(t, 'store').draft || {}).name || '') : (teamInfo(t) || {}).n || '')}</td><td>${cell(t, 'store')}</td><td>${isExtra(t) ? '<span class="meta">추가 상품은 H-스토어만</span>' : cell(t, 'fund')}</td></tr>`).join('')}</tbody></table></div></div>
       <div class="sec"><h2>개인 연습 <small class="meta" style="font-weight:500">각자 고른 상품 · ${persons.length}명 · 갤러리 H-스토어 ${persons.filter(x => x.gStore).length} · H-펀딩랩 ${persons.filter(x => x.gFund).length} · <a href="#/gallery/store">연습 갤러리 →</a></small></h2>${persons.length ? `<div class="card tblw"><table><thead><tr><th>조</th><th>이름</th><th>H-스토어</th><th class="r">방문 · 장바구니 · 평가</th><th>H-펀딩랩</th><th class="r">방문 · 알림 · 평가</th><th>수정 시각</th></tr></thead><tbody>${persons.slice().sort((a, b) => order(a.team) - order(b.team) || a.name.localeCompare(b.name, 'ko')).map(x => `<tr><td>${esc(x.team)}조</td><td><b>${esc(x.name)}</b></td><td>${x.store ? `${x.gStore ? '<span class="pill p-store">갤러리</span> ' : ''}<button class="btn btn-line sm" data-mpv="${esc(x.team)}|${esc(x.name)}|store">보기</button>` : '<span class="meta">—</span>'}</td><td class="r num">${gst(x, 'store')}</td><td>${x.fund ? `${x.gFund ? '<span class="pill p-fund">갤러리</span> ' : ''}<button class="btn btn-line sm" data-mpv="${esc(x.team)}|${esc(x.name)}|fund">보기</button>` : '<span class="meta">—</span>'}</td><td class="r num">${gst(x, 'fund')}</td><td class="meta">${esc(x.updated || '')}</td></tr>`).join('')}</tbody></table></div><p class="cap">※ 보기 = 저장된 연습본 · 평가 = 평균(평가한 사람 수) · 누가 몇 점을 줬는지 · 한 줄 의견은 시트 '개인평가' 탭 · 본인 번호를 잊은 교육생은 시트 '개인' 탭 그 줄 번호 칸을 지우면 다음 입장 때 반 비밀번호와 함께 새로 정함</p>` : '<p class="meta">아직 개인 연습 칸을 만든 사람이 없습니다.</p>'}</div>
+      <div class="sec"><h2>광고 연습 <small class="meta" style="font-weight:500">${ads.length}개 · 진행 ${ads.filter(a => a.on).length} · <a href="#/feed">피드 →</a></small></h2>${ads.length ? (() => { const M = ads.map(a => ({ a, m: adMetrics(a.stats) })); const best = (f, low) => { const c = M.filter(x => f(x) !== null); if (!c.length) return '—'; c.sort((p, q) => low ? f(p) - f(q) : f(q) - f(p)); const x = c[0]; return esc(x.a.owner.replace('|', '조 ') + (x.a.owner.includes('|') ? '' : '조')) + ' · ' + esc(x.a.title); }; return `<div class="kpi"><div class="card"><div class="l">CTR 1등</div><div class="v" style="font-size:14px">${best(x => x.m.imp ? x.m.click / x.m.imp : null)}</div></div><div class="card"><div class="l">CVR 1등</div><div class="v" style="font-size:14px">${best(x => x.m.click ? x.m.conv / x.m.click : null)}</div></div><div class="card"><div class="l">CPA 1등(낮을수록)</div><div class="v" style="font-size:14px">${best(x => x.m.conv ? x.m.cpa : null, true)}</div></div><div class="card"><div class="l">노출 1등</div><div class="v" style="font-size:14px">${best(x => x.m.imp || null)}</div></div></div>
+        <div class="card tblw"><table><thead><tr><th>주인</th><th>광고</th><th class="r">노출</th><th class="r">클릭</th><th class="r">CTR</th><th class="r">전환</th><th class="r">CVR</th><th class="r">CPA(가정)</th></tr></thead><tbody>${M.sort((p, q) => order(p.a.owner.split('|')[0]) - order(q.a.owner.split('|')[0])).map(({ a, m }) => `<tr><td>${esc(a.owner.includes('|') ? a.owner.replace('|', '조 ') : a.owner + '조')}</td><td><b>${esc(a.title)}</b> <small class="meta">${a.site === 'store' ? 'H-스토어' : 'H-펀딩랩'} · ${a.on ? '진행' : '중지'}</small></td><td class="r num">${m.imp}</td><td class="r num">${m.click}</td><td class="r num">${m.ctr}</td><td class="r num">${m.conv}</td><td class="r num">${m.cvr}</td><td class="r num">${m.cpa ? won(m.cpa) : '—'}</td></tr>`).join('')}</tbody></table></div>
+        <p class="cap">※ 현대 프로젝트2는 CTR · CPA · CVR · CPM 각 1등 — 여기서는 CPM이 가정 단가로 모두 같아(10,000원) 노출 수로 대신 · 원본은 시트 '광고' · '광고기록' 탭</p>`; })() : '<p class="meta">아직 만든 광고가 없습니다.</p>'}</div>
       <div class="sec"><h2>조별 반응</h2><div class="card tblw"><table><thead><tr><th>조</th><th class="r">스토어 방문</th><th class="r">장바구니</th><th class="r">전환율</th><th class="r">펀딩랩 방문</th><th class="r">알림 신청</th><th class="r">전환율</th><th>채널별</th></tr></thead><tbody>
       ${teams.map(t => { const x = stats[t] || {}; const chs = Object.entries(x.ch || {}).map(([c, v]) => `${esc(c)} ${v.sv + v.fv}/${v.cart + v.alarm}`).join(' · '); return `<tr><td>${esc(teamLabel(t))}</td><td class="r num">${x.sv || 0}</td><td class="r num">${x.cart || 0}</td><td class="r num">${pc(x.cart || 0, x.sv || 0)}</td><td class="r num">${x.fv || 0}</td><td class="r num">${x.alarm || 0}</td><td class="r num">${pc(x.alarm || 0, x.fv || 0)}</td><td class="meta">${chs || '—'}</td></tr>`; }).join('')}
       </tbody></table></div><p class="cap">※ 채널별 = 채널 방문/반응(장바구니 + 알림 신청) · 원본 기록은 구글 시트 방문 · 장바구니 · 알림신청 탭 · 12/14 중간 집계 · 12/15 심사 근거</p></div>`;
@@ -861,6 +871,101 @@ async function vAdmin() {
     $$('[data-mpv]').forEach(b => b.onclick = async () => { const [t, n, s] = b.dataset.mpv.split('|'); try { const { peers } = await api('peers', { token: auth.a, team: t, site: s }); const x = peers.find(y => y.name === n); const d = { ...((x && x.draft) || {}), alarms: 0 }; modal(`<div class="m2" style="margin-bottom:8px">개인 연습 · ${esc(t)}조 ${esc(n)} · 비공개</div><div style="text-align:left;max-height:75vh;overflow:auto">${s === 'store' ? storeDetail(d, t, true) : fundDetail(d, t, true)}</div><button class="btn btn-line" data-close>닫기</button>`).querySelector('.modal').classList.add('wide'); bindGallery(); } catch (e) { toast(e.message); } });
     $$('[data-pv]').forEach(b => b.onclick = () => { const [t, s] = b.dataset.pv.split('|'); const r = R(t, s); const d = { ...(r.draft || {}), alarms: 0 }; modal(`<div style="text-align:left;max-height:75vh;overflow:auto">${s === 'store' ? storeDetail(d, t, true) : fundDetail(d, t, true)}</div><button class="btn btn-line" data-close>닫기</button>`).querySelector('.modal').classList.add('wide'); bindGallery(); });
   } catch (e) { if (/입장/.test(e.message)) { sessionStorage.removeItem('tok_a'); return gate('a', vAdmin); } view.innerHTML = errBox(e); }
+}
+
+
+/* ===== 광고 연습(메타 시뮬레이션) — 실제 집행 없음 · 우리 반 피드에서만 =====
+ * 현대 일경험 프로젝트2 규격(1:1 · 4:5 · 메인 문구 1~2문장 · 제목 25자 안팎 · 광고 5개) · 노출 · 클릭 · 전환은 반 친구들의 실제 반응
+ * 가상 단가(가정): 노출 1회 = 10원(CPM 10,000원) → 비용 · CPA는 가정 값 */
+const AD_CPM = 10000;
+const AD_AGES = ['18~24', '25~34', '35~44', '45~54', '55+'];
+const AD_INTS = ['패션', '뷰티', '헤어케어', '식품', '홈 · 리빙', '주방', '육아', '운동 · 아웃도어', '반려동물', '가전 · 디지털'];
+const AD_CTA = ['구매하기', '더 알아보기', '알림 받기', '지금 신청하기'];
+const adPct = (a, b) => b ? (a / b * 100).toFixed(1) + '%' : '—';
+const adMetrics = x => { x = x || {}; const cost = Math.round((x.imp || 0) * AD_CPM / 1000); return { imp: x.imp || 0, click: x.click || 0, conv: x.conv || 0, ctr: adPct(x.click || 0, x.imp || 0), cvr: adPct(x.conv || 0, x.click || 0), cost, cpm: x.imp ? AD_CPM : 0, cpa: x.conv ? Math.round(cost / x.conv) : 0 }; };
+// 광고를 누르고 들어온 페이지에서 장바구니 · 구매 · 알림 신청 → 그 광고의 전환
+function adConv() { const id = ss.get('adref:' + location.hash); if (!id || !viewTok()) return; sessionStorage.removeItem('adref:' + location.hash); api('adEvent', { token: viewTok(), id, kind: 'conv' }).catch(() => {}); }
+const adCard = (a, preview) => `<article class="igpost" data-ad="${esc(a.id || '')}">
+  <div class="ighd"><span class="igav">${esc((a.brand || '?').replace(/[^가-힣A-Za-z0-9]/g, '').slice(0, 1) || '?')}</span><div><b>${esc(a.brand || '')}</b><small>광고</small></div><span class="igdots">···</span></div>
+  <div class="igimg" style="aspect-ratio:${a.fmt === '4:5' ? '4/5' : '1/1'}">${a.img ? img(a.img, a.title || '광고 이미지', 'cover') : '<span class="meta">광고 이미지</span>'}</div>
+  <a class="igcta ${a.site === 'fund' ? 'fd' : 'st'}" href="${preview ? '#' : esc(a.land || '#')}" data-adclick="${esc(a.id || '')}"><span>${esc(a.title || '제목')}</span><b>${esc(a.cta || '더 알아보기')} ›</b></a>
+  <div class="igact" aria-hidden="true">♡ &nbsp;💬 &nbsp;➤</div>
+  <p class="igtxt"><b>${esc(a.brand || '')}</b> ${esc(a.text || '메인 문구')}</p></article>`;
+// 피드 — '오늘의 나(고객 역할)'를 고르면 그 타깃 광고만 보임
+async function vFeed() {
+  if (!viewTok()) return loginPage();
+  const P = JSON.parse(ss.get('persona') || '{}');
+  view.innerHTML = `${mgrBar()}<div class="lhead"><div><h1 style="font-size:22px">광고 연습 — 피드</h1><div class="meta">우리 반만 보는 인스타그램 피드(연습) · 실제 집행 없음 · 광고를 보고 누르면 노출 · 클릭 · 전환이 그 광고 주인에게 쌓임</div></div><a class="btn btn-line sm" href="#/ads" style="width:auto">내 광고 만들기 · 성과 →</a></div>
+    <div class="card" style="padding:14px 16px;margin-bottom:14px"><b>오늘의 나 — 고객 역할</b> <span class="meta">고른 타깃에 맞는 광고만 보입니다(메타의 타깃 설정과 같은 원리)</span>
+      <div class="pgrid"><div class="f" style="margin:0"><label for="pa">연령</label><select id="pa"><option value="">고르기</option>${AD_AGES.map(x => `<option ${P.age === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
+      <div class="f" style="margin:0"><label for="pgd">성별</label><select id="pgd"><option value="">고르기</option>${['여성', '남성'].map(x => `<option ${P.gender === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
+      <div class="f" style="margin:0"><label for="pi">관심사</label><select id="pi"><option value="">고르기</option>${AD_INTS.map(x => `<option ${P.interest === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div></div></div>
+    <div id="feed" class="igfeed"></div>`;
+  const ch = () => { ss.set('persona', JSON.stringify({ age: $('#pa').value, gender: $('#pgd').value, interest: $('#pi').value })); vFeed(); };
+  ['#pa', '#pgd', '#pi'].forEach(k => $(k).onchange = ch);
+  if (!P.age || !P.gender || !P.interest) { $('#feed').innerHTML = '<div class="hint">먼저 위에서 오늘의 나(연령 · 성별 · 관심사)를 고르세요. 고객 역할을 바꾸면 보이는 광고도 바뀝니다.</div>'; return; }
+  $('#feed').innerHTML = '<p class="meta">불러오는 중…</p>';
+  try {
+    const { ads } = await api('adFeed', { token: viewTok(), persona: P });
+    if (!ads.length) { $('#feed').innerHTML = '<div class="hint">이 고객 역할에 맞는 광고가 아직 없습니다. 고객 역할을 바꿔 보세요.</div>'; return; }
+    $('#feed').innerHTML = ads.map(a => adCard(a)).join('') + '<p class="cap" style="text-align:center">※ 내 광고는 노출 · 클릭이 세지지 않음 · 노출 = 화면에 1초 이상 절반 넘게 보였을 때 · 한 사람 하루 한 번</p>';
+    const seen = new Set();
+    const io = new IntersectionObserver(es => es.forEach(e => {
+      const el = e.target; const id = el.dataset.ad;
+      if (e.isIntersecting) { el._t = setTimeout(() => { if (seen.has(id)) return; seen.add(id); const k = 'adimp:' + id + ':' + new Date().toISOString().slice(0, 10); if (ss.get(k)) return; ss.set(k, 1); api('adEvent', { token: viewTok(), id, kind: 'imp' }).catch(() => {}); }, 1000); }
+      else clearTimeout(el._t);
+    }), { threshold: 0.5 });
+    $$('.igpost').forEach(el => io.observe(el));
+    $$('[data-adclick]').forEach(a => a.onclick = async e => {
+      e.preventDefault(); const id = a.dataset.adclick; const land = a.getAttribute('href');
+      try { await api('adEvent', { token: viewTok(), id, kind: 'click' }); } catch (err) {}
+      ss.set('adref:' + land, id); location.hash = land;
+    });
+  } catch (e) { if (/입장/.test(e.message)) return loginPage(); $('#feed').innerHTML = errBox(e); }
+}
+// 내 광고 — 만들기 · 고치기 · 성과(노출 · 클릭 · CTR · 전환 · CVR · 비용 · CPM · CPA)
+async function vAds(owner, editId) {
+  if (!auth.p && !auth.t) return loginPage();
+  if (!owner) owner = auth.p ? 'me' : 'team';
+  if (owner === 'me' && !auth.p) return loginPage(); if (owner === 'team' && !auth.t) return loginPage();
+  meMode = owner === 'me'; const tok = owner === 'me' ? auth.p : auth.t;
+  const who = owner === 'me' ? JSON.parse(ss.get('me') || '{}') : { team: myTeam() };
+  const brand = owner === 'me' ? `${who.team}조 ${who.name}` : `${who.team}조`;
+  loading();
+  let ads;
+  try { ads = (await api('adMine', { token: tok, owner })).ads; } catch (e) { if (/입장/.test(e.message)) { logout([owner === 'me' ? 'p' : 't']); return loginPage(); } view.innerHTML = mgrBar() + errBox(e); return; }
+  const cur = editId === 'new' ? { site: 'store', goal: '전환', fmt: '1:1', cta: '구매하기', ages: [], gender: '전체', interests: [], budget: 10000, on: true } : ads.find(a => a.id === editId);
+  const tabs = auth.p && auth.t ? `<div class="sorttab">${[['me', '내 광고(개인)'], ['team', '우리 조 광고']].map(x => `<a class="${x[0] === owner ? 'on' : ''}" href="#/ads/${x[0]}" style="text-decoration:none">${x[1]}</a>`).join('')}</div>` : '';
+  const rowsH = ads.length ? `<div class="card tblw"><table><thead><tr><th>광고</th><th>상태</th><th class="r">노출</th><th class="r">클릭</th><th class="r">CTR</th><th class="r">전환</th><th class="r">CVR</th><th class="r">비용<small>(가정)</small></th><th class="r">CPM</th><th class="r">CPA<small>(가정)</small></th><th></th></tr></thead><tbody>${ads.map(a => { const m = adMetrics(a.stats); return `<tr><td><b>${esc(a.title)}</b><br><small class="meta">${a.site === 'store' ? 'H-스토어' : 'H-펀딩랩'} · ${a.fmt} · ${esc(a.goal)}</small></td><td><span class="pill ${a.on ? 'p-ok' : 'p-gray'}">${a.on ? '진행' : '중지'}</span></td><td class="r num">${m.imp}</td><td class="r num">${m.click}</td><td class="r num">${m.ctr}</td><td class="r num">${m.conv}</td><td class="r num">${m.cvr}</td><td class="r num">${won(m.cost)}</td><td class="r num">${m.cpm ? won(m.cpm) : '—'}</td><td class="r num">${m.cpa ? won(m.cpa) : '—'}</td><td><a class="btn btn-line sm" href="#/ads/${owner}/${a.id}" style="width:auto">고치기</a></td></tr>`; }).join('')}</tbody></table></div>`
+    : '<div class="hint">아직 만든 광고가 없습니다.</div>';
+  view.innerHTML = `${mgrBar()}<div class="lhead"><div><h1 style="font-size:22px">광고 연습 — ${esc(brand)}</h1><div class="meta">메타 광고 관리자처럼 만들고 우리 반 피드에서 성과를 봅니다 · 실제 집행 · 결제 없음 · 광고 ${ads.length}/5</div></div>${tabs}</div>
+    <div class="sec" style="margin-top:0"><div class="lhead" style="margin:0 0 8px"><h2 style="margin:0">성과</h2><div class="bar" style="gap:8px">${ads.length < 5 ? `<a class="btn btn-store sm" href="#/ads/${owner}/new" style="width:auto">+ 새 광고</a>` : ''}<a class="btn btn-line sm" href="#/feed" style="width:auto">피드 보기</a></div></div>${rowsH}
+      <p class="cap">※ CTR = 클릭 ÷ 노출 · CVR = 전환(장바구니 · 구매하기 · 알림 신청) ÷ 클릭 · 비용 = 노출 × 10원(가정 — CPM 10,000원) · CPA = 비용 ÷ 전환 · 현대 프로젝트2와 같은 지표 이름</p></div>
+    ${cur ? `<div class="sec"><h2>${cur.id ? '광고 고치기' : '새 광고 만들기'}</h2><div class="adwrap"><form class="card form" id="adf" style="padding:18px">
+      <h3 class="adh">1. 캠페인</h3>
+      <div class="f"><label>캠페인 목표</label><div class="radios">${[['전환', '전환 — 장바구니 · 알림 신청'], ['트래픽', '트래픽 — 페이지 방문']].map(x => `<label><input type="radio" name="goal" value="${x[0]}" ${cur.goal === x[0] ? 'checked' : ''}> ${x[1]}</label>`).join('')}</div></div>
+      <div class="f"><label>연결 페이지</label><div class="radios">${[['store', 'H-스토어'], ['fund', 'H-펀딩랩']].map(x => `<label><input type="radio" name="site" value="${x[0]}" ${cur.site === x[0] ? 'checked' : ''}> ${x[1]}</label>`).join('')}</div><div class="hint">${owner === 'me' ? '내 1인 1페이지 — 그 사이트 연습 갤러리에 올려 둔 페이지로 연결' : '우리 조 상품 — 강사가 공개한 페이지로 연결'}</div></div>
+      <h3 class="adh">2. 광고 세트 — 타깃 · 예산</h3>
+      <div class="f"><label>연령 <small class="meta">(안 고르면 전체)</small></label><div class="radios">${AD_AGES.map(x => `<label><input type="checkbox" name="ages" value="${x}" ${cur.ages.includes(x) ? 'checked' : ''}> ${x}</label>`).join('')}</div></div>
+      <div class="f"><label>성별</label><div class="radios">${['전체', '여성', '남성'].map(x => `<label><input type="radio" name="gender" value="${x}" ${cur.gender === x ? 'checked' : ''}> ${x}</label>`).join('')}</div></div>
+      <div class="f"><label>관심사 <small class="meta">(안 고르면 전체 · 최대 5개)</small></label><div class="radios">${AD_INTS.map(x => `<label><input type="checkbox" name="ints" value="${x}" ${cur.interests.includes(x) ? 'checked' : ''}> ${x}</label>`).join('')}</div><div class="hint">타깃을 좁히면 맞는 고객에게만 보여 노출은 줄고 클릭률은 오를 수 있음 — 반 친구들이 고른 '고객 역할'과 맞아야 피드에 뜸</div></div>
+      <div class="f"><label for="bud">일 예산(가상 · 원)</label><input id="bud" type="number" min="1000" step="1000" value="${cur.budget}" inputmode="numeric"><div class="hint">하루 이 금액(노출 1회 = 10원 가정)을 다 쓰면 그날은 피드에서 빠짐 · 예산이 클수록 피드 앞쪽에 뜰 확률이 높음</div></div>
+      <h3 class="adh">3. 광고 — 소재</h3>
+      <div class="f"><label>형식</label><div class="radios">${[['1:1', '정사각형 1:1'], ['4:5', '세로 4:5']].map(x => `<label><input type="radio" name="fmt" value="${x[0]}" ${cur.fmt === x[0] ? 'checked' : ''}> ${x[1]}</label>`).join('')}</div></div>
+      <div class="f"><label>이미지 <small class="meta">(한 변 1,080px 이상)</small></label><input type="file" accept="image/*" id="adimg"><div class="hint">형식 비율로 가운데가 잘려 보임 — 미리 1:1 또는 4:5로 잘라 올리면 정확 · 상세페이지와 달리 광고 이미지는 문구를 넣어도 됨(글자가 너무 많으면 노출이 줄 수 있음)</div></div>
+      <div class="f"><label for="adtx">메인 문구 <small class="meta" id="adtxn"></small></label><textarea id="adtx" maxlength="200" rows="3" placeholder="1~2문장 — 고객의 고민에서 시작">${esc(cur.text || '')}</textarea></div>
+      <div class="f"><label for="adti">제목 <small class="meta" id="adtin"></small></label><input id="adti" maxlength="40" value="${esc(cur.title || '')}" placeholder="25자 안팎"></div>
+      <div class="f"><label for="adcta">버튼</label><select id="adcta">${AD_CTA.map(x => `<option ${cur.cta === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
+      ${cur.id ? `<div class="f"><label>상태</label><div class="radios"><label><input type="radio" name="on" value="1" ${cur.on ? 'checked' : ''}> 진행</label><label><input type="radio" name="on" value="0" ${!cur.on ? 'checked' : ''}> 중지</label></div></div>` : ''}
+      <div class="bar"><a class="btn btn-line" href="#/ads/${owner}" style="width:auto">취소</a><button class="btn btn-store" type="submit" style="width:auto">${cur.id ? '저장' : '광고 게시'}</button></div></form>
+      <div><div class="meta" style="margin-bottom:6px">미리보기 — 피드에서 이렇게 보임</div><div id="adpv"></div></div></div></div>` : ''}`;
+  if (!cur) return;
+  let imgUrl = cur.img || '';
+  const val = () => ({ id: cur.id || '', site: $('input[name=site]:checked').value, goal: $('input[name=goal]:checked').value, fmt: $('input[name=fmt]:checked').value, img: imgUrl, text: $('#adtx').value, title: $('#adti').value, cta: $('#adcta').value, ages: $$('input[name=ages]:checked').map(x => x.value), gender: $('input[name=gender]:checked').value, interests: $$('input[name=ints]:checked').map(x => x.value).slice(0, 5), budget: +$('#bud').value || 10000, on: cur.id ? $('input[name=on]:checked').value === '1' : true });
+  const pv = () => { const a = { ...val(), brand }; $('#adpv').innerHTML = adCard(a, true); const t = $('#adti').value.length, x = $('#adtx').value; $('#adtin').textContent = `${t}자${t > 25 ? ' — 25자 안팎으로' : ''}`; const sent = x.split(/[.!?。]\s*|\n/).filter(y => y.trim()).length; $('#adtxn').textContent = `${x.length}자 · ${sent}문장${sent > 2 ? ' — 1~2문장으로' : ''}`; };
+  $('#adf').addEventListener('input', pv); $('#adf').addEventListener('change', pv); pv();
+  $('#adimg').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { const bmp = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = URL.createObjectURL(f); }); if (Math.min(bmp.naturalWidth, bmp.naturalHeight) < 1080) toast(`이미지가 ${bmp.naturalWidth}×${bmp.naturalHeight}px — 한 변 1,080px 이상 권장`); toast('올리는 중…'); imgUrl = await uploadImg(f, 1440); pv(); toast('이미지를 올렸습니다'); } catch (err) { toast(err.message || '이미지를 올리지 못했습니다'); } };
+  $('#adf').onsubmit = async e => { e.preventDefault(); const b = $('#adf button[type=submit]'); b.disabled = true; try { await api('adSave', { token: tok, owner, ad: val() }); toast(cur.id ? '저장했습니다' : '광고를 게시했습니다 — 우리 반 피드에 뜹니다'); go('#/ads/' + owner); } catch (err) { toast(err.message); b.disabled = false; } };
 }
 
 /* ===== 길 찾기 ===== */
@@ -875,6 +980,8 @@ function route() {
   if (h[0] === 'manage') return h[1] ? vStudio(h[1] === 'store' ? 'store' : 'fund', h[1] === 'store' && /^[ab]$/.test(h[2] || '') ? h[2] : '') : vManage();
   if (h[0] === 'admin') return vAdmin();
   if (h[0] === 'practice') return h[1] === 'store' || h[1] === 'fund' ? vStudio(h[1], '', true) : vPractice();
+  if (h[0] === 'feed') return vFeed();
+  if (h[0] === 'ads') return vAds(h[1] === 'team' ? 'team' : h[1] === 'me' ? 'me' : '', h[2] || '');
   if (h[0] === 'gallery') return h[2] && h[3] ? vGalItem(h[1] === 'fund' ? 'fund' : 'store', h[2], decodeURIComponent(h[3])) : vGallery(h[1] === 'fund' ? 'fund' : 'store');
   vHome();
 }
