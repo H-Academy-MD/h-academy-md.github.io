@@ -906,23 +906,30 @@ const adCard = (a, preview) => `<article class="igpost" data-ad="${esc(a.id || '
   <div class="igact" aria-hidden="true">♡ &nbsp;💬 &nbsp;➤</div>
   <p class="igtxt"><b>${esc(a.brand || '')}</b> ${esc(a.text || '기본 문구')}</p></article>`;
 // H-피드 — '오늘의 나(고객 역할)'를 고르면 그 타깃 광고만 보임 · 지인도 입장 없이
+let feedP = {}; // 걸러 보기 조건 — 이 화면에서만(다시 들어오면 늘 '전체'부터)
 async function vFeed() {
-  const P = JSON.parse(ss.get('persona') || '{}'); const fr = isFriend();
+  const P = feedP; const fr = isFriend();
   view.innerHTML = `${feedBar()}<div class="lhead"><div><h1 style="font-size:22px">${fr ? '오늘 볼 광고' : 'H-피드'}</h1><div class="meta">${fr ? 'H-Academy 교육생들이 만든 연습 광고입니다 — 실제 판매 · 결제 없음. 끌리는 광고가 있으면 눌러 보고, 마음에 들면 장바구니 · 알림 신청으로 반응해 주세요.' : '인스타그램 피드처럼 광고만 모아 보는 곳 · 우리 반 + 지인이 봄 · 광고를 누르면 노출 · 클릭 · 전환이 그 광고 주인에게 쌓임'}</div></div></div>
     <div class="card" style="padding:14px 16px;margin-bottom:14px"><b>${fr ? '나에게 맞는 광고만 보기' : '고객 역할로 걸러 보기'}</b> <span class="meta">${fr ? '(선택) 연령 · 성별 · 관심사를 고르면 그 사람에게 보이도록 설정된 광고만 남습니다 — 실제 인스타그램처럼' : '(선택) 고르면 그 타깃으로 설정된 광고만 남음 — 메타 타겟 설정과 같은 원리 · 고객 역할을 바꿔 가며 내 광고가 누구에게 뜨는지 확인'}</span>
       <div class="pgrid"><div class="f" style="margin:0"><label for="pa">연령</label><select id="pa"><option value="">전체</option>${AD_BANDS.map(x => `<option ${P.age === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
       <div class="f" style="margin:0"><label for="pgd">성별</label><select id="pgd"><option value="">전체</option>${['여성', '남성'].map(x => `<option ${P.gender === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
       <div class="f" style="margin:0"><label for="pi">관심사</label><select id="pi"><option value="">전체</option>${AD_INTS.map(x => `<option ${P.interest === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div></div></div>
     <div id="feed" class="igfeed"></div>`;
-  const ch = () => { ss.set('persona', JSON.stringify({ age: $('#pa').value, gender: $('#pgd').value, interest: $('#pi').value })); vFeed(); };
+  const ch = () => { feedP = { age: $('#pa').value, gender: $('#pgd').value, interest: $('#pi').value }; vFeed(); };
   ['#pa', '#pgd', '#pi'].forEach(k => $(k).onchange = ch);
   $('#feed').innerHTML = '<p class="meta">불러오는 중…</p>';
   try {
     const { ads } = await api('adFeed', { ...feedArgs(), persona: P });
     const any = P.age || P.gender || P.interest;
-    if (!ads.length) { $('#feed').innerHTML = `<div class="hint">${any ? '고르신 조건에 맞는 광고가 없습니다. 조건을 \'전체\'로 바꿔 보세요.' : '아직 게재된 광고가 없습니다.'}</div>`; return; }
+    if (!ads.length) {
+      const total = any ? (await api('adFeed', { ...feedArgs(), persona: {} }).catch(() => ({ ads: [] }))).ads.length : 0;
+      $('#feed').innerHTML = total ? `<div class="hint">이 조건(연령 · 성별 · 관심사)으로 설정된 광고는 없습니다 — 전체 광고 ${total}개 · <a href="#" id="pclr">조건 지우고 전체 보기</a></div>`
+        : `<div class="hint">아직 게재된 광고가 없습니다.${fr ? ' 잠시 뒤 다시 들러 주세요.' : ' 광고 관리자에서 광고를 게시하면 여기에 뜹니다(12/10 광고 만들기).'}</div>`;
+      if ($('#pclr')) $('#pclr').onclick = e => { e.preventDefault(); feedP = {}; vFeed(); };
+      return;
+    }
     $('#feed').innerHTML = `<p class="meta" style="margin:0 0 4px">${any ? '조건에 맞는 광고' : '전체 광고'} ${ads.length}개${any ? ` · <a href="#" id="pclr">조건 지우기</a>` : ''}</p>` + ads.map(a => adCard(a)).join('') + `<p class="cap" style="text-align:center">${fr ? '※ 교육용 연습 광고 · 이름 · 연락처는 받지 않습니다' : '※ 내 광고는 노출 · 클릭이 세지지 않음 · 노출 = 화면에 1초 이상 절반 넘게 보였을 때 · 한 사람 하루 한 번'}</p>`;
-    if ($('#pclr')) $('#pclr').onclick = e => { e.preventDefault(); ss.set('persona', '{}'); vFeed(); };
+    if ($('#pclr')) $('#pclr').onclick = e => { e.preventDefault(); feedP = {}; vFeed(); };
     const seen = new Set();
     const io = new IntersectionObserver(es => es.forEach(e => {
       const el = e.target; const id = el.dataset.ad;
