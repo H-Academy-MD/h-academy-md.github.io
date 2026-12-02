@@ -338,3 +338,13 @@ tr.adtop td{border-top:2px solid var(--line)}
 .fsel{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .fsel select{height:38px;padding:0 8px;font-size:13.5px;border:1px solid var(--line);border-radius:999px;background:var(--surface);min-width:0}
 .fsel select.on{border-color:var(--fg);font-weight:700}
+@media (max-width:760px){
+  .hm{gap:18px;padding-block:20px 4px}
+  .hm h1{font-size:28px}
+  .hm-sub{font-size:14.5px;margin-top:8px}
+  .tiles{gap:10px}
+  .tile{min-height:0;padding:18px 20px;border-radius:16px;gap:2px}
+  .tile .tn{font-size:22px}
+  .tile .td{font-size:13.5px}
+  .tile .ta{top:50%;transform:translateY(-50%);right:18px;width:34px;height:34px;font-size:17px}
+}
