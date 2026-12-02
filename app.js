@@ -36,7 +36,7 @@ const EX_STORE = {
   options: [{ name: '첫 판매 가격 · 둘이 쓰는 2개 세트 (30세트 한정)', add: 24000, stock: 30 }, { name: '기본 · 텀블러 1개', add: 0, stock: 90 }, { name: '묶음 · 2개 세트', add: 28000, stock: 25 }, { name: '한정 · 블루 2개 세트 + 빨대', add: 28000, stock: 50 }],
   thumb: 'img/ex/thumb_ex2.jpg', extra: ['img/ex/x1.jpg', 'img/ex/x2.jpg', 'img/ex/x3.jpg', 'img/ex/x4.jpg'],
   // 1~5구간은 두 사이트 공통, 안심 · 행동유도는 H-스토어용(s6 · s7)과 H-펀딩랩용(d6 · d7)을 따로
-  // 사진은 글자 없이 · 문장은 사진 아래 글로(와디즈 스토리 가이드 · 네이버 검색) — 1~5구간은 두 사이트 공통, 안심 · 행동유도만 사이트별
+  // 예시 사진은 글자 없이 · 문장은 사진 아래 글로 — 12/2부터 안내 기준: 핵심 문장(헤드카피)은 사진에 넣어도 되고 같은 내용을 글로도, 가격 · 구성 · 조건은 글로(실제 와디즈 · 스토어 관행 + 와디즈 가이드 절충) · 1~5구간은 두 사이트 공통, 안심 · 행동유도만 사이트별
   detail: SEC7.map((s, i) => ({ sec: s[0], url: 'img/ex/' + (i < 5 ? 'p' + (i + 1) : 'q' + (i + 1)) + '.jpg', alt: TXT7[i], video: i === 3 ? 'img/ex/leak.mp4' : '' })),
   maker: '상품상세 참조', attr: '500ml · 스테인리스 · 4색', kc: 'KC인증 없음', origin: '상품상세 참조', cond: '신상품', adultBuy: '가능', noticeGroup: '주방용품', notice: '상품상세 참조',
   bundle: '가능', shipFee: '무료', island: '설정안함', retFee: 3000, exFee: 6000, asInfo: '상품상세 참조', addonName: '텀블러 세척솔', addonPrice: 2900, review: '텍스트 리뷰 500원', tags: '출근길텀블러, 커플선물, 겨울텀블러', sellerCode: '하루온 키친 · 공급가 12,600', display: '전시중',
@@ -553,7 +553,7 @@ const STORE_SEC = [
     ['optDirect', 'radio', '직접입력형', '고객이 글자를 직접 써넣는 옵션(각인 문구 등)', 0, ['설정함', '설정안함']]]],
   ['img', '상품이미지/동영상', [['thumb', 'image', '대표이미지', '1:1 정사각형 · 권장 1000×1000 · 글자 없이 제품 한 컷 가운데 크게 · 가격 · 할인율 · 배송비 · 홍보 문구 · 로고 · 워터마크 넣지 않기 · 판매 상품과 같은 것만(어기면 네이버쇼핑 검색 노출 제한) · 직접 찍은 사진이나 업체 제공 사진만', 1], ['extra', 'images', '추가이미지(0/9)', '권장 1000×1000 · 최대 9장 · 대표이미지 옆으로 넘겨 보는 사진 — 옵션별 사진(색상 · 구성)과 사용 장면을 한 장씩 · 글자 없이'],
     ['video', 'text', '동영상', '(선택) 유튜브 주소 · 권장 길이 최대 1분 · 상세정보 맨 위에서 재생 — 실제 스마트스토어는 파일을 올리면 10초 GIF가 자동으로 만들어짐'], ['videoTitle', 'longtext', '동영상 타이틀', '동영상을 넣을 때만 · 상품 상세 및 통합 검색 노출 때 쓰는 문구 · 상품과 관련 없는 내용은 판매금지될 수 있음', 0, [20, '']]]],
-  ['detail', '상세설명', [['detail', 'detail7', '상세설명 — 7구간', '구간마다 사진 1장(글자 없이) + 글 — 11/30 기획안의 핵심 문장 · 가격 · 구성 · 배송 조건은 꼭 글로 · 안심 · 행동유도는 H-스토어용(발송 · 교환 · 환불 / 장바구니 담기) · 개인정보(전화번호 · 이메일) · 외부 링크 넣지 않기', 1]]],
+  ['detail', '상세설명', [['detail', 'detail7', '상세설명 — 7구간', '구간마다 사진 1장 + 글 — 핵심 문장(헤드카피)은 사진에 넣어도 됨(같은 문장을 글에도 한 번) · 가격 · 구성 · 배송 · 교환 조건은 꼭 글로 · 안심 · 행동유도는 H-스토어용(발송 · 교환 · 환불 / 장바구니 담기) · 개인정보(전화번호 · 이메일) · 외부 링크 넣지 않기', 1]]],
   ['main', '상품 주요정보', [['_model', 'na', '모델명', '카탈로그 찾기 — 가격비교 상품만'], ['brand', 'text', '브랜드', '조가 정한 브랜드명', 1], ['maker', 'text', '제조사', '모르면 상품상세 참조'], ['attr', 'text', '상품속성', '용량 · 재질 · 색상 — 주요 속성 위주로(많이 고르면 검색 노출이 안 됨)'],
     ['kc', 'radio', 'KC인증', '인증 대상인데 인증 없이 팔면 3년 이하 징역 또는 3천만 원 이하 벌금(전기생활용품안전법) · 대상 여부는 국가기술표준원 · 제품안전정보센터에서 확인 · 어린이제품은 꼭', 0, ['KC인증 있음', 'KC인증 없음']], ['_cert', 'na', '인증정보 · 인증기관 · 인증번호', ''],
     ['origin', 'text', '원산지', '예: 국산 · 중국 · 수입산 — 모르면 상품상세 참조', 1], ['cond', 'radio', '상품상태', '중고 · 리퍼 · 전시 상품은 중고상품으로', 1, ['신상품', '중고상품']],
@@ -576,7 +576,7 @@ const EXTRA_SEC = [
   ['price', '판매가', [['price', 'number', '판매가', '추가 상품 약식 시트의 판매가', 1, null, '약식 시트']]],
   ['opt', '옵션', [['optName', 'text', '옵션명', '구성이 하나면 비워 둠'], ['options', 'options', '옵션값', '구성이 여러 개일 때만 · 옵션가 = 그 구성 가격 − 판매가']]],
   ['img', '상품이미지', [['thumb', 'image', '대표이미지', '1:1 정사각형 · 글자 없이 제품 한 컷 가운데 크게 · 가격 · 홍보 문구 · 로고 · 워터마크 넣지 않기 · 직접 찍은 사진이나 업체 제공 사진만', 1]]],
-  ['detail', '상세설명', [['detail', 'detail3', '상세 이미지 1~3장', '약식 — 후킹은 꼭 · 제품 소개 · 판매 구성은 있으면 · 사진(글자 없이) + 글', 1]]],
+  ['detail', '상세설명', [['detail', 'detail3', '상세 이미지 1~3장', '약식 — 후킹은 꼭 · 제품 소개 · 판매 구성은 있으면 · 사진 + 글(핵심 문장은 사진에 넣어도 됨 · 가격 · 구성은 글로)', 1]]],
   ['ship', '배송', [['shipFee', 'select', '배송비', '손익표 배송비는 판매자 부담이면 무료', 1, ['무료', '유료 3,000원', '조건부 무료']]]],
 ];
 // 와디즈 메이커 스튜디오 '작성 현황' 메뉴 순서(2026-11 확인): 서비스 요금 · 프로젝트 정보 · 스토리 · 리워드 · 정책 · 메이커 정보 → 오픈 예약하기
@@ -603,7 +603,7 @@ const FUND_SEC = [
     ['introPics', 'images', '소개 사진(최대 10장)', '800×480 픽셀 이상 · 리워드 특징이 드러나고 텍스트가 포함되지 않은 이미지 · 프로젝트 맨 위에 가로형으로 보임(1200×675 권장) · 여러 장이면 옆으로 넘겨 봄', 1, null, null, ['introType', '소개 사진']],
     ['introVideo', 'text', '소개 영상 주소', '유튜브 주소(일부 공개도 됨) — 넣으면 상세 맨 위에서 재생 · 가로형 영상', 1, null, null, ['introType', '소개 영상']],
     ['intro', 'longtext', '프로젝트 요약', 'AI가 요약하거나 검색할 때 참고하는 글 · 핵심 단어로 매력적인 요약 메시지를', 1, [100, '요약을 입력해 주세요'], null, ['_storyOpen', true]],
-    ['story', 'detail7', '프로젝트 스토리 — 7구간', '이미지와 텍스트는 따로따로 — 구간마다 사진 1장(글자 없이) + 글 · 이미지 너비 740px 이상 · 움짤 속 글자 최소화 · 도서산간 배송비는 명확하게 · \'100%\' · \'무조건\' 등 금지 표현 주의 · 안심 · 행동유도는 H-펀딩랩용(오픈 후 발송 일정 / 알림 신청)', 1, null, null, ['_storyOpen', true]],
+    ['story', 'detail7', '프로젝트 스토리 — 7구간', '구간마다 사진 1장 + 글 — 와디즈 가이드는 핵심 문구 · 상품 정보를 텍스트로 권장 → 헤드카피는 사진에 넣어도 되지만 같은 내용을 글로도 · 리워드 · 가격 · 배송 조건은 꼭 글로 · 이미지 너비 740px 이상 · 움짤 속 글자는 넣지 않기 · 도서산간 배송비는 명확하게 · \'100%\' · \'무조건\' 등 금지 표현 주의 · 안심 · 행동유도는 H-펀딩랩용(오픈 후 발송 일정 / 알림 신청)', 1, null, null, ['_storyOpen', true]],
     ['openStory', 'openstory', '오픈예정 스토리', '오픈예정 스토리를 통해 사전에 프로젝트 매력을 살려 알림 신청자들을 모아보세요.', 1, null, null, ['_storyOpen', true]],
     ['tags', 'text', '검색용 태그(#)', '프로젝트가 더 잘 검색될 수 있도록 연관성이 높은 태그 · 최대 10개 · 쉼표로 나눔 · 예) 캠핑의자 → 캠핑', 1, null, null, ['_storyOpen', true]]]],
   ['reward', '리워드', [['rewards', 'rewards', '리워드', '판매 구성표 4단계 = 리워드 4개 · 단계 · 구성 · 가격 · 수량을 표와 같은 숫자로', 1, null, '판매 구성표']]],
@@ -649,7 +649,7 @@ function fieldHtml(f) {
     case 'detail7': {
       const D = type === 'detail3' ? SEC3 : SEC7; const nReq = type === 'detail3' ? 1 : 5;
       const list = v && v.length ? v : D.map(s => ({ sec: s[0], url: '', alt: '' }));
-      return `<div class="hint">${esc(help)}</div>${list.map((x, i) => `<div class="uprow">${x.url ? img(x.url, x.sec, 'upth upimg') : `<div class="upth">${i + 1}</div>`}<div class="f" style="flex:1;min-width:0"><label>${i + 1}. ${esc(x.sec)}${i < nReq ? '<span class="req">*</span>' : ''}${x.sec === '판매 구성' ? `<span class="from ${curSite === 'store' ? 'st' : ''}">판매 구성표</span>` : ''}</label><input type="file" accept="image/*" data-d7="${k}" data-n="${D.length}" data-i="${i}" data-w="860"><textarea data-d7alt="${k}" data-n="${D.length}" data-i="${i}" rows="2" style="min-height:0" placeholder="이 구간의 글 — 첫 줄 = 핵심 문장(굵게) · 둘째 줄부터 설명">${esc(x.alt || '')}</textarea><input data-d7vid="${k}" data-n="${D.length}" data-i="${i}" placeholder="(선택) 유튜브 주소 — 넣으면 글 아래에 영상이 붙음" value="${esc(x.video || '')}"><div class="help">${esc((D[i] || [])[1] || '')}</div></div></div>`).join('')}<div class="help">사진에는 글자를 넣지 않음 · 가로폭은 모두 같게 · 직접 찍은 사진이나 업체 제공 사진만 · 문장은 위 글 칸에(사진 아래에 글로 보임) · 움직이는 GIF는 2MB까지 — 사용 방법 · 동작을 보여 줄 때만, 속에 글자 없이 · 영상은 유튜브에 올리고(일부 공개 가능) 주소만</div>`;
+      return `<div class="hint">${esc(help)}</div>${list.map((x, i) => `<div class="uprow">${x.url ? img(x.url, x.sec, 'upth upimg') : `<div class="upth">${i + 1}</div>`}<div class="f" style="flex:1;min-width:0"><label>${i + 1}. ${esc(x.sec)}${i < nReq ? '<span class="req">*</span>' : ''}${x.sec === '판매 구성' ? `<span class="from ${curSite === 'store' ? 'st' : ''}">판매 구성표</span>` : ''}</label><input type="file" accept="image/*" data-d7="${k}" data-n="${D.length}" data-i="${i}" data-w="860"><textarea data-d7alt="${k}" data-n="${D.length}" data-i="${i}" rows="2" style="min-height:0" placeholder="이 구간의 글 — 첫 줄 = 핵심 문장(굵게) · 둘째 줄부터 설명">${esc(x.alt || '')}</textarea><input data-d7vid="${k}" data-n="${D.length}" data-i="${i}" placeholder="(선택) 유튜브 주소 — 넣으면 글 아래에 영상이 붙음" value="${esc(x.video || '')}"><div class="help">${esc((D[i] || [])[1] || '')}</div></div></div>`).join('')}<div class="help">핵심 문장 1~2개는 사진에 넣어도 됨(휴대폰에서 읽히는 크기로 · 같은 내용을 위 글 칸에도) · 가격 · 구성 · 배송 · 교환 · 리워드 조건은 글로 · 사진 속 문구도 광고 — 과장 · 허위 금지(표시광고법) · 가로폭은 모두 같게 · 직접 찍은 사진이나 업체 제공 사진만 · 문장은 위 글 칸에(사진 아래에 글로 보임) · 움직이는 GIF는 2MB까지 — 사용 방법 · 동작을 보여 줄 때만, 속에 글자 없이 · 영상은 유튜브에 올리고(일부 공개 가능) 주소만</div>`;
     }
     case 'options': {
       const L = v && v.length ? v : [{ name: '', add: 0, stock: 0 }];
