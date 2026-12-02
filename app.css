@@ -332,3 +332,9 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
 tr.adtop td{border-top:2px solid var(--line)}
 @media (max-width:600px){.goals{grid-template-columns:1fr 1fr}}
 .toast{pointer-events:none}
+
+.fbar{position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0 10px;margin-bottom:6px;display:flex;flex-direction:column;gap:6px}
+.fbl{font-size:13px;font-weight:700;color:var(--sub)}
+.fsel{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.fsel select{height:38px;padding:0 8px;font-size:13.5px;border:1px solid var(--line);border-radius:999px;background:var(--surface);min-width:0}
+.fsel select.on{border-color:var(--fg);font-weight:700}

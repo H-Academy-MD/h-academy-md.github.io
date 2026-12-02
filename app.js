@@ -912,11 +912,11 @@ const exAdFits = P => { const B = { '18~24': [18, 24], '25~34': [25, 34], '35~44
 let feedP = {}; // 걸러 보기 조건 — 이 화면에서만(다시 들어오면 늘 '전체'부터)
 async function vFeed() {
   const P = feedP; const fr = isFriend();
-  view.innerHTML = `${feedBar()}<div class="lhead"><div><h1 style="font-size:22px">${fr ? '오늘 볼 광고' : 'H-피드'}</h1><div class="meta">${fr ? 'H-Academy 교육생들이 만든 연습 광고입니다 — 실제 판매 · 결제 없음. 끌리는 광고가 있으면 눌러 보고, 마음에 들면 장바구니 · 알림 신청으로 반응해 주세요.' : '인스타그램 피드처럼 광고만 모아 보는 곳 · 우리 반 + 지인이 봄 · 광고를 누르면 노출 · 클릭 · 전환이 그 광고 주인에게 쌓임'}</div></div></div>
-    <div class="card" style="padding:14px 16px;margin-bottom:14px"><b>${fr ? '나에게 맞는 광고만 보기' : '고객 역할로 걸러 보기'}</b> <span class="meta">${fr ? '(선택) 연령 · 성별 · 관심사를 고르면 그 사람에게 보이도록 설정된 광고만 남습니다 — 실제 인스타그램처럼' : '(선택) 고르면 그 타깃으로 설정된 광고만 남음 — 메타 타겟 설정과 같은 원리 · 고객 역할을 바꿔 가며 내 광고가 누구에게 뜨는지 확인'}</span>
-      <div class="pgrid"><div class="f" style="margin:0"><label for="pa">연령</label><select id="pa"><option value="">전체</option>${AD_BANDS.map(x => `<option ${P.age === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
-      <div class="f" style="margin:0"><label for="pgd">성별</label><select id="pgd"><option value="">전체</option>${['여성', '남성'].map(x => `<option ${P.gender === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
-      <div class="f" style="margin:0"><label for="pi">관심사</label><select id="pi"><option value="">전체</option>${AD_INTS.map(x => `<option ${P.interest === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div></div></div>
+  view.innerHTML = `${feedBar()}<div class="lhead"><div><h1 style="font-size:22px">${fr ? '오늘 볼 광고' : 'H-피드'}</h1><div class="meta">${fr ? 'H-Academy 교육생들의 연습 광고(실제 판매 · 결제 없음) — 끌리면 눌러 보고 장바구니 · 알림 신청으로 반응해 주세요' : '광고만 모아 보는 피드 · 우리 반 + 지인 · 고르면 그 타깃 광고만 남음(메타 타겟 원리)'}</div></div></div>
+    <div class="fbar"><span class="fbl">${fr ? '나에게 맞는 광고만' : '고객 역할로 걸러 보기'}</span>
+      <div class="fsel"><select id="pa" aria-label="연령" class="${P.age ? 'on' : ''}"><option value="">연령</option>${AD_BANDS.map(x => `<option value="${x}" ${P.age === x ? 'selected' : ''}>${x === '65+' ? '65세 이상' : x + '세'}</option>`).join('')}</select>
+      <select id="pgd" aria-label="성별" class="${P.gender ? 'on' : ''}"><option value="">성별</option>${['여성', '남성'].map(x => `<option ${P.gender === x ? 'selected' : ''}>${x}</option>`).join('')}</select>
+      <select id="pi" aria-label="관심사" class="${P.interest ? 'on' : ''}"><option value="">관심사</option>${AD_INTS.map(x => `<option ${P.interest === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div></div>
     <div id="feed" class="igfeed"></div>`;
   const ch = () => { feedP = { age: $('#pa').value, gender: $('#pgd').value, interest: $('#pi').value }; vFeed(); };
   ['#pa', '#pgd', '#pi'].forEach(k => $(k).onchange = ch);
