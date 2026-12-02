@@ -6,6 +6,8 @@
  *       2) 배포 > 새 배포 > 유형: 웹 앱 / 실행: 나 / 액세스: 모든 사용자 > 배포
  *       3) 나온 웹 앱 URL 을 Claude 에게 알려 주기(사이트 config.js 에 넣음)
  * 비밀번호는 시트 '설정' 탭에서 바꿀 수 있음(코드에는 비밀번호가 없음).
+ *   CLASS_PW = 반 비밀번호(개인 연습 칸을 처음 만들 때만) · ADMIN_PW = 강사 · TEAM_PW_1 ~ TEAM_PW_9 = 조 비밀번호(조 등록)
+ * 이 버전으로 바꾼 뒤 setup 을 한 번 더 실행하면 TEAM_PW 칸과 '개인' 탭이 생김(이미 있는 값은 그대로).
  */
 
 const MAIN = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
@@ -18,6 +20,7 @@ const SHEETS = {
   alarm: ['알림신청', ['시각', '조', '이름(별명)', '관심 리워드', '채널']],
   cart: ['장바구니', ['시각', '조', '옵션', '수량', '추가상품', '채널']],
   log: ['기록', ['시각', '종류', '조', '내용']],
+  person: ['개인', ['조', '이름', '번호(암호화)', 'H-스토어 연습본', 'H-펀딩랩 연습본', '수정 시각', '만든 시각']],
 };
 
 /* ---------- 처음 한 번 실행 ---------- */
@@ -30,12 +33,12 @@ function setup() {
   });
   const set = ss.getSheetByName('설정');
   const want = [
-    ['CLASS_PW', '', '우리 반 비밀번호 — 상품관리 입장 (여기에 직접 입력)'],
+    ['CLASS_PW', '', '우리 반 비밀번호 — 개인 연습 칸을 처음 만들 때만 (여기에 직접 입력)'],
     ['ADMIN_PW', '', '강사 비밀번호 — 관리자 메뉴 (여기에 직접 입력 · 반 비밀번호와 다르게)'],
     ['DRIVE_FOLDER_ID', '', 'setup 이 자동으로 채움 — 상세 이미지 저장 폴더'],
     ['STORE_OPEN', 'Y', 'H-스토어 등록 열기(Y/N)'],
     ['FUND_OPEN', 'Y', 'H-펀딩랩 등록 열기(Y/N)'],
-  ];
+  ].concat(MAIN.map(t => ['TEAM_PW_' + t, '', t + '조 비밀번호 — 조 등록 입장 (조마다 다르게 · 여기에 직접 입력)']));
   const have = set.getDataRange().getValues().map(r => r[0]);
   want.forEach(r => { if (have.indexOf(r[0]) < 0) set.appendRow(r); });
   if (!cfg_('DRIVE_FOLDER_ID')) {
@@ -74,16 +77,21 @@ function route_(p) {
     return { ok: true, count: count_('alarm', team_(p.team)) };
   }
   if (a === 'cart') { add_('cart', [now_(), team_(p.team), clip_(p.option, 60), Math.max(1, Math.min(99, +p.qty || 1)), clip_(p.addon, 40), ch_(p.ch)]); return { ok: true }; }
-  // 수강생 (반 비밀번호)
-  if (a === 'login') return login_(p.pw, 'CLASS_PW', 'c');
-  if (a === 'load') { need_(p.token, 'c'); return { ok: true, row: rowOf_(ts_(p.team, p.site), site_(p.site)) }; }
-  if (a === 'mine') { need_(p.token, 'c'); return { ok: true, mine: mine_(team_(p.team)) }; }
-  if (a === 'save') { need_(p.token, 'c'); return save_(ts_(p.team, p.site), site_(p.site), p.data, false); }
-  if (a === 'submit') { need_(p.token, 'c'); return save_(ts_(p.team, p.site), site_(p.site), p.data, true); }
-  if (a === 'upload') { need_(p.token, 'c'); return upload_(team_(p.team), p.name, p.mime, p.b64); }
+  // 조 등록 (조 비밀번호) — 자기 조 칸(+ 추가 상품)만
+  if (a === 'teamLogin') return teamLogin_(p.team, p.pw);
+  if (a === 'load') { canTeam_(p.token, ts_(p.team, p.site)); return { ok: true, row: rowOf_(p.team, site_(p.site)) }; }
+  if (a === 'mine') { canTeam_(p.token, team_(p.team)); return { ok: true, mine: mine_(p.team) }; }
+  if (a === 'save') { canTeam_(p.token, ts_(p.team, p.site)); return save_(p.team, site_(p.site), p.data, false); }
+  if (a === 'submit') { canTeam_(p.token, ts_(p.team, p.site)); return save_(p.team, site_(p.site), p.data, true); }
+  if (a === 'peers') { canTeam_(p.token, team_(p.team)); return { ok: true, peers: peers_(p.team, p.site ? site_(p.site) : '') }; }
+  if (a === 'upload') { const k = tok_(p.token); if (k.indexOf('p:') === 0) return upload_(k.slice(2).replace('|', '_'), p.name, p.mime, p.b64); canTeam_(p.token, team_(p.team)); return upload_(p.team + '조', p.name, p.mime, p.b64); }
+  // 개인 연습 (조 + 이름 + 본인 번호 4자리 · 처음 만들 때만 반 비밀번호) — 항상 비공개
+  if (a === 'meLogin') return meLogin_(p.team, p.name, p.pin, p.pw);
+  if (a === 'meLoad') { const me = me_(p.token); return { ok: true, me: { team: me.team, name: me.name }, draft: personDraft_(me, site_(p.site)) }; }
+  if (a === 'meSave') return personSave_(me_(p.token), site_(p.site), p.data);
   // 강사 (강사 비밀번호)
   if (a === 'adminLogin') return login_(p.pw, 'ADMIN_PW', 'a');
-  if (a === 'adminList') { need_(p.token, 'a'); return { ok: true, rows: adminRows_(), stats: stats_() }; }
+  if (a === 'adminList') { need_(p.token, 'a'); return { ok: true, rows: adminRows_(), stats: stats_(), persons: personsAll_() }; }
   if (a === 'adminSet') { need_(p.token, 'a'); return adminSet_(ts_(p.team, p.site), site_(p.site), p.status, p.note); }
   if (a === 'ping') return { ok: true, time: now_() };
   throw new Error('알 수 없는 요청');
@@ -105,6 +113,86 @@ function login_(pw, key, kind) {
   cache.put('tok_' + token, kind, 21600); // 6시간
   return { ok: true, token: token };
 }
+function tok_(token) { return String((token && CacheService.getScriptCache().get('tok_' + token)) || ''); }
+function teamLogin_(team, pw) {
+  team = String(team || ''); if (MAIN.indexOf(team) < 0) throw new Error('조를 골라 주세요');
+  const cache = CacheService.getScriptCache(); const fk = 'fail_t' + team;
+  const fails = +(cache.get(fk) || 0);
+  if (fails >= 10) throw new Error('비밀번호를 여러 번 틀려 5분 동안 막혔습니다');
+  const right = String(cfg_('TEAM_PW_' + team) || '');
+  if (!right) throw new Error(team + '조 비밀번호가 아직 설정 탭에 없습니다 — 강사에게 알려 주세요');
+  if (!pw || String(pw) !== right) { cache.put(fk, String(fails + 1), 300); Utilities.sleep(800); throw new Error('조 비밀번호가 맞지 않습니다'); }
+  const token = Utilities.getUuid(); cache.put('tok_' + token, 't:' + team, 21600);
+  return { ok: true, token: token, team: team };
+}
+// 조 칸 권한: 강사는 모든 조 · 조 입장권은 자기 조(1)와 그 조 추가 상품(1a · 1b)만
+function canTeam_(token, team) {
+  const k = tok_(token);
+  if (k === 'a') return;
+  if (k.indexOf('t:') === 0 && (team === k.slice(2) || team === k.slice(2) + 'a' || team === k.slice(2) + 'b')) return;
+  if (k.indexOf('t:') === 0 || k.indexOf('p:') === 0) throw new Error('우리 조 칸만 열 수 있습니다');
+  throw new Error('다시 입장해 주세요');
+}
+/* ---------- 개인 연습 ---------- */
+function pname_(n) { n = String(n || '').replace(/\s+/g, '').slice(0, 10); if (n.length < 2) throw new Error('이름을 2글자 이상 써 주세요'); return n; }
+function hash_(team, name, pin) { return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, 'h-academy|' + team + '|' + name + '|' + pin, Utilities.Charset.UTF_8)); }
+function personRow_(team, name) { const v = sh_('person').getDataRange().getValues(); for (let i = 1; i < v.length; i++) if (String(v[i][0]) === team && String(v[i][1]) === name) return i + 1; return 0; }
+function meLogin_(team, name, pin, pw) {
+  team = String(team || ''); if (MAIN.indexOf(team) < 0) throw new Error('조를 골라 주세요');
+  name = pname_(name); pin = String(pin || '');
+  if (!/^\d{4}$/.test(pin)) throw new Error('본인 번호는 숫자 4자리입니다');
+  const cache = CacheService.getScriptCache(); const fk = 'fail_p' + team + name;
+  const fails = +(cache.get(fk) || 0);
+  if (fails >= 5) throw new Error('번호를 여러 번 틀려 5분 동안 막혔습니다');
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  let isNew = false;
+  try {
+    let i = personRow_(team, name);
+    const saved = i ? String(sh_('person').getRange(i, 3).getValue() || '') : '';
+    if (saved) {
+      if (saved !== hash_(team, name, pin)) { cache.put(fk, String(fails + 1), 300); Utilities.sleep(800); throw new Error('본인 번호가 맞지 않습니다 — 잊었으면 강사에게(시트 개인 탭에서 번호 칸을 지우면 새로 정함)'); }
+    } else {
+      const cpw = String(cfg_('CLASS_PW') || '');
+      if (!cpw || String(pw || '') !== cpw) { cache.put(fk, String(fails + 1), 300); throw new Error(i ? '번호를 새로 정합니다 — 반 비밀번호도 함께 넣어 주세요' : '처음이면 반 비밀번호도 함께 넣어 주세요'); }
+      if (!i) { sh_('person').appendRow([team, name, hash_(team, name, pin), '', '', '', now_()]); i = sh_('person').getLastRow(); }
+      else sh_('person').getRange(i, 3).setValue(hash_(team, name, pin));
+      isNew = true; add_('log', [now_(), '개인 칸 만듦', team, name]);
+    }
+  } finally { lock.releaseLock(); }
+  const token = Utilities.getUuid(); cache.put('tok_' + token, 'p:' + team + '|' + name, 21600);
+  return { ok: true, token: token, team: team, name: name, isNew: isNew };
+}
+function me_(token) {
+  const k = tok_(token); if (k.indexOf('p:') !== 0) throw new Error('다시 입장해 주세요');
+  const [team, name] = k.slice(2).split('|'); return { team: team, name: name };
+}
+function personDraft_(me, site) {
+  const i = personRow_(me.team, me.name); if (!i) throw new Error('다시 입장해 주세요');
+  return parse_(sh_('person').getRange(i, site === 'store' ? 4 : 5).getValue());
+}
+function personSave_(me, site, data) {
+  const s = JSON.stringify(data || {});
+  if (s.length > 45000) throw new Error('내용이 너무 깁니다(이미지는 업로드로 올려 주세요)');
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const i = personRow_(me.team, me.name); if (!i) throw new Error('다시 입장해 주세요');
+    sh_('person').getRange(i, site === 'store' ? 4 : 5).setValue(s);
+    sh_('person').getRange(i, 6).setValue(now_());
+    return { ok: true };
+  } finally { lock.releaseLock(); }
+}
+// 조원 연습본 — 조 입장권(자기 조) · 강사만. site 를 주면 작성본까지
+function peers_(team, site) {
+  const v = sh_('person').getDataRange().getValues(); const out = [];
+  for (let i = 1; i < v.length; i++) {
+    if (String(v[i][0]) !== team) continue;
+    const o = { team: team, name: String(v[i][1]), store: !!v[i][3], fund: !!v[i][4], updated: v[i][5] ? String(v[i][5]) : '' };
+    if (site) o.draft = parse_(v[i][site === 'store' ? 3 : 4]);
+    out.push(o);
+  }
+  return out;
+}
+function personsAll_() { const v = sh_('person').getDataRange().getValues(); return v.slice(1).map(r => ({ team: String(r[0]), name: String(r[1]), store: !!r[3], fund: !!r[4], updated: r[5] ? String(r[5]) : '' })); }
 function need_(token, kind) {
   const k = token && CacheService.getScriptCache().get('tok_' + token);
   if (!k || (kind === 'a' && k !== 'a')) throw new Error('다시 입장해 주세요');
@@ -112,7 +200,11 @@ function need_(token, kind) {
 }
 
 /* ---------- 상품 ---------- */
-function sh_(k) { return SpreadsheetApp.getActive().getSheetByName(SHEETS[k][0]); }
+function sh_(k) {
+  const ss = SpreadsheetApp.getActive(); let sh = ss.getSheetByName(SHEETS[k][0]);
+  if (!sh) { sh = ss.insertSheet(SHEETS[k][0]); sh.appendRow(SHEETS[k][1]); sh.setFrozenRows(1); sh.getRange(1, 1, 1, SHEETS[k][1].length).setFontWeight('bold'); }
+  return sh;
+}
 function rows_() { return sh_('item').getDataRange().getValues(); }
 function rowIdx_(team, site) {
   const v = rows_();
@@ -180,7 +272,7 @@ function upload_(team, name, mime, b64) {
   if (!/^image\/(jpeg|png|webp|gif)$/.test(mime || '')) throw new Error('이미지 파일만 올릴 수 있습니다');
   if (b64.length > 6 * 1024 * 1024) throw new Error('이미지가 너무 큽니다');
   const folder = DriveApp.getFolderById(cfg_('DRIVE_FOLDER_ID'));
-  const blob = Utilities.newBlob(Utilities.base64Decode(b64), mime, team + '조_' + Date.now() + '_' + clip_(name, 40));
+  const blob = Utilities.newBlob(Utilities.base64Decode(b64), mime, team + '_' + Date.now() + '_' + clip_(name, 40));
   const f = folder.createFile(blob);
   f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
   add_('log', [now_(), '이미지', team, f.getName()]);
