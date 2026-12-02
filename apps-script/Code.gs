@@ -22,8 +22,8 @@ const SHEETS = {
   log: ['기록', ['시각', '종류', '조', '내용']],
   person: ['개인', ['조', '이름', '번호(암호화)', 'H-스토어 연습본', 'H-펀딩랩 연습본', '수정 시각', '만든 시각', 'H-스토어 갤러리본', 'H-펀딩랩 갤러리본']],
   preact: ['개인반응', ['시각', '조', '이름', '사이트', '종류', '누가']],
-  ad: ['광고', ['광고 ID', '만든 시각', '주인', '사이트', '목표', '형식', '이미지', '메인 문구', '제목', '버튼', '연령', '성별', '관심사', '일 예산(가상)', '상태', '수정 시각']],
-  adlog: ['광고기록', ['시각', '광고 ID', '종류', '누가']],
+  ad: ['광고', ['광고 ID', '만든 시각', '주인', '사이트', '캠페인 목표', '형식', '이미지', '기본 문구', '제목', '행동 유도', '연령(최소-최대)', '성별', '상세 타겟팅', '일일 예산(가상)', '상태', '수정 시각', '기타(이름 · 설명 · 일정)']],
+  adlog: ['광고기록', ['시각', '광고 ID', '종류', '누가(f: = 지인)', '데려온 사람']],
   pscore: ['개인평가', ['시각', '조', '이름', '사이트', '평가자', '상품 이해도 · USP(50)', '기획력 · 흐름(20)', '콘텐츠 · 메시지(10)', '가독성(10)', '구매전환 · 완성도(10)', '합계', '한 줄 의견']],
 };
 
@@ -101,10 +101,13 @@ function route_(p) {
   if (a === 'gReact') return galleryReact_(viewer_(p.token), site_(p.site), team_(p.team), pname_(p.name), p.kind);
   if (a === 'gScore') return galleryScore_(viewer_(p.token), site_(p.site), team_(p.team), pname_(p.name), p.scores, p.memo);
   // 광고 연습(메타 시뮬레이션) — 실제 집행 없음 · 우리 반 피드에서만
-  if (a === 'adMine') return { ok: true, ads: adMine_(adOwner_(p.token, p.owner)) };
+  if (a === 'adMine') { const ow = adOwner_(p.token, p.owner); return { ok: true, ads: adMine_(ow), brought: adBrought_(ow), owner: ow }; }
   if (a === 'adSave') return adSave_(adOwner_(p.token, p.owner), p.ad);
-  if (a === 'adFeed') return { ok: true, ads: adFeed_(viewer_(p.token), p.persona || {}) };
-  if (a === 'adEvent') return adEvent_(viewer_(p.token), p.id, p.kind);
+  // 피드는 지인도 봄(입장 없이 · 브라우저 표시로 중복 막음) — 광고로 들어온 사람만 개인 페이지(랜딩)를 봄
+  if (a === 'adFeed') return { ok: true, ads: adFeed_(viewerAny_(p.token, p.anon), p.persona || {}) };
+  if (a === 'adEvent') return adEvent_(viewerAny_(p.token, p.anon), p.id, p.kind, p.by);
+  if (a === 'adLanding') return adLanding_(viewerAny_(p.token, p.anon), p.id);
+  if (a === 'lpReact') return lpReact_(viewerAny_(p.token, p.anon), p.id, p.kind);
   // 강사 (강사 비밀번호)
   if (a === 'adminLogin') return login_(p.pw, 'ADMIN_PW', 'a');
   if (a === 'adminList') { need_(p.token, 'a'); return { ok: true, rows: adminRows_(), stats: stats_(), persons: personsAll_(), ads: adAll_() }; }
@@ -221,6 +224,11 @@ function personPublish_(me, site, on) {
   } finally { lock.releaseLock(); }
 }
 // 갤러리 보는 사람 — 조 · 개인 · 강사 입장권 누구나. 누가 눌렀는지는 '3|홍길동' · '3조' · '강사'
+function viewerAny_(token, anon) {
+  if (token && tok_(token)) return viewer_(token);
+  anon = String(anon || ''); if (!/^[a-z0-9]{8,24}$/.test(anon)) throw new Error('브라우저 표시를 만들지 못했습니다 — 새로고침해 주세요');
+  return 'f:' + anon;
+}
 function viewer_(token) {
   const k = tok_(token);
   if (k === 'a') return '강사';
@@ -286,25 +294,39 @@ function adOwner_(token, want) {
   throw new Error('다시 입장해 주세요');
 }
 function adRows_() { return sh_('ad').getDataRange().getValues().slice(1); }
-function adObj_(r) { return { id: String(r[0]), created: String(r[1]), owner: String(r[2]), site: r[3], goal: r[4], fmt: r[5], img: r[6], text: r[7], title: r[8], cta: r[9], ages: String(r[10] || '').split(',').filter(String), gender: r[11] || '전체', interests: String(r[12] || '').split(',').filter(String), budget: +r[13] || 0, on: r[14] === '진행', updated: String(r[15] || '') }; }
+function adObj_(r) {
+  const x = parse_(r[16]) || {}; const ag = String(r[10] || '18-65').split('-');
+  return { id: String(r[0]), created: String(r[1]), owner: String(r[2]), site: r[3], goal: r[4], fmt: r[5], img: r[6], text: r[7], title: r[8], cta: r[9], ageMin: +ag[0] || 18, ageMax: +ag[1] || 65, gender: r[11] || '전체', interests: String(r[12] || '').split(',').filter(String), budget: +r[13] || 0, on: r[14] === '진행', updated: String(r[15] || ''),
+    campaign: x.campaign || '', adset: x.adset || '', adname: x.adname || '', desc: x.desc || '', start: x.start || '', end: x.end || '', placement: x.placement || 'Advantage+' };
+}
+// 광고별 집계 — 반 친구(입장권) / 지인(f:) 나눠서 · 지인을 데려온 사람별 수
 function adStatsAll_() {
-  const m = {}; const day = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
-  sh_('adlog').getDataRange().getValues().slice(1).forEach(r => { const id = String(r[1]); const o = m[id] = m[id] || { imp: 0, click: 0, conv: 0, today: 0 }; const k = String(r[2]); if (k === 'imp') { o.imp++; if (String(r[0]).slice(0, 10) === day) o.today++; } else if (k === 'click') o.click++; else if (k === 'conv') o.conv++; });
+  const m = {}; const day = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd'); const brought = {};
+  sh_('adlog').getDataRange().getValues().slice(1).forEach(r => {
+    const id = String(r[1]); const o = m[id] = m[id] || { imp: 0, click: 0, conv: 0, fimp: 0, fclick: 0, fconv: 0, today: 0 }; const k = String(r[2]); const f = String(r[3]).indexOf('f:') === 0;
+    if (k === 'imp') { o.imp++; if (f) o.fimp++; if (String(r[0]).slice(0, 10) === day) o.today++; } else if (k === 'click') { o.click++; if (f) o.fclick++; } else if (k === 'conv') { o.conv++; if (f) o.fconv++; }
+    if (f && r[4]) { const b = String(r[4]); (brought[b] = brought[b] || {})[String(r[3])] = 1; }
+  });
   Object.values(m).forEach(o => { o.cost = Math.round(o.imp * AD_CPM / 1000); });
+  m._brought = {}; Object.keys(brought).forEach(b => { m._brought[b] = Object.keys(brought[b]).length; });
   return m;
 }
-function adMine_(owner) { const st = adStatsAll_(); return adRows_().filter(r => String(r[2]) === owner).map(r => { const a = adObj_(r); a.stats = st[a.id] || { imp: 0, click: 0, conv: 0, cost: 0, today: 0 }; return a; }); }
-function adAll_() { const st = adStatsAll_(); return adRows_().map(r => { const a = adObj_(r); a.stats = st[a.id] || { imp: 0, click: 0, conv: 0, cost: 0, today: 0 }; return a; }); }
+const AD_ZERO = { imp: 0, click: 0, conv: 0, fimp: 0, fclick: 0, fconv: 0, cost: 0, today: 0 };
+function adMine_(owner) { const st = adStatsAll_(); return adRows_().filter(r => String(r[2]) === owner).map(r => { const a = adObj_(r); a.stats = st[a.id] || AD_ZERO; return a; }); }
+function adAll_() { const st = adStatsAll_(); return adRows_().map(r => { const a = adObj_(r); a.stats = st[a.id] || AD_ZERO; a.brought = (st._brought || {})[a.owner] || 0; return a; }); }
+function adBrought_(owner) { return (adStatsAll_()._brought || {})[owner] || 0; }
+const AD_GOALS = ['인지도', '트래픽', '판매'];
 function adSave_(owner, ad) {
   ad = ad || {};
   const site = site_(ad.site); const fmt = ad.fmt === '4:5' ? '4:5' : '1:1';
-  const img = String(ad.img || ''); if (!/^https:\/\/lh3\.googleusercontent\.com\/d\/[\w-]+$/.test(img)) throw new Error('광고 이미지를 올려 주세요');
-  const text = clip_(ad.text, 200).trim(), title = clip_(ad.title, 40).trim();
-  if (!text) throw new Error('메인 문구를 써 주세요'); if (!title) throw new Error('제목을 써 주세요');
-  const ages = (ad.ages || []).map(String).filter(x => ['18~24', '25~34', '35~44', '45~54', '55+'].indexOf(x) >= 0);
-  const ints = (ad.interests || []).map(x => clip_(x, 10)).slice(0, 5);
-  const row = [ad.id || '', '', owner, site, ad.goal === '트래픽' ? '트래픽' : '전환', fmt, img, text, title, clip_(ad.cta, 10) || '더 알아보기', ages.join(','), ['여성', '남성'].indexOf(ad.gender) >= 0 ? ad.gender : '전체', ints.join(','), Math.max(1000, Math.min(1000000, Math.round(+ad.budget || 10000))), ad.on === false ? '중지' : '진행', now_()];
-  // 연결 페이지 확인 — 개인은 그 사이트 갤러리에 올려 둔 페이지, 조는 강사가 공개한 조 상품
+  const img = String(ad.img || ''); if (!/^https:\/\/lh3\.googleusercontent\.com\/d\/[\w-]+$/.test(img)) throw new Error('미디어(이미지)를 올려 주세요');
+  const text = clip_(ad.text, 300).trim(), title = clip_(ad.title, 40).trim();
+  if (!text) throw new Error('기본 문구를 써 주세요'); if (!title) throw new Error('제목을 써 주세요');
+  let aMin = Math.max(18, Math.min(65, Math.round(+ad.ageMin || 18))), aMax = Math.max(18, Math.min(65, Math.round(+ad.ageMax || 65))); if (aMin > aMax) { const t = aMin; aMin = aMax; aMax = t; }
+  const ints = (ad.interests || []).map(x => clip_(x, 12)).slice(0, 5);
+  const ex = { campaign: clip_(ad.campaign, 40), adset: clip_(ad.adset, 40), adname: clip_(ad.adname, 40), desc: clip_(ad.desc, 60), start: /^\d{4}-\d{2}-\d{2}$/.test(ad.start || '') ? ad.start : '', end: /^\d{4}-\d{2}-\d{2}$/.test(ad.end || '') ? ad.end : '', placement: ad.placement === '수동' ? '수동' : 'Advantage+' };
+  const row = [ad.id || '', '', owner, site, AD_GOALS.indexOf(ad.goal) >= 0 ? ad.goal : '판매', fmt, img, text, title, clip_(ad.cta, 12) || '더 알아보기', aMin + '-' + aMax, ['여성', '남성'].indexOf(ad.gender) >= 0 ? ad.gender : '전체', ints.join(','), Math.max(1000, Math.min(1000000, Math.round(+ad.budget || 10000))), ad.on === false ? '중지' : '진행', now_(), JSON.stringify(ex)];
+  // 웹사이트 URL(랜딩) 확인 — 개인은 그 사이트 갤러리에 올려 둔 페이지, 조는 강사가 공개한 조 상품
   if (owner.indexOf('|') > 0) { const [t, n] = owner.split('|'); const i = personRow_(t, n); if (!i || !sh_('person').getRange(i, site === 'store' ? 8 : 9).getValue()) throw new Error('먼저 내 ' + (site === 'store' ? 'H-스토어' : 'H-펀딩랩') + ' 페이지를 연습 갤러리에 올려 주세요(광고를 누르면 그 페이지로 감)'); }
   else if (!rowOf_(owner, site).pub) throw new Error('우리 조 ' + (site === 'store' ? 'H-스토어' : 'H-펀딩랩') + ' 상품이 아직 공개 전입니다(광고를 누르면 그 페이지로 감)');
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
@@ -317,25 +339,26 @@ function adSave_(owner, ad) {
     return { ok: true, id: row[0] };
   } finally { lock.releaseLock(); }
 }
-// 피드 — 진행 중 · 오늘 예산이 남은 광고 중 '오늘의 나(고객 역할)' 타깃에 맞는 것만 · 예산이 클수록 앞에 올 확률이 높음
+const AGE_BANDS = { '18~24': [18, 24], '25~34': [25, 34], '35~44': [35, 44], '45~54': [45, 54], '55~64': [55, 64], '65+': [65, 65] };
+// 피드 — 진행 중 · 일정 안 · 오늘 예산이 남은 광고 중 '오늘의 나(고객 역할)'에 맞는 것만 · 예산이 클수록 앞에 올 확률이 높음
 function adFeed_(viewer, persona) {
-  const st = adStatsAll_(); const out = [];
+  const st = adStatsAll_(); const out = []; const day = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
+  const band = AGE_BANDS[persona.age];
   adRows_().forEach(r => {
     const a = adObj_(r); if (!a.on) return;
+    if ((a.start && day < a.start) || (a.end && day > a.end)) return;
     const x = st[a.id] || { today: 0 };
     if (x.today * AD_CPM / 1000 >= a.budget) return; // 오늘 예산 다 씀
-    if (a.ages.length && persona.age && a.ages.indexOf(persona.age) < 0) return;
+    if (band && (band[1] < a.ageMin || band[0] > a.ageMax)) return;
     if (a.gender !== '전체' && persona.gender && persona.gender !== a.gender) return;
     if (a.interests.length && persona.interest && a.interests.indexOf(persona.interest) < 0) return;
-    let land, brand;
-    if (a.owner.indexOf('|') > 0) { const [t, n] = a.owner.split('|'); land = '#/gallery/' + a.site + '/' + encodeURIComponent(t) + '/' + encodeURIComponent(n); brand = t + '조 ' + n; }
-    else { land = '#/' + a.site + '/' + a.owner; brand = a.owner + '조'; }
-    out.push({ id: a.id, site: a.site, fmt: a.fmt, img: a.img, text: a.text, title: a.title, cta: a.cta, land: land, brand: brand, mine: a.owner === viewer || a.owner + '조' === viewer, w: Math.random() * Math.sqrt(a.budget) });
+    const per = a.owner.indexOf('|') > 0; const [t, n] = a.owner.split('|');
+    out.push({ id: a.id, site: a.site, fmt: a.fmt, img: a.img, text: a.text, title: a.title, desc: a.desc, cta: a.cta, land: per ? '#/lp/' + a.id : '#/' + a.site + '/' + a.owner, brand: per ? t + '조 ' + n : a.owner + '조', mine: a.owner === viewer || a.owner + '조' === viewer, w: Math.random() * Math.sqrt(a.budget) });
   });
   out.sort((p, q) => q.w - p.w); out.forEach(o => delete o.w);
   return out;
 }
-function adEvent_(viewer, id, kind) {
+function adEvent_(viewer, id, kind, by) {
   if (['imp', 'click', 'conv'].indexOf(kind) < 0) throw new Error('알 수 없는 기록');
   const r = adRows_().find(x => String(x[0]) === String(id)); if (!r) throw new Error('없는 광고입니다');
   const owner = String(r[2]); if (owner === viewer || owner + '조' === viewer) return { ok: true, self: true }; // 내 광고는 세지 않음
@@ -345,9 +368,28 @@ function adEvent_(viewer, id, kind) {
     const v = sh_('adlog').getDataRange().getValues();
     // 노출은 한 사람 · 하루 한 번, 클릭 · 전환은 한 사람 한 번
     for (let j = 1; j < v.length; j++) if (String(v[j][1]) === String(id) && String(v[j][2]) === kind && String(v[j][3]) === viewer && (kind !== 'imp' || String(v[j][0]).slice(0, 10) === day)) return { ok: true, dup: true };
-    add_('adlog', [now_(), String(id), kind, viewer]);
+    add_('adlog', [now_(), String(id), kind, viewer, viewer.indexOf('f:') === 0 ? clip_(by, 30) : '']);
     return { ok: true };
   } finally { lock.releaseLock(); }
+}
+// 개인 광고 랜딩 — 광고 ID로만 열림(목록 · 검색 · 갤러리 목록에는 없음) · 조 광고는 공개 상품 페이지로
+function adLanding_(viewer, id) {
+  const r = adRows_().find(x => String(x[0]) === String(id)); if (!r) throw new Error('없는 광고입니다');
+  const a = adObj_(r);
+  if (a.owner.indexOf('|') < 0) return { ok: true, redirect: '#/' + a.site + '/' + a.owner };
+  const [t, n] = a.owner.split('|'); const i = personRow_(t, n);
+  const d = i ? parse_(sh_('person').getRange(i, a.site === 'store' ? 8 : 9).getValue()) : null;
+  if (!d) throw new Error('광고 주인이 페이지를 내렸습니다');
+  const x = (personStatsAll_()[a.owner] || {})[a.site] || {};
+  const done = sh_('preact').getDataRange().getValues().slice(1).filter(q => String(q[1]) === t && String(q[2]) === n && q[3] === a.site && String(q[5]) === viewer).map(q => String(q[4]));
+  return { ok: true, site: a.site, team: t, name: n, item: d, alarms: x.alarm || 0, self: viewer === a.owner, reacted: done };
+}
+function lpReact_(viewer, id, kind) {
+  if (['visit', 'cart', 'alarm'].indexOf(kind) < 0) throw new Error('알 수 없는 반응');
+  const r = adRows_().find(x => String(x[0]) === String(id)); if (!r) throw new Error('없는 광고입니다');
+  const a = adObj_(r); if (a.owner.indexOf('|') < 0) throw new Error('조 광고는 상품 페이지에서 집계됩니다');
+  const [t, n] = a.owner.split('|');
+  return galleryReact_(viewer, a.site, t, n, kind);
 }
 const SCORE_MAX = [50, 20, 10, 10, 10];
 function galleryScore_(viewer, site, team, name, scores, memo) {
