@@ -365,3 +365,10 @@ tr.adtop td{border-top:2px solid var(--line)}
 .cheer .c2{font-size:14px;color:var(--body);line-height:1.6;word-break:keep-all;text-wrap:balance}
 .cheer .c2 small{color:var(--faint);font-size:12px}
 .cheer .btn{width:auto;margin-top:6px;padding:12px 22px}
+/* 좋아요(♡) — 숫자가 보이는 하트 버튼 · 펀딩랩은 하트 + 알림 신청 */
+.cta2{display:grid;grid-template-columns:56px 1fr;gap:8px}
+.b-wish{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:0;line-height:1.1}
+.b-wish .hz{font-size:18px}
+.b-wish .lk{font-size:11px;color:var(--sub);font-weight:700}
+.b-wish.on .hz{color:#e8392f}
+.lkm{color:#e8392f;font-weight:700}
