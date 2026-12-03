@@ -457,10 +457,10 @@ function vMy() {
   const card = (href, ic, t, d, when) => `<a class="card mycard" href="${href}"><span class="mi">${ic}</span><span class="mt"><b>${t}</b><small>${d}</small></span><span class="mw">${when}</span></a>`;
   view.innerHTML = `${mgrBar()}<div class="lhead"><div><h1 style="font-size:22px">교육생 메뉴</h1><div class="meta">할 일을 고르면 그 일에 맞는 입장 화면이 나와요</div></div></div>
     <div class="mygrp"><h2>👥 조로 하는 일 <small>조 비밀번호${auth.t ? ` · ${esc(myTeam())}조로 입장 중` : ''}</small></h2>
-      ${card('#/manage', '🛍️', '조 상품 등록', '우리 조 상품을 H-스토어 · H-펀딩랩에 등록하고 심사 요청', '12/8 · 12/9')}
+      ${card('#/manage', '🛍️', '조 상품 등록', '우리 조 상품을 H-스토어 · H-펀딩랩에 등록하고 심사 요청', '지금부터 · 공개 12/8~9')}
       ${card('#/ads/team', '📣', '조 광고 만들기', 'H-광고 관리자에서 조 광고를 만들어 H-피드에 게재', '12/10')}</div>
     <div class="mygrp"><h2>🙋 나 혼자 하는 일 <small>조 · 이름 · 본인 번호${me ? ` · ${esc(me.team)}조 ${esc(me.name)}으로 입장 중` : ''}</small></h2>
-      ${card('#/practice', '🌱', '내 1인 1페이지', '각자 고른 상품으로 등록 연습 → 올리면 사이트 개인 상품 칸에 공개', '12/8~')}
+      ${card('#/practice', '🌱', '내 1인 1페이지', '각자 고른 상품으로 등록 연습 → 올리면 사이트 개인 상품 칸에 공개', '지금부터')}
       ${card('#/ads/me', '📱', '내 광고 만들기', '내 1인 1페이지로 광고를 만들어 지인에게 공유', '12/10~')}
       ${card('#/pres', '🎤', '조 발표 평가', '다른 조 발표를 PSSD 5항목으로 평가 · 우리 조는 빼고', '12/15')}</div>
     <p class="cap" style="text-align:center">사이트 구경은 <a href="#/">메인</a>(H-스토어 · H-펀딩랩 · H-피드) · <a href="#/admin">강사 입장</a>${auth.t || auth.p ? ' · <a href="#" id="myout">모두 나가기</a>' : ''}</p>`;
@@ -477,7 +477,7 @@ async function vPractice() {
   const pc = (a, b) => b ? (a / b * 100).toFixed(1) + '%' : '—';
   const card = si => { const x = st[si]; const S = si === 'store'; const state = x.on ? '공개 중' : x.saved ? '작성 중(나만 봄)' : '작성 전';
     return `<div class="card" style="display:flex;flex-direction:column;gap:10px;padding:18px"><div class="lhead" style="margin:0"><b style="font-size:16px">${S ? 'H-스토어 상품 등록' : 'H-펀딩랩 프로젝트 만들기'}</b><span class="pill ${x.on ? (S ? 'p-store' : 'p-fund') : 'p-gray'}">${state}</span></div>
-      <div class="meta">${S ? '스마트스토어 상품 등록과 같은 순서 · 12/8' : '와디즈 프로젝트 만들기와 같은 메뉴 · 12/9'}</div>
+      <div class="meta">${S ? '스마트스토어 상품 등록과 같은 순서 · 지금부터 미리 연습' : '와디즈 프로젝트 만들기와 같은 메뉴 · 지금부터 미리 연습'}</div>
       ${x.on ? `<div class="kpi" style="grid-template-columns:repeat(2,1fr);margin:0"><div class="card"><div class="l">썸네일 클릭률</div><div class="v num">${pc(x.click || 0, x.lv || 0)} <small class="meta">${x.click || 0}/${x.lv || 0}</small></div></div><div class="card"><div class="l">상세 방문 · ♥ 좋아요</div><div class="v num">${x.visit || 0} <small class="meta">♥ ${x.like || 0}</small></div></div><div class="card"><div class="l">${S ? '장바구니 · 전환율' : '알림 신청 · 전환율'}</div><div class="v num">${S ? x.cart || 0 : x.alarm || 0} <small class="meta">${pc(S ? x.cart || 0 : x.alarm || 0, x.visit || 0)}</small></div></div><div class="card"><div class="l">평가 평균(100)</div><div class="v num">${x.n ? x.avg : '—'} <small class="meta">${x.n}명</small></div></div></div>
         ${(x.memo || []).length ? `<div class="hint"><b>받은 한 줄 의견</b>${x.memo.map(m => `<br>· ${esc(m.memo)} <span class="meta">(${m.total}점)</span>`).join('')}</div>` : ''}` : ''}
       <div class="bar" style="gap:8px"><a class="btn ${S ? 'btn-store' : 'btn-fund'}" href="#/practice/${si}" style="width:auto">${x.saved ? '고치기' : '등록 시작'}</a>${x.on ? `<a class="btn btn-line" href="#/gallery/${si}/${pid}" style="width:auto">내 페이지 보기</a><button class="btn btn-line" data-copy="${si}" style="width:auto">링크 복사</button><button class="btn btn-line" data-off="${si}" style="width:auto">내리기</button>` : ''}</div></div>`; };
@@ -564,9 +564,9 @@ async function vManage() {
     const { mine } = await api('mine', { token: tokT(), team: tm });
     const s = mine.stats || {}; const pc = (a, b) => b ? (a / b * 100).toFixed(1) + '%' : '—';
     const base = location.origin + location.pathname;
-    box.innerHTML = `<div class="mgr">
-      <a class="mbtn" href="#/manage/store"><b>H-스토어 상품 등록</b><span>스마트스토어 상품 등록과 같은 순서 · 12/8</span><span class="pill ${pill(mine.store)}" style="width:max-content">${esc(mine.store)}</span></a>
-      <a class="mbtn" href="#/manage/fund"><b>H-펀딩랩 프로젝트 만들기</b><span>와디즈 프로젝트 만들기와 같은 메뉴 · 12/9</span><span class="pill ${pill(mine.fund)}" style="width:max-content">${esc(mine.fund)}</span></a>
+    box.innerHTML = `<div class="hint" style="margin-bottom:12px">📝 <b>지금부터 미리 등록해 보세요</b> — 임시저장하고 <b>미리보기</b>로 실제 화면처럼 보면서 고치기 · 다 되면 '저장하기(심사 요청)' → 강사가 공개(12/8 · 12/9) · 공개 뒤에도 고칠 수 있어요</div><div class="mgr">
+      <a class="mbtn" href="#/manage/store"><b>H-스토어 상품 등록</b><span>스마트스토어 상품 등록과 같은 순서 · 미리 등록 가능 · 공개 12/8</span><span class="pill ${pill(mine.store)}" style="width:max-content">${esc(mine.store)}</span></a>
+      <a class="mbtn" href="#/manage/fund"><b>H-펀딩랩 프로젝트 만들기</b><span>와디즈 프로젝트 만들기와 같은 메뉴 · 미리 등록 가능 · 공개 12/9</span><span class="pill ${pill(mine.fund)}" style="width:max-content">${esc(mine.fund)}</span></a>
       <a class="mbtn adm" href="#/admin"><b>관리자 메뉴</b><span>강사 전용 · 심사 · 공개 · 집계</span></a></div>
       ${(mine.extras || []).length ? `<div class="sec"><h2>추가 상품 <small class="meta" style="font-weight:500">시간이 남는 조 · H-스토어만 · 2개까지 · 공개된 것만 목록에 보임</small></h2><div class="mgr two">${mine.extras.map((x, i) => `<a class="mbtn" href="#/manage/store/${x.id.slice(-1)}"><b>추가 상품 ${i + 1}${x.name ? ' — ' + esc(x.name) : ''}</b><span>약식 등록 · 상품명 · 가격 · 대표 이미지 · 상세 1~3장${x.stats && x.stats.sv ? ' · 방문 ' + x.stats.sv + ' · 장바구니 ' + (x.stats.cart || 0) : ''}</span><span class="pill ${pill(x.status)}" style="width:max-content">${esc(x.status)}</span></a>`).join('')}</div>${mine.extras.some(x => x.note) ? `<div class="hint" style="margin-top:12px"><b>강사가 돌려준 고칠 곳</b>${mine.extras.map((x, i) => x.note ? '<br>추가 상품 ' + (i + 1) + ' — ' + esc(x.note) : '').join('')}</div>` : ''}</div>` : ''}
       ${mine.noteStore || mine.noteFund ? `<div class="hint" style="margin-top:12px"><b>강사가 돌려준 고칠 곳</b>${mine.noteStore ? '<br>H-스토어 — ' + esc(mine.noteStore) : ''}${mine.noteFund ? '<br>H-펀딩랩 — ' + esc(mine.noteFund) : ''}</div>` : ''}
