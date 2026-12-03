@@ -354,5 +354,14 @@ tr.adtop td{border-top:2px solid var(--line)}
 .split a small{display:block;font-weight:500;font-size:12px;color:var(--faint)}
 .split a.on{color:var(--fg);border-bottom-color:var(--fg)}
 .p-me{background:var(--ok-soft);color:var(--ok)}
-.pbanner{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;background:var(--ok-soft);border-radius:10px;padding:10px 14px;margin:8px 0 14px;font-size:14px;color:var(--body)}
+.pbanner{word-break:keep-all;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;background:var(--ok-soft);border-radius:10px;padding:10px 14px;margin:8px 0 14px;font-size:14px;color:var(--body)}
 .pbanner a{margin-left:auto;font-size:13px;white-space:nowrap}
+/* 응원(넛징) — 개인 페이지 띠 2줄 · 상세 맨 아래 응원 상자 */
+.pbanner .p-me{background:var(--surface)}
+.pbanner .pb1,.pbanner .pb2{flex-basis:100%}
+.pbanner .pb2{font-size:13px;color:var(--sub)}
+.cheer{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:22px 18px;margin:24px 0 8px}
+.cheer .c1{font-size:18px;font-weight:700;color:var(--fg)}
+.cheer .c2{font-size:14px;color:var(--body);line-height:1.6;word-break:keep-all;text-wrap:balance}
+.cheer .c2 small{color:var(--faint);font-size:12px}
+.cheer .btn{width:auto;margin-top:6px;padding:12px 22px}
