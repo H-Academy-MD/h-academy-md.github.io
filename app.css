@@ -416,3 +416,4 @@ tr.adtop td{border-top:2px solid var(--line)}
 @media (max-width:640px){.gstep{flex-direction:column}.gpic{width:100%;max-width:300px;align-self:center}.gmap{grid-template-columns:1fr}}
 .gsec .tblw table{min-width:0;width:100%} .gsec td,.gsec th{white-space:normal;word-break:keep-all;vertical-align:top} .gsec td:first-child{width:34%}
 @media (max-width:640px){.gtoc{position:static}}
+.ferr{margin:10px 0 0;font-size:14px;font-weight:700;color:var(--bad,#d93025);min-height:1em;word-break:keep-all} .ferr.ok{color:var(--ok)}

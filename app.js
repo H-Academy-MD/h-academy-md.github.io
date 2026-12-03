@@ -126,7 +126,7 @@ async function api(action, params = {}) {
   if (DEMO) { await new Promise(r => setTimeout(r, 120)); return demoApi(action, params); }
   const body = JSON.stringify({ action, ...params });
   const res = await fetch(C.API, { method: 'POST', body, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, redirect: 'follow' });
-  const j = await res.json();
+  const tx = await res.text(); let j; try { j = JSON.parse(tx); } catch (e) { throw new Error('서버 응답을 읽지 못했습니다(' + res.status + ') — ' + tx.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120)); }
   if (!j.ok) throw new Error(j.error || '처리하지 못했습니다');
   // 예시(하루온)는 시트에 공개본이 없어도 늘 보이게 — 시트에서 공개하면 그쪽이 우선
   if (action === 'list' && !j.items.some(i => i.team === 'ex')) {
@@ -431,24 +431,24 @@ function loginPage(next) {
     ${kind === 't' ? `<form class="card gate" id="gt"><h2 style="font-size:19px">👥 조로 입장</h2>
         <div class="f"><label for="tTeam">조</label><select id="tTeam" required>${teamOpts(myTeam(), false)}</select></div>
         <div class="f"><label for="tPw">조 비밀번호</label><input id="tPw" type="password" inputmode="numeric" autocomplete="off" required></div>
-        <button class="btn btn-fund" type="submit">입장</button></form>`
+        <button class="btn btn-fund" type="submit">입장</button><p class="ferr" id="gtMsg" role="status" aria-live="polite"></p></form>`
     : `<form class="card gate" id="gp"><h2 style="font-size:19px">🙋 나로 입장</h2>
         <div class="f"><label for="pTeam">조</label><select id="pTeam" required>${teamOpts(me.team || myTeam(), false, true)}</select></div>
         <div class="f"><label for="pName">이름</label><input id="pName" maxlength="10" autocomplete="off" value="${esc(me.name || '')}" required></div>
         <div class="f"><label for="pPin">본인 번호(숫자 4자리)</label><input id="pPin" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="off" required><div class="hint">처음 입장할 때 내가 정하는 번호 — 다음부터 이 번호로 들어와요 · 잊으면 강사에게</div></div>
         <div class="f"><label for="pPw">반 비밀번호 <small class="meta">(처음 한 번만)</small></label><input id="pPw" type="password" inputmode="numeric" autocomplete="off"></div>
-        <button class="btn btn-store" type="submit">입장</button></form>`}
+        <button class="btn btn-store" type="submit">입장</button><p class="ferr" id="gpMsg" role="status" aria-live="polite"></p></form>`}
     ${DEMO ? '<p class="cap" style="text-align:center">체험 모드 — 아무 값이나 넣으면 들어갑니다(본인 번호는 숫자 4자리)</p>' : ''}
     <p class="cap" style="text-align:center"><a href="#/my">← 교육생 메뉴</a> · <a href="#/guide">📖 처음이면 사용 설명서</a></p>`;
   if ($('#gt')) $('#gt').onsubmit = async e => {
-    e.preventDefault(); const b = $('#gt button'); b.disabled = true;
-    try { const r = await api('teamLogin', { team: $('#tTeam').value, pw: $('#tPw').value }); ss.set('tok_t', r.token); ss.set('team', r.team); if (location.hash === next) route(); else go(next); }
-    catch (err) { toast(err.message); b.disabled = false; }
+    e.preventDefault(); const b = $('#gt button'), m = $('#gtMsg'); b.disabled = true; b.textContent = '확인 중…'; m.textContent = ''; m.className = 'ferr';
+    try { const r = await api('teamLogin', { team: $('#tTeam').value, pw: $('#tPw').value }); if (!r || !r.token) throw new Error('입장권을 받지 못했습니다(서버 응답: ' + JSON.stringify(r).slice(0, 80) + ')'); ss.set('tok_t', r.token); ss.set('team', r.team); m.textContent = '✅ 입장했어요 — 여는 중…'; m.className = 'ferr ok'; if (location.hash === next) route(); else go(next); }
+    catch (err) { m.textContent = '⚠️ ' + err.message; b.disabled = false; b.textContent = '입장'; }
   };
   if ($('#gp')) $('#gp').onsubmit = async e => {
-    e.preventDefault(); const b = $('#gp button'); b.disabled = true;
+    e.preventDefault(); const b = $('#gp button'), m = $('#gpMsg'); b.disabled = true; b.textContent = '확인 중…'; m.textContent = '';
     try { const r = await api('meLogin', { team: $('#pTeam').value, name: $('#pName').value, pin: $('#pPin').value, pw: $('#pPw').value }); ss.set('tok_p', r.token); ss.set('me', JSON.stringify({ team: r.team, name: r.name })); if (r.isNew) toast('개인 칸을 만들었어요 — 본인 번호를 꼭 기억하세요'); if (location.hash === next) route(); else go(next); }
-    catch (err) { toast(err.message); b.disabled = false; }
+    catch (err) { m.textContent = '⚠️ ' + err.message; b.disabled = false; b.textContent = '입장'; }
   };
 }
 // 교육생 메뉴 — 누가(조 / 나) 무엇을 · 언제 하는지 한 화면에
