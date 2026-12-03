@@ -366,7 +366,7 @@ function adFeed_(viewer, persona) {
     if (a.gender !== '전체' && persona.gender && persona.gender !== a.gender) return;
     if (a.interests.length && persona.interest && a.interests.indexOf(persona.interest) < 0) return;
     const per = a.owner.indexOf('|') > 0; const [t, n] = a.owner.split('|');
-    out.push({ id: a.id, site: a.site, fmt: a.fmt, img: a.img, text: a.text, title: a.title, desc: a.desc, cta: a.cta, land: per ? '#/lp/' + a.id : '#/' + a.site + '/' + a.owner, brand: per ? t + '조 ' + n : a.owner + '조', mine: a.owner === viewer || a.owner + '조' === viewer, w: Math.random() * Math.sqrt(a.budget) });
+    out.push({ id: a.id, site: a.site, fmt: a.fmt, img: a.img, text: a.text, title: a.title, desc: a.desc, cta: a.cta, land: per ? '#/lp/' + a.id : '#/' + a.site + '/' + a.owner, brand: per ? t + '조 ' + (viewer.indexOf('f:') === 0 ? maskName_(n) : n) : a.owner + '조', mine: a.owner === viewer || a.owner + '조' === viewer, w: Math.random() * Math.sqrt(a.budget) });
   });
   out.sort((p, q) => q.w - p.w); out.forEach(o => delete o.w);
   return out;
