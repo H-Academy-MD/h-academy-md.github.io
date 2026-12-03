@@ -138,7 +138,7 @@ function login_(pw, key, kind) {
   if (fails >= 15) throw new Error('비밀번호를 여러 번 틀려 5분 동안 막혔습니다');
   const right = String(cfg_(key) || '');
   if (!right) throw new Error('설정 탭에 비밀번호가 아직 없습니다');
-  if (!pw || String(pw) !== right || (kind === 'a' && right === cfg_('CLASS_PW'))) {
+  if (!pwOk_(pw, right) || (kind === 'a' && right === cfg_('CLASS_PW'))) {
     cache.put('fail_' + kind, String(fails + 1), 300);
     Utilities.sleep(800);
     throw new Error(kind === 'a' && right === cfg_('CLASS_PW') ? '강사 비밀번호를 반 비밀번호와 다르게 바꿔 주세요(설정 탭)' : '비밀번호가 맞지 않습니다');
@@ -155,7 +155,7 @@ function teamLogin_(team, pw) {
   if (fails >= 10) throw new Error('비밀번호를 여러 번 틀려 5분 동안 막혔습니다');
   const right = String(cfg_('TEAM_PW_' + team) || '');
   if (!right) throw new Error(team + '조 비밀번호가 아직 설정 탭에 없습니다 — 강사에게 알려 주세요');
-  if (!pw || String(pw) !== right) { cache.put(fk, String(fails + 1), 300); Utilities.sleep(800); throw new Error('조 비밀번호가 맞지 않습니다'); }
+  if (!pwOk_(pw, right)) { cache.put(fk, String(fails + 1), 300); Utilities.sleep(800); throw new Error('조 비밀번호가 맞지 않습니다'); }
   const token = Utilities.getUuid(); cache.put('tok_' + token, 't:' + team, 21600);
   return { ok: true, token: token, team: team };
 }
@@ -187,7 +187,7 @@ function meLogin_(team, name, pin, pw) {
       if (saved !== hash_(team, name, pin)) { cache.put(fk, String(fails + 1), 300); Utilities.sleep(800); throw new Error('본인 번호가 맞지 않습니다 — 잊었으면 강사에게(시트 개인 탭에서 번호 칸을 지우면 새로 정함)'); }
     } else {
       const cpw = String(cfg_('CLASS_PW') || '');
-      if (!cpw || String(pw || '') !== cpw) { cache.put(fk, String(fails + 1), 300); throw new Error(i ? '번호를 새로 정합니다 — 반 비밀번호도 함께 넣어 주세요' : '처음이면 반 비밀번호도 함께 넣어 주세요'); }
+      if (!cpw || !pwOk_(pw, cpw)) { cache.put(fk, String(fails + 1), 300); throw new Error(i ? '번호를 새로 정합니다 — 반 비밀번호도 함께 넣어 주세요' : '처음이면 반 비밀번호도 함께 넣어 주세요'); }
       if (!i) { sh_('person').appendRow([team, name, hash_(team, name, pin), '', '', '', now_()]); i = sh_('person').getLastRow(); }
       else sh_('person').getRange(i, 3).setValue(hash_(team, name, pin));
       isNew = true; add_('log', [now_(), '개인 칸 만듦', team, name]);
@@ -627,6 +627,12 @@ function presAdmin_() {
 }
 
 /* ---------- 도구 ---------- */
+// 비밀번호 비교 — 앞뒤 빈칸 무시 · 시트가 숫자로 바꿔 앞의 0이 빠진 경우(0123 → 123)도 맞게
+function pwOk_(pw, right) {
+  const a = String(pw == null ? '' : pw).trim(), b = String(right == null ? '' : right).trim();
+  if (!a || !b) return false; if (a === b) return true;
+  return /^\d+$/.test(a) && /^\d+$/.test(b) && a.replace(/^0+/, '') === b.replace(/^0+/, '');
+}
 function cfg_(k) { const v = sh_('set').getDataRange().getValues(); for (const r of v) if (r[0] === k) return String(r[1]); return ''; }
 function setCfg_(k, val) { const sh = sh_('set'); const v = sh.getDataRange().getValues(); for (let i = 0; i < v.length; i++) if (v[i][0] === k) { sh.getRange(i + 1, 2).setValue(val); return; } sh.appendRow([k, val, '']); }
 function add_(k, row) { sh_(k).appendRow(row); }
