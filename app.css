@@ -348,3 +348,11 @@ tr.adtop td{border-top:2px solid var(--line)}
   .tile .td{font-size:13.5px}
   .tile .ta{top:50%;transform:translateY(-50%);right:18px;width:34px;height:34px;font-size:17px}
 }
+/* 조별 / 개인 나눔 탭 · 개인 페이지 표시(초록) — 조 결과물과 섞이지 않게 */
+.split{display:flex;gap:0;border-bottom:1px solid var(--line);margin:4px 0 16px}
+.split a{flex:1;text-align:center;padding:10px 8px 9px;font-weight:700;font-size:15px;color:var(--sub);text-decoration:none;border-bottom:3px solid transparent;margin-bottom:-1px}
+.split a small{display:block;font-weight:500;font-size:12px;color:var(--faint)}
+.split a.on{color:var(--fg);border-bottom-color:var(--fg)}
+.p-me{background:var(--ok-soft);color:var(--ok)}
+.pbanner{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;background:var(--ok-soft);border-radius:10px;padding:10px 14px;margin:8px 0 14px;font-size:14px;color:var(--body)}
+.pbanner a{margin-left:auto;font-size:13px;white-space:nowrap}

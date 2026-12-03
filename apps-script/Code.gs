@@ -89,21 +89,22 @@ function route_(p) {
   if (a === 'submit') { canTeam_(p.token, ts_(p.team, p.site)); return save_(p.team, site_(p.site), p.data, true); }
   if (a === 'peers') { need_(p.token, 'a'); return { ok: true, peers: peers_(team_(p.team), p.site ? site_(p.site) : '') }; } // 강사만 — 개인 연습본(저장본) 보기
   if (a === 'upload') { const k = tok_(p.token); if (k.indexOf('p:') === 0) return upload_(k.slice(2).replace('|', '_'), p.name, p.mime, p.b64); canTeam_(p.token, team_(p.team)); return upload_(p.team + '조', p.name, p.mime, p.b64); }
-  // 개인 연습 (조 + 이름 + 본인 번호 4자리 · 처음 만들 때만 반 비밀번호) — 항상 비공개
+  // 개인 연습 (조 + 이름 + 본인 번호 4자리 · 처음 만들 때만 반 비밀번호) — 저장본은 본인 · 강사만, 갤러리에 올리면 공개
   if (a === 'meLogin') return meLogin_(p.team, p.name, p.pin, p.pw);
   if (a === 'meLoad') { const me = me_(p.token); return { ok: true, me: { team: me.team, name: me.name }, draft: personDraft_(me, site_(p.site)) }; }
   if (a === 'meSave') return personSave_(me_(p.token), site_(p.site), p.data);
   if (a === 'mePublish') return personPublish_(me_(p.token), site_(p.site), !!p.on);
-  if (a === 'meStats') { const me = me_(p.token); return { ok: true, stats: personStats_(me.team, me.name, true) }; }
-  // 연습 갤러리 — 반 안에서만(조 · 개인 · 강사 입장권) · 메인 목록 · 공유 링크에는 안 나옴
-  if (a === 'gList') { viewer_(p.token); return { ok: true, items: galleryList_(site_(p.site)) }; }
-  if (a === 'gItem') { const v = viewer_(p.token); return galleryItem_(site_(p.site), team_(p.team), pname_(p.name), v); }
-  if (a === 'gReact') return galleryReact_(viewer_(p.token), site_(p.site), team_(p.team), pname_(p.name), p.kind);
-  if (a === 'gScore') return galleryScore_(viewer_(p.token), site_(p.site), team_(p.team), pname_(p.name), p.scores, p.memo);
+  if (a === 'meStats') { const me = me_(p.token); return { ok: true, stats: personStats_(me.team, me.name, true), pid: pid_(me.team, me.name) }; }
+  // 개인 상품 갤러리 — 외부에도 공개(입장 없이 보고 장바구니 · 알림 신청) · 조별 상품 목록과는 따로
+  // 밖에서 보면 이름 가운데 글자를 가리고 주소는 페이지 번호(pid)로 · 평가(현대 평가표)는 우리 반만
+  if (a === 'gList') { const v = viewerAny_(p.token, p.anon); return { ok: true, items: galleryList_(site_(p.site), v.indexOf('f:') < 0) }; }
+  if (a === 'gItem') { const v = viewerAny_(p.token, p.anon); const w = gWho_(p); return galleryItem_(site_(p.site), w.team, w.name, v); }
+  if (a === 'gReact') { const w = gWho_(p); return galleryReact_(viewerAny_(p.token, p.anon), site_(p.site), w.team, w.name, p.kind); }
+  if (a === 'gScore') { const w = gWho_(p); return galleryScore_(viewer_(p.token), site_(p.site), w.team, w.name, p.scores, p.memo); }
   // 광고 연습(메타 시뮬레이션) — 실제 집행 없음 · 우리 반 피드에서만
   if (a === 'adMine') { const ow = adOwner_(p.token, p.owner); return { ok: true, ads: adMine_(ow), brought: adBrought_(ow), owner: ow }; }
   if (a === 'adSave') return adSave_(adOwner_(p.token, p.owner), p.ad);
-  // 피드는 지인도 봄(입장 없이 · 브라우저 표시로 중복 막음) — 광고로 들어온 사람만 개인 페이지(랜딩)를 봄
+  // 피드는 지인도 봄(입장 없이 · 브라우저 표시로 중복 막음) — 개인 광고는 그 사람 갤러리 페이지로(광고 성과 집계용 랜딩)
   if (a === 'adFeed') return { ok: true, ads: adFeed_(viewerAny_(p.token, p.anon), p.persona || {}) };
   if (a === 'adEvent') return adEvent_(viewerAny_(p.token, p.anon), p.id, p.kind, p.by);
   if (a === 'adLanding') return adLanding_(viewerAny_(p.token, p.anon), p.id);
@@ -220,7 +221,7 @@ function personPublish_(me, site, on) {
     if (on && !d) throw new Error('먼저 저장해 주세요');
     sh_('person').getRange(i, site === 'store' ? 8 : 9).setValue(on ? d : '');
     add_('log', [now_(), on ? '갤러리 올림' : '갤러리 내림', me.team, me.name + ' ' + site]);
-    return { ok: true, on: on };
+    return { ok: true, on: on, pid: pid_(me.team, me.name) };
   } finally { lock.releaseLock(); }
 }
 // 갤러리 보는 사람 — 조 · 개인 · 강사 입장권 누구나. 누가 눌렀는지는 '3|홍길동' · '3조' · '강사'
@@ -234,11 +235,18 @@ function viewer_(token) {
   if (k === 'a') return '강사';
   if (k.indexOf('t:') === 0) return k.slice(2) + '조';
   if (k.indexOf('p:') === 0) return k.slice(2);
-  throw new Error('연습 갤러리는 우리 반만 봅니다 — 상품관리에서 입장해 주세요');
+  throw new Error('평가는 우리 반만 남깁니다 — 상품관리에서 입장해 주세요');
 }
+// 개인 페이지 번호 — 조 · 이름으로 만든 짧은 번호(주소에 이름이 드러나지 않게)
+function pid_(team, name) { return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, 'hg|' + team + '|' + name, Utilities.Charset.UTF_8)).replace(/[^A-Za-z0-9]/g, '').slice(0, 10); }
+function gWho_(p) {
+  if (p.pid) { const id = String(p.pid); const v = sh_('person').getDataRange().getValues(); for (let i = 1; i < v.length; i++) if (pid_(String(v[i][0]), String(v[i][1])) === id) return { team: String(v[i][0]), name: String(v[i][1]) }; throw new Error('없는 페이지입니다'); }
+  return { team: team_(p.team), name: pname_(p.name) };
+}
+function maskName_(n) { n = String(n); return n.length <= 2 ? n.charAt(0) + '○' : n.charAt(0) + '○'.repeat(n.length - 2) + n.charAt(n.length - 1); }
 function personStatsAll_() {
-  const m = {}; const get = (k, s) => { m[k] = m[k] || { store: { visit: 0, cart: 0, score: 0, n: 0 }, fund: { visit: 0, alarm: 0, score: 0, n: 0 } }; return m[k][s]; };
-  sh_('preact').getDataRange().getValues().slice(1).forEach(r => { const o = get(String(r[1]) + '|' + String(r[2]), r[3] === 'fund' ? 'fund' : 'store'); const kd = String(r[4]); if (kd === 'visit') o.visit++; else if (kd === 'cart' && o.cart !== undefined) o.cart++; else if (kd === 'alarm' && o.alarm !== undefined) o.alarm++; });
+  const m = {}; const get = (k, s) => { m[k] = m[k] || { store: { visit: 0, cart: 0, out: 0, score: 0, n: 0 }, fund: { visit: 0, alarm: 0, out: 0, score: 0, n: 0 } }; return m[k][s]; };
+  sh_('preact').getDataRange().getValues().slice(1).forEach(r => { const o = get(String(r[1]) + '|' + String(r[2]), r[3] === 'fund' ? 'fund' : 'store'); const kd = String(r[4]); if (kd !== 'visit' && String(r[5]).indexOf('f:') === 0) o.out++; if (kd === 'visit') o.visit++; else if (kd === 'cart' && o.cart !== undefined) o.cart++; else if (kd === 'alarm' && o.alarm !== undefined) o.alarm++; });
   sh_('pscore').getDataRange().getValues().slice(1).forEach(r => { const o = get(String(r[1]) + '|' + String(r[2]), r[3] === 'fund' ? 'fund' : 'store'); o.score += +r[10] || 0; o.n++; });
   Object.values(m).forEach(x => ['store', 'fund'].forEach(s => { x[s].avg = x[s].n ? Math.round(x[s].score / x[s].n * 10) / 10 : 0; delete x[s].score; }));
   return m;
@@ -250,14 +258,14 @@ function personStats_(team, name, withMemo) {
   if (withMemo) { st.store.memo = []; st.fund.memo = []; sh_('pscore').getDataRange().getValues().slice(1).forEach(x => { if (String(x[1]) === team && String(x[2]) === name && x[11]) st[x[3] === 'fund' ? 'fund' : 'store'].memo.push({ total: +x[10] || 0, memo: String(x[11]) }); }); }
   return st;
 }
-function galleryList_(site) {
+function galleryList_(site, inClass) {
   const v = sh_('person').getDataRange().getValues(); const st = personStatsAll_(); const out = [];
   for (let i = 1; i < v.length; i++) {
     const d = parse_(v[i][site === 'store' ? 7 : 8]); if (!d) continue;
     const team = String(v[i][0]), name = String(v[i][1]); const x = (st[team + '|' + name] || {})[site] || {};
-    out.push({ team: team, name: name, title: site === 'store' ? d.name : d.title, brand: d.brand || d.maker || '', thumb: d.thumb || '', cat: d.catShort || '',
+    out.push({ pid: pid_(team, name), team: team, name: inClass ? name : maskName_(name), title: site === 'store' ? d.name : d.title, brand: d.brand || d.maker || '', thumb: d.thumb || '', cat: d.catShort || '',
       price: site === 'store' ? Math.max(0, (+d.price || 0) - (d.discOn === '설정함' ? +d.disc || 0 : 0)) : 0,
-      visit: x.visit || 0, cart: x.cart || 0, alarm: x.alarm || 0, avg: x.avg || 0, n: x.n || 0 });
+      visit: x.visit || 0, cart: x.cart || 0, alarm: x.alarm || 0, out: x.out || 0, avg: x.avg || 0, n: x.n || 0 });
   }
   return out;
 }
@@ -268,7 +276,8 @@ function galleryItem_(site, team, name, viewer) {
   let mine = null; const sv = sh_('pscore').getDataRange().getValues();
   for (let j = 1; j < sv.length; j++) if (String(sv[j][1]) === team && String(sv[j][2]) === name && sv[j][3] === site && String(sv[j][4]) === viewer) mine = { scores: sv[j].slice(5, 10).map(Number), memo: String(sv[j][11] || '') };
   const reacted = sh_('preact').getDataRange().getValues().slice(1).filter(r => String(r[1]) === team && String(r[2]) === name && r[3] === site && String(r[5]) === viewer).map(r => String(r[4]));
-  return { ok: true, item: d, self: viewer === team + '|' + name, stats: { visit: x.visit || 0, cart: x.cart || 0, alarm: x.alarm || 0, avg: x.avg || 0, n: x.n || 0 }, mine: mine, reacted: reacted };
+  const inClass = viewer.indexOf('f:') < 0;
+  return { ok: true, pid: pid_(team, name), team: team, name: inClass ? name : maskName_(name), inClass: inClass, item: d, self: viewer === team + '|' + name, stats: { visit: x.visit || 0, cart: x.cart || 0, alarm: x.alarm || 0, avg: x.avg || 0, n: x.n || 0 }, mine: mine, reacted: reacted };
 }
 function galleryReact_(viewer, site, team, name, kind) {
   if (['visit', 'cart', 'alarm'].indexOf(kind) < 0) throw new Error('알 수 없는 반응');
@@ -327,7 +336,7 @@ function adSave_(owner, ad) {
   const ex = { campaign: clip_(ad.campaign, 40), adset: clip_(ad.adset, 40), adname: clip_(ad.adname, 40), desc: clip_(ad.desc, 60), start: /^\d{4}-\d{2}-\d{2}$/.test(ad.start || '') ? ad.start : '', end: /^\d{4}-\d{2}-\d{2}$/.test(ad.end || '') ? ad.end : '', placement: ad.placement === '수동' ? '수동' : 'Advantage+' };
   const row = [ad.id || '', '', owner, site, AD_GOALS.indexOf(ad.goal) >= 0 ? ad.goal : '판매', fmt, img, text, title, clip_(ad.cta, 12) || '더 알아보기', aMin + '-' + aMax, ['여성', '남성'].indexOf(ad.gender) >= 0 ? ad.gender : '전체', ints.join(','), Math.max(1000, Math.min(1000000, Math.round(+ad.budget || 10000))), ad.on === false ? '중지' : '진행', now_(), JSON.stringify(ex)];
   // 웹사이트 URL(랜딩) 확인 — 개인은 그 사이트 갤러리에 올려 둔 페이지, 조는 강사가 공개한 조 상품
-  if (owner.indexOf('|') > 0) { const [t, n] = owner.split('|'); const i = personRow_(t, n); if (!i || !sh_('person').getRange(i, site === 'store' ? 8 : 9).getValue()) throw new Error('먼저 내 ' + (site === 'store' ? 'H-스토어' : 'H-펀딩랩') + ' 페이지를 연습 갤러리에 올려 주세요(광고를 누르면 그 페이지로 감)'); }
+  if (owner.indexOf('|') > 0) { const [t, n] = owner.split('|'); const i = personRow_(t, n); if (!i || !sh_('person').getRange(i, site === 'store' ? 8 : 9).getValue()) throw new Error('먼저 내 ' + (site === 'store' ? 'H-스토어' : 'H-펀딩랩') + ' 페이지를 개인 갤러리에 올려 주세요(광고를 누르면 그 페이지로 감)'); }
   else if (!rowOf_(owner, site).pub) throw new Error('우리 조 ' + (site === 'store' ? 'H-스토어' : 'H-펀딩랩') + ' 상품이 아직 공개 전입니다(광고를 누르면 그 페이지로 감)');
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
@@ -382,7 +391,7 @@ function adLanding_(viewer, id) {
   if (!d) throw new Error('광고 주인이 페이지를 내렸습니다');
   const x = (personStatsAll_()[a.owner] || {})[a.site] || {};
   const done = sh_('preact').getDataRange().getValues().slice(1).filter(q => String(q[1]) === t && String(q[2]) === n && q[3] === a.site && String(q[5]) === viewer).map(q => String(q[4]));
-  return { ok: true, site: a.site, team: t, name: n, item: d, alarms: x.alarm || 0, self: viewer === a.owner, reacted: done };
+  return { ok: true, site: a.site, team: t, name: viewer.indexOf('f:') === 0 ? maskName_(n) : n, pid: pid_(t, n), item: d, alarms: x.alarm || 0, self: viewer === a.owner, reacted: done };
 }
 function lpReact_(viewer, id, kind) {
   if (['visit', 'cart', 'alarm'].indexOf(kind) < 0) throw new Error('알 수 없는 반응');
