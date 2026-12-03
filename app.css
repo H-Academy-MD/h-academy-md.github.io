@@ -391,3 +391,11 @@ tr.adtop td{border-top:2px solid var(--line)}
 .ptot{font-size:15px} .ptot b{font-size:20px;color:var(--fund)}
 .popen{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px;margin-top:10px}
 .popen .btn{width:100%;padding:10px 4px}
+/* 교육생 메뉴 — 조로 하는 일 / 나 혼자 하는 일 */
+.mygrp{display:flex;flex-direction:column;gap:8px;margin-bottom:18px}
+.mygrp h2{font-size:16px;margin:0 0 2px} .mygrp h2 small{display:block;font-size:12px;font-weight:500;color:var(--faint);margin-top:2px}
+.mycard{display:flex;align-items:center;gap:14px;padding:14px 16px;text-decoration:none;color:inherit}
+.mycard:hover{border-color:var(--fg)}
+.mycard .mi{font-size:24px;width:32px;text-align:center}
+.mycard .mt{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0} .mycard .mt b{font-size:16px;color:var(--fg)} .mycard .mt small{font-size:13px;color:var(--sub);word-break:keep-all}
+.mycard .mw{font-size:12px;font-weight:700;color:var(--sub);background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:3px 9px;white-space:nowrap}

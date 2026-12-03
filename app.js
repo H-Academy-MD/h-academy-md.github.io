@@ -151,8 +151,8 @@ const storeBar = () => `<div class="siteBar"><a class="logo st" href="#/store"><
 const fundBar = () => `<div class="siteBar"><a class="logo" href="#/fund"><b>H-</b>펀딩랩</a><nav><a class="back" href="#/">메인</a><a class="back" href="#/fund">오픈예정</a></nav></div>`;
 // 조별 / 개인 나눔 탭 — 조 결과물(사이트 목록)과 교육생 1인 1페이지(개인 갤러리)를 섞지 않음
 const splitTab = (site, cur) => { const st = site === 'store'; return `<div class="sorttab split" role="tablist">${[['team', '#/' + site, st ? '조별 상품' : '조별 프로젝트', '9개 팀'], ['me', '#/gallery/' + site, st ? '개인 상품' : '개인 프로젝트', '교육생 1인 1페이지']].map(x => `<a class="${x[0] === cur ? 'on' : ''}" href="${x[1]}" role="tab">${x[2]} <small>${x[3]}</small></a>`).join('')}</div>`; };
-// 상품관리 위 메뉴 — 조 등록 · 개인 연습을 언제든 오갈 수 있게(한쪽에 입장해 있어도 다른 쪽 입장 화면으로 감)
-const mgrBar = () => { const h = location.hash; const on = x => h.startsWith(x) ? ' style="color:var(--fg);font-weight:700"' : ''; return `<div class="siteBar"><a class="logo" href="#/manage">상품관리</a><nav><a class="back" href="#/manage"${on('#/manage')}>조 등록</a><a class="back" href="#/practice"${on('#/practice')}>개인 연습</a><a class="back" href="#/gallery/store"${on('#/gallery')}>개인 갤러리</a><a class="back" href="#/ads">광고 관리자 ↗</a><a class="back" href="#/pres"${on('#/pres')}>발표 평가</a><a class="back" href="#/">메인</a></nav></div>`; };
+// 교육생 위 메뉴 — 할 일 4가지(조 등록 · 개인 연습 · 광고 · 발표 평가)만 · 사이트(H-스토어 · H-펀딩랩 · H-피드)는 메인에서
+const mgrBar = () => { const h = location.hash; const on = (...x) => x.some(y => h.startsWith(y)) ? ' style="color:var(--fg);font-weight:700"' : ''; return `<div class="siteBar"><a class="logo" href="#/my">교육생</a><nav><a class="back" href="#/manage"${on('#/manage')}>조 등록</a><a class="back" href="#/practice"${on('#/practice')}>개인 연습</a><a class="back" href="#/ads">광고 ↗</a><a class="back" href="#/pres">발표 평가</a><a class="back" href="#/">메인</a></nav></div>`; };
 const ph = (t, big) => { const i = teamInfo(t) || { n: '상품', c: '리빙' }; return `<div class="ph" style="background:${CATC[i.c] || '#4D5B66'};${big ? 'border-radius:14px;aspect-ratio:1/1;' : ''}">${esc(i.n.split(' ')[0])}</div>`; };
 const img = (u, alt, cls = '') => safeUrl(u) || /^data:image\//.test(u || '') ? `<img class="${cls}" src="${esc(u)}" alt="${esc(alt)}" loading="lazy">` : '';
 const loading = () => { view.innerHTML = '<p class="meta" style="padding:40px 0;text-align:center">불러오는 중…</p>'; };
@@ -175,7 +175,7 @@ function vHome() {
       <a class="tile ig" href="#/feed"><span class="tn">H-피드</span><span class="td">끌리는 광고 눌러 보기</span><span class="ta" aria-hidden="true">→</span></a>
     </div>
     <p class="hm-when">H-스토어 12/8 · H-펀딩랩 12/9 오픈 · H-피드 12/10 광고 게재</p></div>
-  <div class="foot"><span>수업 연습용 가상 사이트 — 실제 판매 · 결제 · 배송 없음</span><a href="#/manage">상품관리</a></div>`;
+  <div class="foot"><span>수업 연습용 가상 사이트 — 실제 판매 · 결제 · 배송 없음</span><a href="#/my">교육생 입장</a></div>`;
 }
 
 /* ===== 목록 ===== */
@@ -404,7 +404,7 @@ let meMode = false; // 개인 연습 화면이면 true(업로드 입장권 구�
 const logout = which => { which.forEach(k => sessionStorage.removeItem('tok_' + k)); if (which.includes('p')) { sessionStorage.removeItem('me'); } };
 function gate(kind, next) {
   view.innerHTML = `${mgrBar()}<form class="card gate" id="gf"><h2 style="font-size:20px">${kind === 'a' ? '강사 비밀번호' : '우리 반 비밀번호'}</h2>
-    <p class="meta" style="margin:0">${kind === 'a' ? '관리자 메뉴는 강사만 들어갑니다.' : '상품관리는 H-Academy 수강생만 들어갑니다. 비밀번호는 디스코드 공지에서 확인하세요.'}</p>
+    <p class="meta" style="margin:0">${kind === 'a' ? '관리자 메뉴는 강사만 들어갑니다.' : '교육생 메뉴는 H-Academy 수강생만 들어갑니다. 비밀번호는 디스코드 공지에서 확인하세요.'}</p>
     <div class="f"><label for="pw">비밀번호</label><input id="pw" type="password" inputmode="numeric" autocomplete="off" required></div>
     <button class="btn btn-fund" type="submit">입장</button>${DEMO ? '<p class="cap" style="margin:0">체험 모드 — 아무 값이나 넣으면 들어갑니다</p>' : ''}</form>`;
   $('#gf').onsubmit = async e => {
@@ -415,36 +415,51 @@ function gate(kind, next) {
 }
 const myTeam = () => ss.get('team') || '';
 const teamOpts = (sel, withEx, bare) => `<option value="">조를 고르세요</option>${withEx ? `<option value="ex" ${sel === 'ex' ? 'selected' : ''}>예시 — 하루온 키친</option>` : ''}${C.TEAMS.map(t => `<option value="${t.t}" ${sel === t.t ? 'selected' : ''}>${t.t}조${bare ? '' : ' — ' + esc(t.n)}</option>`).join('')}`; // bare = 조 번호만(개인 연습 — 각자 고른 상품이라 조 상품명은 헷갈림)
-// 상품관리 입장 — 조 등록(조 비밀번호) / 개인 연습(조 + 이름 + 본인 번호 · 처음만 반 비밀번호)
+// 입장 — 가려는 곳에 맞는 칸 하나만: 't' 조 비밀번호(조 등록 · 조 광고) / 'p' 조 + 이름 + 본인 번호(개인 연습 · 내 광고 · 발표 평가)
+const LOGIN_FOR = { '#/manage': ['t', '조 상품 등록'], '#/practice': ['p', '개인 연습(1인 1페이지)'], '#/pres': ['p', '12/15 발표 평가'], '#/ads/team': ['t', '조 광고 만들기'], '#/ads/me': ['p', '내 광고 만들기'] };
 function loginPage(next) {
+  next = next || location.hash || '#/my';
+  const key = Object.keys(LOGIN_FOR).find(k => next.startsWith(k)); const [kind, what] = key ? LOGIN_FOR[key] : ['', ''];
+  if (!kind) return go('#/my');
   const me = ss.get('me') ? JSON.parse(ss.get('me')) : {};
-  const toPres = ss.get('after') === '#/pres';
-  view.innerHTML = `${mgrBar()}<div class="lhead"><h1 style="font-size:22px">${toPres ? '발표 평가 입장' : '상품관리 입장'}</h1></div>${toPres ? '<div class="hint" style="margin-bottom:12px">🎤 발표 평가는 오른쪽 <b>개인 연습</b> 칸(조 · 이름 · 본인 번호)으로 들어와요 — 한 사람이 한 표씩</div>' : ''}
-    <div class="mgr two">
-      <form class="card gate" id="gt" style="max-width:none;margin:0"><h2 style="font-size:19px">조 등록</h2>
-        <p class="meta" style="margin:0">우리 조 상품을 등록하고 심사를 요청합니다. 강사가 공개하면 사이트에 보입니다.</p>
+  view.innerHTML = `${mgrBar()}<div class="lhead"><div><h1 style="font-size:22px">${esc(what)} 입장</h1><div class="meta">${kind === 't' ? '조 비밀번호로 들어가요 — 조원 누구나 같은 비밀번호' : '나만의 입장 — 조 · 이름 · 본인 번호 4자리'}</div></div></div>
+    ${kind === 't' ? `<form class="card gate" id="gt"><h2 style="font-size:19px">👥 조로 입장</h2>
         <div class="f"><label for="tTeam">조</label><select id="tTeam" required>${teamOpts(myTeam(), false)}</select></div>
         <div class="f"><label for="tPw">조 비밀번호</label><input id="tPw" type="password" inputmode="numeric" autocomplete="off" required></div>
-        <button class="btn btn-fund" type="submit">조 등록 입장</button></form>
-      <form class="card gate" id="gp" style="max-width:none;margin:0"><h2 style="font-size:19px">개인 연습 <span class="pill p-gray" style="vertical-align:middle">1인 1페이지</span></h2>
-        <p class="meta" style="margin:0">각자 고른 상품으로 1인 1페이지를 등록해 봅니다. 저장만 하면 나만 보고, 갤러리에 올리면 사이트의 <b>개인 상품</b> 칸에 공개됩니다(조별 상품과 따로 · 밖에서는 이름 가운데 글자를 가림).</p>
+        <button class="btn btn-fund" type="submit">입장</button></form>`
+    : `<form class="card gate" id="gp"><h2 style="font-size:19px">🙋 나로 입장</h2>
         <div class="f"><label for="pTeam">조</label><select id="pTeam" required>${teamOpts(me.team || myTeam(), false, true)}</select></div>
         <div class="f"><label for="pName">이름</label><input id="pName" maxlength="10" autocomplete="off" value="${esc(me.name || '')}" required></div>
-        <div class="f"><label for="pPin">본인 번호(숫자 4자리)</label><input id="pPin" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="off" required><div class="hint">처음 입장할 때 내가 정하는 번호 — 다음부터 이 번호로 들어옴 · 잊으면 강사에게</div></div>
+        <div class="f"><label for="pPin">본인 번호(숫자 4자리)</label><input id="pPin" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="off" required><div class="hint">처음 입장할 때 내가 정하는 번호 — 다음부터 이 번호로 들어와요 · 잊으면 강사에게</div></div>
         <div class="f"><label for="pPw">반 비밀번호 <small class="meta">(처음 한 번만)</small></label><input id="pPw" type="password" inputmode="numeric" autocomplete="off"></div>
-        <button class="btn btn-store" type="submit">개인 연습 입장</button></form>
-    </div>${DEMO ? '<p class="cap">체험 모드 — 아무 값이나 넣으면 들어갑니다(본인 번호는 숫자 4자리)</p>' : ''}
-    <p class="cap"><a href="#/admin">강사 입장 →</a></p>`;
-  $('#gt').onsubmit = async e => {
+        <button class="btn btn-store" type="submit">입장</button></form>`}
+    ${DEMO ? '<p class="cap" style="text-align:center">체험 모드 — 아무 값이나 넣으면 들어갑니다(본인 번호는 숫자 4자리)</p>' : ''}
+    <p class="cap" style="text-align:center"><a href="#/my">← 교육생 메뉴</a></p>`;
+  if ($('#gt')) $('#gt').onsubmit = async e => {
     e.preventDefault(); const b = $('#gt button'); b.disabled = true;
-    try { const r = await api('teamLogin', { team: $('#tTeam').value, pw: $('#tPw').value }); ss.set('tok_t', r.token); ss.set('team', r.team); go('#/manage'); route(); }
+    try { const r = await api('teamLogin', { team: $('#tTeam').value, pw: $('#tPw').value }); ss.set('tok_t', r.token); ss.set('team', r.team); if (location.hash === next) route(); else go(next); }
     catch (err) { toast(err.message); b.disabled = false; }
   };
-  $('#gp').onsubmit = async e => {
+  if ($('#gp')) $('#gp').onsubmit = async e => {
     e.preventDefault(); const b = $('#gp button'); b.disabled = true;
-    try { const r = await api('meLogin', { team: $('#pTeam').value, name: $('#pName').value, pin: $('#pPin').value, pw: $('#pPw').value }); ss.set('tok_p', r.token); ss.set('me', JSON.stringify({ team: r.team, name: r.name })); if (r.isNew) toast('개인 연습 칸을 만들었습니다 — 본인 번호를 꼭 기억하세요'); const nx = ss.get('after') || '#/practice'; sessionStorage.removeItem('after'); go(nx); route(); }
+    try { const r = await api('meLogin', { team: $('#pTeam').value, name: $('#pName').value, pin: $('#pPin').value, pw: $('#pPw').value }); ss.set('tok_p', r.token); ss.set('me', JSON.stringify({ team: r.team, name: r.name })); if (r.isNew) toast('개인 칸을 만들었어요 — 본인 번호를 꼭 기억하세요'); if (location.hash === next) route(); else go(next); }
     catch (err) { toast(err.message); b.disabled = false; }
   };
+}
+// 교육생 메뉴 — 누가(조 / 나) 무엇을 · 언제 하는지 한 화면에
+function vMy() {
+  const me = auth.p ? JSON.parse(ss.get('me') || '{}') : null;
+  const card = (href, ic, t, d, when) => `<a class="card mycard" href="${href}"><span class="mi">${ic}</span><span class="mt"><b>${t}</b><small>${d}</small></span><span class="mw">${when}</span></a>`;
+  view.innerHTML = `${mgrBar()}<div class="lhead"><div><h1 style="font-size:22px">교육생 메뉴</h1><div class="meta">할 일을 고르면 그 일에 맞는 입장 화면이 나와요</div></div></div>
+    <div class="mygrp"><h2>👥 조로 하는 일 <small>조 비밀번호${auth.t ? ` · ${esc(myTeam())}조로 입장 중` : ''}</small></h2>
+      ${card('#/manage', '🛍️', '조 상품 등록', '우리 조 상품을 H-스토어 · H-펀딩랩에 등록하고 심사 요청', '12/8 · 12/9')}
+      ${card('#/ads/team', '📣', '조 광고 만들기', 'H-광고 관리자에서 조 광고를 만들어 H-피드에 게재', '12/10')}</div>
+    <div class="mygrp"><h2>🙋 나 혼자 하는 일 <small>조 · 이름 · 본인 번호${me ? ` · ${esc(me.team)}조 ${esc(me.name)}으로 입장 중` : ''}</small></h2>
+      ${card('#/practice', '🌱', '내 1인 1페이지', '각자 고른 상품으로 등록 연습 → 올리면 사이트 개인 상품 칸에 공개', '12/8~')}
+      ${card('#/ads/me', '📱', '내 광고 만들기', '내 1인 1페이지로 광고를 만들어 지인에게 공유', '12/10~')}
+      ${card('#/pres', '🎤', '조 발표 평가', '다른 조 발표를 PSSD 5항목으로 평가 · 우리 조는 빼고', '12/15')}</div>
+    <p class="cap" style="text-align:center">사이트 구경은 <a href="#/">메인</a>(H-스토어 · H-펀딩랩 · H-피드) · <a href="#/admin">강사 입장</a>${auth.t || auth.p ? ' · <a href="#" id="myout">모두 나가기</a>' : ''}</p>`;
+  if ($('#myout')) $('#myout').onclick = e => { e.preventDefault(); logout(['t', 'p']); toast('나갔어요'); vMy(); };
 }
 // 개인 연습 홈 — 1인 1페이지(각자 고른 상품) · 갤러리에 올리면 반 안에서 반응 · 평가가 쌓임
 async function vPractice() {
@@ -888,7 +903,7 @@ async function vAdmin() {
     const R = (t, s) => rows.find(r => r.team === t && r.site === s) || { status: '작성 전' };
     const tot = teams.reduce((a, t) => { const x = stats[t] || {}; a.sv += x.sv || 0; a.fv += x.fv || 0; a.cart += x.cart || 0; a.alarm += x.alarm || 0; return a; }, { sv: 0, fv: 0, cart: 0, alarm: 0 });
     const cell = (t, s) => { const r = R(t, s); return `<span class="pill ${pill(r.status)}">${esc(r.status)}</span>${r.hasDraft ? ` <button class="btn btn-line sm" data-pv="${t}|${s}">보기</button> <button class="btn ${s === 'store' ? 'btn-store' : 'btn-fund'} sm" data-pub="${t}|${s}">공개</button> <button class="btn btn-line sm" data-fix="${t}|${s}">고칠 곳</button>` : ''}${r.hasPub ? ` <button class="btn btn-line sm" data-down="${t}|${s}">내리기</button>` : ''}`; };
-    view.innerHTML = `<div class="siteBar"><div class="logo">관리자</div><nav><a class="back" href="#/pres/admin">발표 평가 관리 🎤</a><a class="back" href="#/manage">상품관리</a><a class="back" href="#/">메인</a></nav></div>
+    view.innerHTML = `<div class="siteBar"><div class="logo">관리자</div><nav><a class="back" href="#/pres/admin">발표 평가 관리 🎤</a><a class="back" href="#/my">교육생 화면</a><a class="back" href="#/">메인</a></nav></div>
       <div class="kpi"><div class="card"><div class="l">공개 (스토어 · 펀딩랩)</div><div class="v num">${rows.filter(r => r.site === 'store' && r.hasPub).length} · ${rows.filter(r => r.site === 'fund' && r.hasPub).length}</div></div>
       <div class="card"><div class="l">심사 요청</div><div class="v num">${rows.filter(r => r.status === '심사 요청').length}</div></div>
       <div class="card"><div class="l">장바구니 담기 전환율(전체)</div><div class="v num">${pc(tot.cart, tot.sv)}</div></div>
@@ -929,8 +944,8 @@ const feedArgs = () => ({ token: viewTok(), anon: anonId(), by: ss.get('feedby')
 const isFriend = () => !viewTok();
 // 광고를 누르고 들어온 페이지에서 장바구니 · 구매 · 알림 신청 → 그 광고의 전환
 function adConv() { const id = ss.get('adref:' + location.hash); if (!id) return; sessionStorage.removeItem('adref:' + location.hash); api('adEvent', { ...feedArgs(), id, kind: 'conv' }).catch(() => {}); }
-const feedBar = () => `<div class="siteBar fdbar"><a class="logo ig" href="#/feed">H-피드</a><nav>${viewTok() ? '<a class="back" href="#/ads">광고 관리자</a><a class="back" href="#/manage">상품관리</a>' : ''}<a class="back" href="#/">메인</a></nav></div>`;
-const adsBar = () => `<div class="siteBar adbar"><a class="logo mt" href="#/ads"><b>H-</b>광고 관리자</a><nav><a class="back" href="#/feed">H-피드 보기</a><a class="back" href="#/manage">상품관리</a><a class="back" href="#/">메인</a></nav></div>`;
+const feedBar = () => `<div class="siteBar fdbar"><a class="logo ig" href="#/feed">H-피드</a><nav>${viewTok() ? '<a class="back" href="#/ads">광고 관리자</a><a class="back" href="#/my">교육생</a>' : ''}<a class="back" href="#/">메인</a></nav></div>`;
+const adsBar = () => `<div class="siteBar adbar"><a class="logo mt" href="#/ads"><b>H-</b>광고 관리자</a><nav><a class="back" href="#/feed">H-피드 보기</a><a class="back" href="#/my">교육생</a><a class="back" href="#/">메인</a></nav></div>`;
 const adCard = (a, preview) => `<article class="igpost" data-ad="${esc(a.id || '')}">
   <div class="ighd"><span class="igav">${esc((a.brand || '?').replace(/[^가-힣A-Za-z0-9]/g, '').slice(0, 1) || '?')}</span><div><b>${esc(a.brand || '')}</b><small>광고${a.ex ? ' · 예시' : ''}</small></div><span class="igdots">···</span></div>
   <div class="igimg" style="aspect-ratio:${a.fmt === '4:5' ? '4/5' : '1/1'}">${a.img ? img(a.img, a.title || '광고 이미지', 'cover') : '<span class="meta">미디어(이미지)</span>'}</div>
@@ -1007,15 +1022,15 @@ async function vLanding(id) {
 }
 // H-광고 관리자 — 캠페인 → 광고 세트 → 광고 (메타 광고 관리자와 같은 이름 · 순서) · 성과(반 친구 / 지인)
 async function vAds(owner, editId) {
-  if (!auth.p && !auth.t) return loginPage();
+  if (!owner && !auth.p && !auth.t) return go('#/my'); // 조 광고 / 내 광고를 교육생 메뉴에서 고름
   if (!owner) owner = auth.p ? 'me' : 'team';
-  if (owner === 'me' && !auth.p) return loginPage(); if (owner === 'team' && !auth.t) return loginPage();
+  if (owner === 'me' && !auth.p) return loginPage('#/ads/me'); if (owner === 'team' && !auth.t) return loginPage('#/ads/team');
   meMode = owner === 'me'; const tok = owner === 'me' ? auth.p : auth.t;
   const who = owner === 'me' ? JSON.parse(ss.get('me') || '{}') : { team: myTeam() };
   const brand = owner === 'me' ? `${who.team}조 ${who.name}` : `${who.team}조`;
   view.innerHTML = adsBar() + '<p class="meta">불러오는 중…</p>';
   let res;
-  try { res = await api('adMine', { token: tok, owner }); } catch (e) { if (/입장/.test(e.message)) { logout([owner === 'me' ? 'p' : 't']); return loginPage(); } view.innerHTML = adsBar() + errBox(e); return; }
+  try { res = await api('adMine', { token: tok, owner }); } catch (e) { if (/입장/.test(e.message)) { logout([owner === 'me' ? 'p' : 't']); return loginPage(owner === 'me' ? '#/ads/me' : '#/ads/team'); } view.innerHTML = adsBar() + errBox(e); return; }
   const ads = res.ads; const ownerKey = res.owner || (owner === 'me' ? who.team + '|' + who.name : who.team);
   const share = location.origin + location.pathname + '?feed=1&by=' + encodeURIComponent(ownerKey);
   const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
@@ -1089,7 +1104,7 @@ const PSC = ['', '아쉬움', '조금 아쉬움', '보통', '좋음', '아주 �
 let presTimer = null;
 const presBar = () => `<div class="siteBar"><a class="logo" href="#/pres">🎤 발표 평가</a><nav>${auth.a ? '<a class="back" href="#/pres/admin">평가 관리</a>' : ''}<a class="back" href="#/">메인</a></nav></div>`;
 async function vPres() {
-  if (!auth.p && !auth.a) { ss.set('after', '#/pres'); return loginPage(); }
+  if (!auth.p && !auth.a) return loginPage('#/pres');
   const me = auth.p ? JSON.parse(ss.get('me') || '{}') : null;
   let st = null, sel = [0, 0, 0, 0, 0], memo = '', shown = null;
   const tn = t => { const i = teamInfo(t); return i ? i.n : ''; };
@@ -1122,7 +1137,7 @@ async function vPres() {
       const changed = !st || r.open !== st.open;
       st = r;
       if (changed) { sel = r.mine ? r.mine.scores.slice() : [0, 0, 0, 0, 0]; memo = r.mine ? r.mine.memo : ''; draw(); if (shown !== null && r.open) toast(`🎤 ${r.open}조 평가가 열렸어요`); shown = r.open; }
-    } catch (e) { if (/입장/.test(e.message)) { logout(['p']); ss.set('after', '#/pres'); if (presTimer) { clearInterval(presTimer); presTimer = null; } return loginPage(); } if (!st) view.innerHTML = presBar() + errBox(e); }
+    } catch (e) { if (/입장/.test(e.message)) { logout(['p']); if (presTimer) { clearInterval(presTimer); presTimer = null; } return loginPage('#/pres'); } if (!st) view.innerHTML = presBar() + errBox(e); }
   };
   loading(); await load();
   if (presTimer) clearInterval(presTimer);
@@ -1167,6 +1182,7 @@ function route() {
   if (h[0] === 'manage') return h[1] ? vStudio(h[1] === 'store' ? 'store' : 'fund', h[1] === 'store' && /^[ab]$/.test(h[2] || '') ? h[2] : '') : vManage();
   if (h[0] === 'admin') return vAdmin();
   if (h[0] === 'practice') return h[1] === 'store' || h[1] === 'fund' ? vStudio(h[1], '', true) : vPractice();
+  if (h[0] === 'my') return vMy();
   if (h[0] === 'pres') return h[1] === 'admin' ? vPresAdmin() : vPres();
   if (h[0] === 'feed') return vFeed();
   if (h[0] === 'lp' && h[1]) return vLanding(h[1]);
