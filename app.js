@@ -439,7 +439,7 @@ function loginPage(next) {
         <div class="f"><label for="pPw">반 비밀번호 <small class="meta">(처음 한 번만)</small></label><input id="pPw" type="password" inputmode="numeric" autocomplete="off"></div>
         <button class="btn btn-store" type="submit">입장</button></form>`}
     ${DEMO ? '<p class="cap" style="text-align:center">체험 모드 — 아무 값이나 넣으면 들어갑니다(본인 번호는 숫자 4자리)</p>' : ''}
-    <p class="cap" style="text-align:center"><a href="#/my">← 교육생 메뉴</a></p>`;
+    <p class="cap" style="text-align:center"><a href="#/my">← 교육생 메뉴</a> · <a href="#/guide">📖 처음이면 사용 설명서</a></p>`;
   if ($('#gt')) $('#gt').onsubmit = async e => {
     e.preventDefault(); const b = $('#gt button'); b.disabled = true;
     try { const r = await api('teamLogin', { team: $('#tTeam').value, pw: $('#tPw').value }); ss.set('tok_t', r.token); ss.set('team', r.team); if (location.hash === next) route(); else go(next); }
@@ -456,6 +456,7 @@ function vMy() {
   const me = auth.p ? JSON.parse(ss.get('me') || '{}') : null;
   const card = (href, ic, t, d, when) => `<a class="card mycard" href="${href}"><span class="mi">${ic}</span><span class="mt"><b>${t}</b><small>${d}</small></span><span class="mw">${when}</span></a>`;
   view.innerHTML = `${mgrBar()}<div class="lhead"><div><h1 style="font-size:22px">교육생 메뉴</h1><div class="meta">할 일을 고르면 그 일에 맞는 입장 화면이 나와요</div></div></div>
+    <a class="card mycard gcall" href="#/guide"><span class="mi">📖</span><span class="mt"><b>처음이면 사용 설명서부터</b><small>입장 · 등록 · 임시저장 · 미리보기 · 공개 · 숫자 보는 법</small></span><span class="mw">보기 →</span></a>
     <div class="mygrp"><h2>👥 조로 하는 일 <small>조 비밀번호${auth.t ? ` · ${esc(myTeam())}조로 입장 중` : ''}</small></h2>
       ${card('#/manage', '🛍️', '조 상품 등록', '우리 조 상품을 H-스토어 · H-펀딩랩에 등록하고 심사 요청', '지금부터 · 공개 12/8~9')}
       ${card('#/ads/team', '📣', '조 광고 만들기', 'H-광고 관리자에서 조 광고를 만들어 H-피드에 게재', '12/10')}</div>
@@ -1106,6 +1107,46 @@ async function vAds(owner, editId) {
   $('#adf').onsubmit = async e => { e.preventDefault(); const b = $('#adf button[type=submit]'); b.disabled = true; try { await api('adSave', { token: tok, owner, ad: val() }); toast(cur.id ? '수정했습니다' : '게시했습니다 — H-피드에 뜹니다'); go('#/ads/' + owner); } catch (err) { toast(err.message); b.disabled = false; } };
 }
 
+/* ===== 교육생 사용 설명서 (#/guide) — 입장 없이 누구나 · 수업에서 띄워 설명하고 보면서 따라 하기 ===== */
+function vGuide() {
+  const G = 'img/guide/';
+  const step = (n, t, lines, pic) => `<div class="gstep"><div class="gtx"><div class="gh"><span class="gn">${n}</span><b>${t}</b></div><ul>${lines.map(l => `<li>${l}</li>`).join('')}</ul></div>${pic ? `<img class="gpic" src="${G}${pic}.jpg" alt="${esc(t)} 화면" loading="lazy">` : ''}</div>`;
+  const sec = (id, ic, t, sub, body) => `<section class="gsec" id="g-${id}"><h2>${ic} ${t}${sub ? ` <small>${sub}</small>` : ''}</h2>${body}</section>`;
+  const toc = [['map', '🗺️ 한눈에'], ['in', '🔑 입장'], ['team', '🛍️ 조 상품 등록'], ['me', '🌱 1인 1페이지'], ['ad', '📣 광고'], ['pres', '🎤 발표 평가'], ['num', '📊 숫자 보는 법'], ['faq', '❓ 막힐 때']];
+  view.innerHTML = `${mgrBar()}<div class="lhead"><div><h1 style="font-size:24px">📖 사이트 사용 설명서</h1><div class="meta">H-스토어 · H-펀딩랩 · H-피드 — 교육생이 등록하고 연습하는 법 · 이 화면을 옆에 켜 두고 따라 해 보세요</div></div></div>
+    <div class="gtoc">${toc.map(x => `<button type="button" data-to="g-${x[0]}">${x[1]}</button>`).join('')}</div>
+    ${sec('map', '🗺️', '사이트 한눈에', '', `<div class="gmap"><div class="card"><b>누구나 보는 곳</b><small>입장 없이 · 지인에게 링크 공유</small><p>메인 → <b>H-스토어</b>(스마트스토어처럼) · <b>H-펀딩랩</b>(와디즈 오픈예정처럼) · <b>H-피드</b>(인스타그램 광고처럼)<br>스토어 · 펀딩랩은 위쪽 탭으로 <b>조별 상품 / 개인 상품</b>이 나뉨</p></div>
+      <div class="card"><b>교육생만 들어가는 곳</b><small>메인 맨 아래 '교육생 입장'</small><p>👥 <b>조로 하는 일</b> — 조 상품 등록 · 조 광고 만들기<br>🙋 <b>나 혼자 하는 일</b> — 내 1인 1페이지 · 내 광고 만들기 · 조 발표 평가</p></div></div>
+      <div class="gwhen"><span><b>지금부터</b> 미리 등록 · 임시저장</span><span><b>12/8</b> H-스토어 공개</span><span><b>12/9</b> H-펀딩랩 공개</span><span><b>12/10</b> 광고 게재</span><span><b>12/15</b> 조 발표 · 평가</span></div>`)}
+    ${sec('in', '🔑', '입장하기', '할 일을 먼저 고르면 맞는 칸이 하나만 나와요', step(1, '메인 맨 아래 「교육생 입장」', ['교육생 메뉴에서 할 일을 고릅니다', '<b>👥 조로 하는 일</b>은 조 비밀번호, <b>🙋 나 혼자 하는 일</b>은 나만의 번호로 들어가요'], 'my')
+      + step(2, '👥 조로 입장 — 조 비밀번호', ['조를 고르고 조 비밀번호(디스코드 공지)를 넣습니다', '조원 누구나 같은 비밀번호 · 같은 화면을 함께 고쳐요'], 'login_team')
+      + step(3, '🙋 나로 입장 — 조 · 이름 · 본인 번호', ['<b>처음</b>: 조 · 이름을 쓰고 본인 번호(숫자 4자리)를 <b>내가 정함</b> + 반 비밀번호', '<b>다음부터</b>: 조 · 이름 · 본인 번호만', '본인 번호는 꼭 기억하기 — 잊으면 강사에게(다시 정할 수 있게 지워 줌)'], 'login_me'))}
+    ${sec('team', '🛍️', '조 상품 등록', 'H-스토어 = 스마트스토어 · H-펀딩랩 = 와디즈와 같은 메뉴 · 순서', step(1, '우리 조 화면에서 고르기', ['<b>H-스토어 상품 등록</b> / <b>H-펀딩랩 프로젝트 만들기</b> 중 하나를 누름', '오른쪽 위 표시: 작성 전 → 작성 중 → 심사 요청 → 공개'], 'manage')
+      + step(2, '실제 등록 화면처럼 칸 채우기', ['카테고리 → 상품명 → 판매가 → 옵션 → 이미지 → 상세설명 … 실제와 같은 순서', '칸마다 회색 안내 글 · 빨간 경고(검색 품질)를 보며 고치기 — 경고가 있어도 저장은 됨', '<b>이미지</b>: 대표이미지 1장(글자 없이 · 스토어 1:1 · 펀딩랩 16:9) · 추가이미지 9장까지 · 상세는 <b>구간마다 그 구간 이미지 1장 + 글</b>'], 'studio')
+      + step(3, '임시저장 → 미리보기 → 고치기', ['수시로 <b>임시저장</b>(펀딩랩은 저장) — 사이트에는 아직 안 보임', '<b>미리보기</b>로 손님이 볼 화면을 확인하고 고치기를 반복', '다 되면 <b>저장하기(심사 요청)</b> → 강사가 확인 후 <b>공개</b>'], 'studio_bottom')
+      + step(4, '공개 뒤에도 고칠 수 있어요', ['고쳐서 저장하면 상태가 「공개(수정 중)」 — 사이트에는 <b>지난 공개본이 그대로</b>', '다시 심사 요청 → 강사가 공개하면 고친 내용으로 바뀜 · 장바구니 · 알림 숫자는 그대로 이어짐', '강사가 「고칠 곳」을 적어 돌려보내면 우리 조 화면에 한 줄로 보여요']))}
+    ${sec('me', '🌱', '내 1인 1페이지', '각자 고른 상품으로 혼자 만드는 연습 페이지', step(1, '나로 입장 → 개인 연습', ['H-스토어 · H-펀딩랩 카드에서 <b>등록 시작</b> — 조 상품 등록과 같은 화면', '저장만 하면 <b>나와 강사만</b> 봄'], 'practice')
+      + step(2, '빈칸 검사 · 갤러리에 올리기', ['빈칸이 없으면 <b>갤러리에 올리기</b> → 사이트 <b>「개인 상품」 탭</b>에 공개(조별 상품과 따로)', '밖에서 보면 이름 가운데 글자를 가림(홍○동) · 싫으면 언제든 <b>내리기</b>', '<b>링크 복사</b>로 지인에게 보내 응원 받기 — 반 친구는 평가(현대 평가표)까지'], 'gallery'))}
+    ${sec('ad', '📣', '광고 만들기', '12/10 · 메타 광고 관리자와 같은 순서', step(1, '조 광고 / 내 광고 고르기', ['교육생 메뉴 → <b>조 광고 만들기</b>(조 비밀번호) 또는 <b>내 광고 만들기</b>(나로 입장)', '캠페인(목표) → 광고 세트(타겟 · 예산 · 일정) → 광고(이미지 · 문구 · 버튼) — 쓰는 대로 피드 미리보기가 함께 보임', '게시하면 <b>H-피드</b>에 뜸 · 광고를 누르면 조 상품(내 광고는 내 1인 1페이지)으로 감', '광고 관리자 맨 위 <b>지인에게 보낼 H-피드 링크</b> → 반 친구 / 지인 숫자가 따로 집계']))}
+    ${sec('pres', '🎤', '조 발표 평가', '12/15 · 나로 입장 · 한 사람 한 표', step(1, '발표가 끝나면 강사가 그 조를 열어요', ['교육생 메뉴 → <b>조 발표 평가</b> → 화면을 켜 두면 열린 조가 저절로 나타남', 'PSSD 5항목(P 문제 인식 · S 실현 가능성 · S 성장 전략 · D 향후 발전방안 · Q 질의응답) 1~5점 + 한 줄 의견', '<b>우리 조는 평가하지 않음</b> · 강사가 닫기 전까지 점수 고치기 가능', '최종 = 사이트 정량 50 + 교육생 평균 25 + 강사 25'], 'pres'))}
+    ${sec('num', '📊', '숫자 보는 법', '조 화면 · 개인 연습 화면 · 12/15 정량 평가', `<div class="card tblw"><table><thead><tr><th>숫자</th><th>뜻</th><th>무엇의 힘</th></tr></thead><tbody>
+      <tr><td><b>썸네일 클릭률</b></td><td>목록에 들어온 사람 중 우리 카드를 누른 비율</td><td>대표이미지 · 상품명 · 가격</td></tr>
+      <tr><td><b>상세 방문</b></td><td>상세페이지를 연 사람(목록 · 공유 링크 · 광고로 들어온 사람 모두)</td><td>노출 · 홍보</td></tr>
+      <tr><td><b>전환율</b></td><td>상세 방문 중 장바구니(펀딩랩은 알림 신청)를 누른 비율</td><td>상세페이지 · 판매 구성</td></tr>
+      <tr><td><b>♥ 좋아요</b></td><td>하트를 누른 사람(다시 누르면 취소)</td><td>호감</td></tr>
+      <tr><td><b>광고 CTR</b></td><td>광고를 본 사람 중 누른 비율</td><td>광고 이미지 · 문구 · 타겟</td></tr></tbody></table></div>
+      <p class="cap">※ 모두 한 사람 한 번씩 셈 · 내가 내 페이지를 누른 건 개인 페이지 · 광고에서 빠짐 · 12/15 정량 평가 = 누적 방문 · 썸네일 클릭률 · 장바구니 전환율 · 알림 신청 전환율 · 조 광고 CTR(12/8~12/14)</p>`)}
+    ${sec('faq', '❓', '막힐 때', '', `<div class="card tblw"><table><tbody>
+      <tr><td><b>본인 번호를 잊었어요</b></td><td>강사에게 — 번호를 지워 주면 다음 입장 때 반 비밀번호와 함께 새로 정함</td></tr>
+      <tr><td><b>「저장 안 됨」이 떠요</b></td><td>임시저장(저장)을 누르기 전 — 창을 닫기 전에 꼭 저장</td></tr>
+      <tr><td><b>이미지가 안 올라가요</b></td><td>사진 파일만 올라감(크면 자동으로 줄임) · 너무 긴 이미지는 구간에 맞게 나눠서 · 움직이는 GIF는 상세 구간에만 2MB까지</td></tr>
+      <tr><td><b>조원이 동시에 고쳤어요</b></td><td>마지막에 저장한 내용이 남음 — 한 사람이 저장하고 나머지는 미리보기로 확인</td></tr>
+      <tr><td><b>공개했는데 사이트에 안 보여요</b></td><td>심사 요청만으로는 안 보임 — 강사가 「공개」를 눌러야 보임</td></tr>
+      <tr><td><b>개인 페이지를 숨기고 싶어요</b></td><td>개인 연습 → 「내리기」 — 바로 나만 보는 상태로</td></tr></tbody></table></div>`)}
+    <p class="cap" style="text-align:center;margin-top:20px">수업 연습용 가상 사이트 — 실제 판매 · 결제 · 배송 없음 · <a href="#/my">교육생 메뉴로 →</a></p>`;
+  $$('[data-to]').forEach(b => b.onclick = () => { const el = document.getElementById(b.dataset.to); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+}
+
 /* ===== 12/15 조 발표 평가 (§40) — PSSD 5항목 · 각 1~5점 · 강사가 연 조만 · 우리 조는 못 함 ===== */
 const PSSD = [
   ['P', '문제 인식', '누구의 어떤 문제인가 · 왜 이 상품인가', '시장조사 · 고객 장면 · 경쟁 · USP'],
@@ -1197,6 +1238,7 @@ function route() {
   if (h[0] === 'admin') return h[1] === 'pres' ? vPresAdmin() : vAdmin(h[1] === 'stats' || h[1] === 'ads' ? h[1] : 'review');
   if (h[0] === 'practice') return h[1] === 'store' || h[1] === 'fund' ? vStudio(h[1], '', true) : vPractice();
   if (h[0] === 'my') return vMy();
+  if (h[0] === 'guide') return vGuide();
   if (h[0] === 'pres') return h[1] === 'admin' ? vPresAdmin() : vPres();
   if (h[0] === 'feed') return vFeed();
   if (h[0] === 'lp' && h[1]) return vLanding(h[1]);

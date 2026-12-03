@@ -400,3 +400,19 @@ tr.adtop td{border-top:2px solid var(--line)}
 .mycard .mt{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0} .mycard .mt b{font-size:16px;color:var(--fg)} .mycard .mt small{font-size:13px;color:var(--sub);word-break:keep-all}
 .mycard .mw{font-size:12px;font-weight:700;color:var(--sub);background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:3px 9px;white-space:nowrap}
 .atabs a{white-space:nowrap;padding-left:4px;padding-right:4px}
+/* 사용 설명서 */
+.gtoc{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:18px;position:sticky;top:0;background:var(--bg);padding:8px 0;z-index:5}
+.gtoc button{border:1px solid var(--line);background:var(--surface);color:var(--body);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700}
+.gsec{margin:0 0 30px;scroll-margin-top:60px}
+.gsec h2{font-size:20px;margin:0 0 12px} .gsec h2 small{display:block;font-size:13px;font-weight:500;color:var(--sub);margin-top:4px}
+.gstep{display:flex;gap:18px;align-items:flex-start;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:10px}
+.gtx{flex:1;min-width:0} .gh{display:flex;align-items:center;gap:8px;font-size:16px;color:var(--fg);margin-bottom:6px}
+.gn{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:var(--fg);color:var(--surface);font-size:13px;font-weight:700;flex:none}
+.gtx ul{margin:0;padding-left:18px;font-size:14px;line-height:1.7;color:var(--body);word-break:keep-all}
+.gpic{width:220px;flex:none;border-radius:12px;border:1px solid var(--line)}
+.gmap{display:grid;grid-template-columns:1fr 1fr;gap:10px} .gmap .card{padding:16px} .gmap small{display:block;color:var(--faint);font-size:12px;margin:2px 0 6px} .gmap p{margin:0;font-size:14px;line-height:1.7;word-break:keep-all}
+.gwhen{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px} .gwhen span{font-size:13px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:4px 10px;color:var(--sub)} .gwhen b{color:var(--fg)}
+.gcall{margin-bottom:16px;border-color:var(--fg)}
+@media (max-width:640px){.gstep{flex-direction:column}.gpic{width:100%;max-width:300px;align-self:center}.gmap{grid-template-columns:1fr}}
+.gsec .tblw table{min-width:0;width:100%} .gsec td,.gsec th{white-space:normal;word-break:keep-all;vertical-align:top} .gsec td:first-child{width:34%}
+@media (max-width:640px){.gtoc{position:static}}
