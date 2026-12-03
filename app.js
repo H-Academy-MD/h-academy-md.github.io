@@ -97,6 +97,10 @@ function demoApi(a, p) {
       case 'gItem': { const r = (d.persons || {})[p.team + '|' + p.name]; if (!r || !r['g_' + p.site]) throw new Error('갤러리에서 내린 페이지입니다'); const vw = dany(); const inC = !vw.startsWith('f:'); const t = pst(r.team, r.name)[p.site]; const sc = (d.pscore || []).find(x => x.team === p.team && x.name === p.name && x.site === p.site && x.by === vw); return { pid: dpid(r.team, r.name), team: r.team, name: inC ? r.name : dmask(r.name), inClass: inC, item: r['g_' + p.site], self: vw === p.team + '|' + p.name, stats: { visit: t.visit, cart: t.cart || 0, alarm: t.alarm || 0, like: t.like, avg: t.avg, n: t.n }, mine: sc ? { scores: sc.scores, memo: sc.memo } : null, reacted: (d.preact || []).filter(x => x.team === p.team && x.name === p.name && x.site === p.site && x.by === vw).map(x => x.kind) }; }
       case 'gReact': { const vw = dany(); if (vw === p.team + '|' + p.name) return { self: true }; d.preact = d.preact || []; if (p.kind === 'unlike') { d.preact = d.preact.filter(x => !(x.team === p.team && x.name === p.name && x.site === p.site && x.kind === 'like' && x.by === vw)); break; } if (p.kind !== 'visit' && d.preact.some(x => x.team === p.team && x.name === p.name && x.site === p.site && x.kind === p.kind && x.by === vw)) return { dup: true }; d.preact.push({ team: p.team, name: p.name, site: p.site, kind: p.kind, by: vw }); break; }
       case 'gScore': { const vw = dview(p.token); if (vw === p.team + '|' + p.name) throw new Error('내 페이지는 평가하지 않습니다'); const mx = [50, 20, 10, 10, 10]; const scores = mx.map((m, k) => Math.max(0, Math.min(m, Math.round(+(p.scores || [])[k] || 0)))); const total = scores.reduce((a, b) => a + b, 0); d.pscore = (d.pscore || []).filter(x => !(x.team === p.team && x.name === p.name && x.site === p.site && x.by === vw)); d.pscore.push({ team: p.team, name: p.name, site: p.site, by: vw, scores, total, memo: String(p.memo || '').slice(0, 120) }); return { total }; }
+      case 'presState': { const t = String(p.token || ''); const id = t === 'demo-a' ? '강사' : t.startsWith('demo-p') ? t.slice(6) : (() => { throw new Error('개인 연습 입장(조 · 이름 · 본인 번호)으로 들어와 주세요'); })(); const v = (d.pres || []).filter(x => x.by === id); const m = v.find(x => x.team === d.presOpen); return { open: d.presOpen || '', myTeam: id === '강사' ? '' : id.split('|')[0], inst: id === '강사', done: v.map(x => x.team), mine: m ? { scores: m.scores, memo: m.memo } : null }; }
+      case 'presScore': { const t = String(p.token || ''); const id = t === 'demo-a' ? '강사' : t.slice(6); if ((d.presOpen || '') !== p.team) throw new Error('지금은 이 조 평가 시간이 아닙니다 — 강사가 닫았거나 다른 조로 바뀜'); if (id.split('|')[0] === p.team) throw new Error('우리 조 발표는 평가하지 않습니다'); const sc = (p.scores || []).map(Number); if (sc.length !== 5 || sc.some(x => !(x >= 1 && x <= 5))) throw new Error('다섯 항목 모두 1~5점을 골라 주세요'); const total = sc.reduce((a2, b2) => a2 + b2, 0); d.pres = (d.pres || []).filter(x => !(x.team === p.team && x.by === id)); d.pres.push({ team: p.team, by: id, scores: sc, total, memo: String(p.memo || '').slice(0, 120) }); demoDB.save(d); return { total }; }
+      case 'presOpen': d.presOpen = String(p.team || ''); demoDB.save(d); return { open: d.presOpen };
+      case 'presAdmin': { const M = C.TEAMS.map(x => x.t); const q = {}; M.forEach(t => { q[t] = { visit: d.visit.filter(r => baseTeam(r.team) === t).length, sv: d.visit.filter(r => baseTeam(r.team) === t && r.site === 'store').length, fv: d.visit.filter(r => baseTeam(r.team) === t && r.site === 'fund').length, cart: d.cart.filter(r => baseTeam(r.team) === t).length, alarm: d.alarm.filter(r => baseTeam(r.team) === t).length, imp: 0, click: 0 }; }); const met = { visit: t => q[t].visit, cartRate: t => q[t].sv ? q[t].cart / q[t].sv : 0, alarmRate: t => q[t].fv ? q[t].alarm / q[t].fv : 0, ctr: t => q[t].imp ? q[t].click / q[t].imp : 0 }; const E = d.pres || []; return { open: d.presOpen || '', from: '2026-12-08', to: '2026-12-14', rows: M.map(t => { const pts = {}; Object.keys(met).forEach(k => { const v = met[k](t); const rank = 1 + M.filter(u => met[k](u) > v).length; pts[k] = { v, rank, pt: v > 0 ? Math.round(12.5 * (M.length - rank + 1) / M.length * 10) / 10 : 0 }; }); const S = E.filter(x => x.team === t && x.by !== '강사'); const I = E.find(x => x.team === t && x.by === '강사'); const r1 = x => Math.round(x * 10) / 10; const quant = r1(Object.values(pts).reduce((a2, x) => a2 + x.pt, 0)); const stu = S.length ? r1(S.reduce((a2, x) => a2 + x.total, 0) / S.length) : 0; const inst = I ? I.total : 0; return { team: t, raw: q[t], pts, quant, n: S.length, items: [0, 1, 2, 3, 4].map(k => S.length ? r1(S.reduce((a2, x) => a2 + x.scores[k], 0) / S.length) : 0), stu, inst, instItems: I ? I.scores : null, memos: S.concat(I ? [I] : []).filter(x => x.memo).map(x => x.memo), total: r1(quant + stu + inst) }; }) }; }
       case 'adMine': { const ow = downer(p.token, p.owner); const st = adst(); return { owner: ow, brought: new Set((d.adlog || []).filter(x => x.ref === ow).map(x => x.by)).size, ads: (d.ads || []).filter(a => a.owner === ow).map(a => ({ ...a, stats: st[a.id] || {} })) }; }
       case 'adSave': { const ow = downer(p.token, p.owner); const x = p.ad || {}; if (!x.img) throw new Error('광고 이미지를 올려 주세요'); if (!String(x.text || '').trim()) throw new Error('메인 문구를 써 주세요'); if (!String(x.title || '').trim()) throw new Error('제목을 써 주세요'); d.ads = d.ads || []; if (x.id) { const i = d.ads.findIndex(a => a.id === x.id && a.owner === ow); if (i < 0) throw new Error('없는 광고입니다'); d.ads[i] = { ...d.ads[i], ...x, owner: ow }; } else { if (d.ads.filter(a => a.owner === ow).length >= 5) throw new Error('광고는 5개까지 만듭니다'); d.ads.push({ ...x, id: 'AD' + Date.now().toString(36).toUpperCase(), owner: ow, on: true }); } break; }
       case 'adFeed': { const vw = dany(); const P = p.persona || {}; const bd = BANDS[P.age] || [0, 99]; return { ads: (d.ads || []).filter(a => a.on !== false && !(bd[1] < a.ageMin || bd[0] > a.ageMax) && (!P.gender || a.gender === '전체' || a.gender === P.gender) && (!P.interest || !a.interests.length || a.interests.includes(P.interest))).map(a => { const per = a.owner.includes('|'); const [t, n] = a.owner.split('|'); return { ...a, land: per ? '#/lp/' + a.id : '#/' + a.site + '/' + a.owner, brand: per ? t + '조 ' + (vw.startsWith('f:') ? dmask(n) : n) : a.owner + '조', mine: a.owner === vw || a.owner + '조' === vw }; }) }; }
@@ -148,7 +152,7 @@ const fundBar = () => `<div class="siteBar"><a class="logo" href="#/fund"><b>H-<
 // 조별 / 개인 나눔 탭 — 조 결과물(사이트 목록)과 교육생 1인 1페이지(개인 갤러리)를 섞지 않음
 const splitTab = (site, cur) => { const st = site === 'store'; return `<div class="sorttab split" role="tablist">${[['team', '#/' + site, st ? '조별 상품' : '조별 프로젝트', '9개 팀'], ['me', '#/gallery/' + site, st ? '개인 상품' : '개인 프로젝트', '교육생 1인 1페이지']].map(x => `<a class="${x[0] === cur ? 'on' : ''}" href="${x[1]}" role="tab">${x[2]} <small>${x[3]}</small></a>`).join('')}</div>`; };
 // 상품관리 위 메뉴 — 조 등록 · 개인 연습을 언제든 오갈 수 있게(한쪽에 입장해 있어도 다른 쪽 입장 화면으로 감)
-const mgrBar = () => { const h = location.hash; const on = x => h.startsWith(x) ? ' style="color:var(--fg);font-weight:700"' : ''; return `<div class="siteBar"><a class="logo" href="#/manage">상품관리</a><nav><a class="back" href="#/manage"${on('#/manage')}>조 등록</a><a class="back" href="#/practice"${on('#/practice')}>개인 연습</a><a class="back" href="#/gallery/store"${on('#/gallery')}>개인 갤러리</a><a class="back" href="#/ads">광고 관리자 ↗</a><a class="back" href="#/">메인</a></nav></div>`; };
+const mgrBar = () => { const h = location.hash; const on = x => h.startsWith(x) ? ' style="color:var(--fg);font-weight:700"' : ''; return `<div class="siteBar"><a class="logo" href="#/manage">상품관리</a><nav><a class="back" href="#/manage"${on('#/manage')}>조 등록</a><a class="back" href="#/practice"${on('#/practice')}>개인 연습</a><a class="back" href="#/gallery/store"${on('#/gallery')}>개인 갤러리</a><a class="back" href="#/ads">광고 관리자 ↗</a><a class="back" href="#/pres"${on('#/pres')}>발표 평가</a><a class="back" href="#/">메인</a></nav></div>`; };
 const ph = (t, big) => { const i = teamInfo(t) || { n: '상품', c: '리빙' }; return `<div class="ph" style="background:${CATC[i.c] || '#4D5B66'};${big ? 'border-radius:14px;aspect-ratio:1/1;' : ''}">${esc(i.n.split(' ')[0])}</div>`; };
 const img = (u, alt, cls = '') => safeUrl(u) || /^data:image\//.test(u || '') ? `<img class="${cls}" src="${esc(u)}" alt="${esc(alt)}" loading="lazy">` : '';
 const loading = () => { view.innerHTML = '<p class="meta" style="padding:40px 0;text-align:center">불러오는 중…</p>'; };
@@ -414,7 +418,8 @@ const teamOpts = (sel, withEx, bare) => `<option value="">조를 고르세요</o
 // 상품관리 입장 — 조 등록(조 비밀번호) / 개인 연습(조 + 이름 + 본인 번호 · 처음만 반 비밀번호)
 function loginPage(next) {
   const me = ss.get('me') ? JSON.parse(ss.get('me')) : {};
-  view.innerHTML = `${mgrBar()}<div class="lhead"><h1 style="font-size:22px">상품관리 입장</h1></div>
+  const toPres = ss.get('after') === '#/pres';
+  view.innerHTML = `${mgrBar()}<div class="lhead"><h1 style="font-size:22px">${toPres ? '발표 평가 입장' : '상품관리 입장'}</h1></div>${toPres ? '<div class="hint" style="margin-bottom:12px">🎤 발표 평가는 오른쪽 <b>개인 연습</b> 칸(조 · 이름 · 본인 번호)으로 들어와요 — 한 사람이 한 표씩</div>' : ''}
     <div class="mgr two">
       <form class="card gate" id="gt" style="max-width:none;margin:0"><h2 style="font-size:19px">조 등록</h2>
         <p class="meta" style="margin:0">우리 조 상품을 등록하고 심사를 요청합니다. 강사가 공개하면 사이트에 보입니다.</p>
@@ -437,7 +442,7 @@ function loginPage(next) {
   };
   $('#gp').onsubmit = async e => {
     e.preventDefault(); const b = $('#gp button'); b.disabled = true;
-    try { const r = await api('meLogin', { team: $('#pTeam').value, name: $('#pName').value, pin: $('#pPin').value, pw: $('#pPw').value }); ss.set('tok_p', r.token); ss.set('me', JSON.stringify({ team: r.team, name: r.name })); if (r.isNew) toast('개인 연습 칸을 만들었습니다 — 본인 번호를 꼭 기억하세요'); go('#/practice'); route(); }
+    try { const r = await api('meLogin', { team: $('#pTeam').value, name: $('#pName').value, pin: $('#pPin').value, pw: $('#pPw').value }); ss.set('tok_p', r.token); ss.set('me', JSON.stringify({ team: r.team, name: r.name })); if (r.isNew) toast('개인 연습 칸을 만들었습니다 — 본인 번호를 꼭 기억하세요'); const nx = ss.get('after') || '#/practice'; sessionStorage.removeItem('after'); go(nx); route(); }
     catch (err) { toast(err.message); b.disabled = false; }
   };
 }
@@ -883,7 +888,7 @@ async function vAdmin() {
     const R = (t, s) => rows.find(r => r.team === t && r.site === s) || { status: '작성 전' };
     const tot = teams.reduce((a, t) => { const x = stats[t] || {}; a.sv += x.sv || 0; a.fv += x.fv || 0; a.cart += x.cart || 0; a.alarm += x.alarm || 0; return a; }, { sv: 0, fv: 0, cart: 0, alarm: 0 });
     const cell = (t, s) => { const r = R(t, s); return `<span class="pill ${pill(r.status)}">${esc(r.status)}</span>${r.hasDraft ? ` <button class="btn btn-line sm" data-pv="${t}|${s}">보기</button> <button class="btn ${s === 'store' ? 'btn-store' : 'btn-fund'} sm" data-pub="${t}|${s}">공개</button> <button class="btn btn-line sm" data-fix="${t}|${s}">고칠 곳</button>` : ''}${r.hasPub ? ` <button class="btn btn-line sm" data-down="${t}|${s}">내리기</button>` : ''}`; };
-    view.innerHTML = `<div class="siteBar"><div class="logo">관리자</div><nav><a class="back" href="#/manage">상품관리</a><a class="back" href="#/">메인</a></nav></div>
+    view.innerHTML = `<div class="siteBar"><div class="logo">관리자</div><nav><a class="back" href="#/pres/admin">발표 평가 관리 🎤</a><a class="back" href="#/manage">상품관리</a><a class="back" href="#/">메인</a></nav></div>
       <div class="kpi"><div class="card"><div class="l">공개 (스토어 · 펀딩랩)</div><div class="v num">${rows.filter(r => r.site === 'store' && r.hasPub).length} · ${rows.filter(r => r.site === 'fund' && r.hasPub).length}</div></div>
       <div class="card"><div class="l">심사 요청</div><div class="v num">${rows.filter(r => r.status === '심사 요청').length}</div></div>
       <div class="card"><div class="l">장바구니 담기 전환율(전체)</div><div class="v num">${pc(tot.cart, tot.sv)}</div></div>
@@ -1072,10 +1077,88 @@ async function vAds(owner, editId) {
   $('#adf').onsubmit = async e => { e.preventDefault(); const b = $('#adf button[type=submit]'); b.disabled = true; try { await api('adSave', { token: tok, owner, ad: val() }); toast(cur.id ? '수정했습니다' : '게시했습니다 — H-피드에 뜹니다'); go('#/ads/' + owner); } catch (err) { toast(err.message); b.disabled = false; } };
 }
 
+/* ===== 12/15 조 발표 평가 (§40) — PSSD 5항목 · 각 1~5점 · 강사가 연 조만 · 우리 조는 못 함 ===== */
+const PSSD = [
+  ['P', '문제 인식', '누구의 어떤 문제인가 · 왜 이 상품인가', '시장조사 · 고객 장면 · 경쟁 · USP'],
+  ['S', '실현 가능성', '업체 · 손익 · 상품화로 실제로 만들고 팔 수 있나', '업체 조건 · 의향 · 판매 구성 · 공헌이익 · 상세페이지 · 고객 테스트'],
+  ['S', '성장 전략', '판매 채널 · 사이트 숫자 · 1/14 오픈예정까지 일정', 'H-스토어 · H-펀딩랩 · H-피드 숫자'],
+  ['D', '향후 발전방안', '숫자 · 피드백으로 고친 것과 고칠 것', '12/16 협상에서 확인할 것'],
+  ['Q', '질의응답', '질문에 근거를 들어 답하나', '숫자 · 산출물로 답함'],
+];
+const PSC = ['', '아쉬움', '조금 아쉬움', '보통', '좋음', '아주 좋음'];
+let presTimer = null;
+const presBar = () => `<div class="siteBar"><a class="logo" href="#/pres">🎤 발표 평가</a><nav>${auth.a ? '<a class="back" href="#/pres/admin">평가 관리</a>' : ''}<a class="back" href="#/">메인</a></nav></div>`;
+async function vPres() {
+  if (!auth.p && !auth.a) { ss.set('after', '#/pres'); return loginPage(); }
+  const me = auth.p ? JSON.parse(ss.get('me') || '{}') : null;
+  let st = null, sel = [0, 0, 0, 0, 0], memo = '', shown = null;
+  const tn = t => { const i = teamInfo(t); return i ? i.n : ''; };
+  const draw = () => {
+    const open = st.open, mine = !!open && open === st.myTeam, done = st.done.includes(open);
+    const chips = C.TEAMS.map(t => { const k = t.t === open ? 'now' : t.t === st.myTeam ? 'my' : st.done.includes(t.t) ? 'ok' : ''; return `<span class="pchip ${k}">${t.t}조 ${k === 'now' ? '🎤 발표 중' : k === 'my' ? '우리 조' : k === 'ok' ? '✓' : ''}</span>`; }).join('');
+    const tot = sel.reduce((a, b) => a + b, 0), full = sel.every(x => x > 0);
+    const form = `<form class="card pform" id="pf">
+      ${PSSD.map((x, k) => `<div class="pitem"><div class="ph1"><span class="pk">${x[0]}</span><b>${x[1]}</b><span class="pv">${sel[k] ? sel[k] + '점 · ' + PSC[sel[k]] : ''}</span></div><div class="ph2">${x[2]}<small> — ${x[3]}</small></div>
+        <div class="sc5" role="radiogroup" aria-label="${x[1]}">${[1, 2, 3, 4, 5].map(v => `<button type="button" class="${sel[k] === v ? 'on' : ''}" data-k="${k}" data-v="${v}" aria-pressed="${sel[k] === v}">${v}</button>`).join('')}</div></div>`).join('')}
+      <div class="f" style="margin:0"><label for="pmemo">한 줄 의견 <small class="meta">(선택 · 발표 조에게 이름 없이 전달)</small></label><input id="pmemo" maxlength="120" value="${esc(memo)}" placeholder="예: 손익 근거가 분명해서 설득됨 · 1/14 일정이 더 구체적이면 좋겠음"></div>
+      <div class="bar"><span class="ptot num">합계 <b>${tot}</b> / 25</span><button class="btn btn-fund" type="submit" style="width:auto" ${full ? '' : 'disabled'}>${st.mine ? '점수 고치기' : full ? '평가 보내기 🚀' : '다섯 항목을 모두 골라 주세요'}</button></div></form>`;
+    view.innerHTML = `${presBar()}<div class="lhead"><div><h1 style="font-size:22px">12/15 조 발표 평가</h1><div class="meta">PSSD 5항목 · 각 1~5점 · 우리 조 발표는 평가하지 않아요 · 강사가 닫기 전까지 고칠 수 있어요</div></div>${me ? `<button class="btn btn-line sm" id="plo" style="width:auto">나가기</button>` : ''}</div>
+      <p class="cap" style="margin:0 0 10px">${me ? `${esc(me.team)}조 ${esc(me.name)}으로 입장 중` : '강사로 입장 중 — 강사 점수는 25점으로 따로 들어가요'}</p>
+      <div class="pchips">${chips}</div>
+      ${!open ? `<div class="pwait"><div class="pw1">⏳ 지금 평가할 발표가 없어요</div><div class="pw2">발표가 끝나면 강사가 평가를 열어요 — 이 화면을 켜 두면 저절로 바뀌어요</div></div>`
+        : `<div class="pnow"><span class="pill p-fund">🎤 지금 발표</span><b>${esc(open)}조</b> <span class="meta">${esc(tn(open))}</span></div>
+           ${mine ? `<div class="pwait"><div class="pw1">🙌 우리 조 발표 차례예요</div><div class="pw2">우리 조는 평가하지 않아요 — 발표 잘하세요! 다른 조 발표 때 다시 열려요</div></div>`
+           : (done ? `<div class="hint" style="margin-bottom:10px">✅ 평가를 보냈어요 — 합계 ${st.mine ? st.mine.scores.reduce((a, b) => a + b, 0) : ''}점 · 닫히기 전까지 고칠 수 있어요</div>` : '') + form}`}`;
+    if ($('#plo')) $('#plo').onclick = () => { logout(['p']); go('#/'); };
+    $$('.sc5 button').forEach(b => b.onclick = () => { memo = $('#pmemo').value; sel[+b.dataset.k] = +b.dataset.v; draw(); });
+    const f = $('#pf');
+    if (f) f.onsubmit = async e => { e.preventDefault(); memo = $('#pmemo').value; const btn = $('#pf button[type=submit]'); btn.disabled = true;
+      try { const r = await api('presScore', { token: auth.p || auth.a, team: open, scores: sel, memo }); st.mine = { scores: sel.slice(), memo }; if (!st.done.includes(open)) st.done.push(open); toast(`✅ 평가를 보냈어요 — 합계 ${r.total}점`); draw(); }
+      catch (err) { toast(err.message); btn.disabled = false; if (/평가 시간이 아닙니다/.test(err.message)) load(); } };
+  };
+  const load = async () => {
+    try {
+      const r = await api('presState', { token: auth.p || auth.a });
+      const changed = !st || r.open !== st.open;
+      st = r;
+      if (changed) { sel = r.mine ? r.mine.scores.slice() : [0, 0, 0, 0, 0]; memo = r.mine ? r.mine.memo : ''; draw(); if (shown !== null && r.open) toast(`🎤 ${r.open}조 평가가 열렸어요`); shown = r.open; }
+    } catch (e) { if (/입장/.test(e.message)) { logout(['p']); ss.set('after', '#/pres'); if (presTimer) { clearInterval(presTimer); presTimer = null; } return loginPage(); } if (!st) view.innerHTML = presBar() + errBox(e); }
+  };
+  loading(); await load();
+  if (presTimer) clearInterval(presTimer);
+  presTimer = setInterval(() => { if (location.hash.startsWith('#/pres') && !location.hash.startsWith('#/pres/admin')) load(); }, 8000);
+}
+// 강사 — 평가 열기 · 닫기 · 결과(정량 50 + 교육생 25 + 강사 25)
+async function vPresAdmin() {
+  if (!auth.a) return gate('a', vPresAdmin);
+  loading();
+  let R;
+  try { R = await api('presAdmin', { token: auth.a }); } catch (e) { view.innerHTML = presBar() + errBox(e); return; }
+  const pc = x => (x * 100).toFixed(1) + '%';
+  const rows = R.rows.slice();
+  const rk = {}; rows.slice().sort((a, b) => b.total - a.total).forEach((x, i, arr) => { rk[x.team] = 1 + arr.filter(y => y.total > x.total).length; });
+  const QK = [['visit', '누적 방문', x => x.raw.visit + '회'], ['cartRate', '장바구니 전환율', x => x.raw.sv ? pc(x.raw.cart / x.raw.sv) : '—'], ['alarmRate', '알림 신청 전환율', x => x.raw.fv ? pc(x.raw.alarm / x.raw.fv) : '—'], ['ctr', '조 광고 CTR', x => x.raw.imp ? pc(x.raw.click / x.raw.imp) : '—']];
+  view.innerHTML = `${presBar()}<div class="lhead"><div><h1 style="font-size:22px">발표 평가 관리</h1><div class="meta">최종 = 사이트 정량 50 + 교육생 평균 25 + 강사 25 · 정량 기간 ${R.from.slice(5).replace('-', '/')}~${R.to.slice(5).replace('-', '/')}</div></div><button class="btn btn-line sm" id="prf" style="width:auto">새로고침</button></div>
+    <div class="card" style="padding:16px;margin-bottom:14px"><b>지금 평가 열기</b> <span class="meta">— 발표가 끝나면 그 조를 열고, 평가가 다 모이면 닫기 · 한 번에 한 조만 열림</span>
+      <div class="popen">${C.TEAMS.map(t => `<button class="btn ${R.open === t.t ? 'btn-fund' : 'btn-line'}" data-open="${R.open === t.t ? '' : t.t}">${t.t}조 ${R.open === t.t ? '· 닫기' : '열기'}</button>`).join('')}</div>
+      <p class="cap" style="margin:8px 0 0">${R.open ? `🎤 지금 <b>${esc(R.open)}조</b> 평가 중 · 교육생 ${(rows.find(x => x.team === R.open) || {}).n || 0}명 참여` : '지금 열린 조 없음'} · 교육생 화면 주소: <b>${esc(location.origin + location.pathname)}#/pres</b> · <a href="#/pres">강사 점수 매기기 →</a></p></div>
+    <div class="sec"><h2>최종 점수</h2><div class="card tblw"><table><thead><tr><th>순위</th><th>조</th><th class="r">정량(50)</th><th class="r">교육생(25)</th><th class="r">강사(25)</th><th class="r">합계(100)</th></tr></thead><tbody>
+      ${rows.sort((a, b) => rk[a.team] - rk[b.team] || order(a.team) - order(b.team)).map(x => `<tr><td>${rk[x.team]}위</td><td><b>${esc(x.team)}조</b> <small class="meta">${esc((teamInfo(x.team) || {}).n || '')}</small></td><td class="r num">${x.quant}</td><td class="r num">${x.n ? x.stu + ` <small class="meta">(${x.n}명)</small>` : '—'}</td><td class="r num">${x.instItems ? x.inst : '—'}</td><td class="r num"><b>${x.total}</b></td></tr>`).join('')}
+    </tbody></table></div><p class="cap">※ 교육생 = 평가한 교육생 합계(5~25점)의 평균 · 강사 = 강사 합계 그대로 · 아직 평가가 없으면 0으로 계산</p></div>
+    <div class="sec"><h2>사이트 정량 <small class="meta" style="font-weight:500">지표마다 9개 조 순위 점수(1위 12.5 → 9위 1.4) · 같으면 같은 순위 · 기록이 0이면 0점</small></h2><div class="card tblw"><table><thead><tr><th>조</th>${QK.map(q => `<th class="r">${q[1]}</th>`).join('')}<th class="r">합계</th></tr></thead><tbody>
+      ${rows.slice().sort((a, b) => order(a.team) - order(b.team)).map(x => `<tr><td>${esc(x.team)}조</td>${QK.map(q => `<td class="r num">${q[2](x)} <small class="meta">${x.pts[q[0]].rank}위 · ${x.pts[q[0]].pt}</small></td>`).join('')}<td class="r num"><b>${x.quant}</b></td></tr>`).join('')}
+    </tbody></table></div><p class="cap">※ 방문 · 장바구니 · 알림 신청 = 조 상품 페이지(추가 상품 포함) · CTR = 조 광고 클릭 ÷ 노출(광고 주인 본인 클릭은 원래 빠짐) · 사이트 방문은 이름 없이 세는 숫자라 조원 방문을 따로 뺄 수 없음</p></div>
+    <div class="sec"><h2>PSSD 항목별 평균 <small class="meta" style="font-weight:500">교육생 평균 / 강사</small></h2><div class="card tblw"><table><thead><tr><th>조</th>${PSSD.map(x => `<th class="r">${x[0]} ${x[1]}</th>`).join('')}<th>한 줄 의견</th></tr></thead><tbody>
+      ${rows.slice().sort((a, b) => order(a.team) - order(b.team)).map(x => `<tr><td>${esc(x.team)}조</td>${x.items.map((v, k) => `<td class="r num">${x.n ? v : '—'} <small class="meta">/ ${x.instItems ? x.instItems[k] : '—'}</small></td>`).join('')}<td class="meta">${x.memos.length ? x.memos.map(esc).join('<br>') : '—'}</td></tr>`).join('')}
+    </tbody></table></div><p class="cap">※ 누가 몇 점을 줬는지는 시트 '발표평가' 탭</p></div>`;
+  $('#prf').onclick = vPresAdmin;
+  $$('[data-open]').forEach(b => b.onclick = async () => { try { await api('presOpen', { token: auth.a, team: b.dataset.open }); toast(b.dataset.open ? `🎤 ${b.dataset.open}조 평가를 열었어요` : '평가를 닫았어요'); vPresAdmin(); } catch (e) { toast(e.message); } });
+}
+
 /* ===== 길 찾기 ===== */
 function route() {
   if (fixIO) { fixIO.disconnect(); fixIO = null; } document.body.classList.remove('hasfix');
-  closeModal(); galCtx = null;
+  closeModal(); galCtx = null; if (presTimer) { clearInterval(presTimer); presTimer = null; }
   const h = (location.hash || '#/').slice(1).split('/').filter(Boolean);
   isDirty = false;
   scrollTo(0, 0);
@@ -1084,6 +1167,7 @@ function route() {
   if (h[0] === 'manage') return h[1] ? vStudio(h[1] === 'store' ? 'store' : 'fund', h[1] === 'store' && /^[ab]$/.test(h[2] || '') ? h[2] : '') : vManage();
   if (h[0] === 'admin') return vAdmin();
   if (h[0] === 'practice') return h[1] === 'store' || h[1] === 'fund' ? vStudio(h[1], '', true) : vPractice();
+  if (h[0] === 'pres') return h[1] === 'admin' ? vPresAdmin() : vPres();
   if (h[0] === 'feed') return vFeed();
   if (h[0] === 'lp' && h[1]) return vLanding(h[1]);
   if (h[0] === 'ads') return vAds(h[1] === 'team' ? 'team' : h[1] === 'me' ? 'me' : '', h[2] || '');

@@ -372,3 +372,22 @@ tr.adtop td{border-top:2px solid var(--line)}
 .b-wish .lk{font-size:11px;color:var(--sub);font-weight:700}
 .b-wish.on .hz{color:#e8392f}
 .lkm{color:#e8392f;font-weight:700}
+/* 12/15 발표 평가 */
+.pchips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.pchip{border:1px solid var(--line);background:var(--surface);color:var(--sub);border-radius:999px;padding:4px 10px;font-size:13px;font-weight:700}
+.pchip.ok{color:var(--ok);border-color:var(--ok)} .pchip.my{background:var(--bg);color:var(--faint)} .pchip.now{background:var(--fund);border-color:var(--fund);color:#fff}
+.pwait{text-align:center;background:var(--surface);border:1.5px dashed var(--line);border-radius:14px;padding:36px 16px}
+.pw1{font-size:18px;font-weight:700;color:var(--fg)} .pw2{font-size:14px;color:var(--sub);margin-top:6px;word-break:keep-all}
+.pnow{display:flex;align-items:center;gap:8px;font-size:18px;margin-bottom:10px} .pnow b{color:var(--fg)}
+.pform{display:flex;flex-direction:column;gap:16px;padding:18px}
+.pitem{display:flex;flex-direction:column;gap:6px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.ph1{display:flex;align-items:center;gap:8px;font-size:16px;color:var(--fg)}
+.pk{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:6px;background:var(--fund-soft);color:var(--fund);font-weight:700;font-size:14px}
+.pv{margin-left:auto;font-size:13px;color:var(--fund);font-weight:700}
+.ph2{font-size:14px;color:var(--body);word-break:keep-all} .ph2 small{color:var(--faint)}
+.sc5{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.sc5 button{border:1px solid var(--line);background:var(--surface);color:var(--body);border-radius:10px;padding:10px 0;font-size:17px;font-weight:700}
+.sc5 button.on{background:var(--fund);border-color:var(--fund);color:#fff}
+.ptot{font-size:15px} .ptot b{font-size:20px;color:var(--fund)}
+.popen{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px;margin-top:10px}
+.popen .btn{width:100%;padding:10px 4px}

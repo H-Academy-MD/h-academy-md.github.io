@@ -20,6 +20,7 @@ const SHEETS = {
   alarm: ['알림신청', ['시각', '조', '이름(별명)', '관심 리워드', '채널']],
   cart: ['장바구니', ['시각', '조', '옵션', '수량', '추가상품', '채널']],
   like: ['좋아요', ['시각', '조', '사이트', '누가', '채널']],
+  pres: ['발표평가', ['시각', '발표 조', '평가자', 'P 문제 인식', 'S 실현 가능성', 'S 성장 전략', 'D 향후 발전방안', '질의응답', '합계(25)', '한 줄 의견']],
   log: ['기록', ['시각', '종류', '조', '내용']],
   person: ['개인', ['조', '이름', '번호(암호화)', 'H-스토어 연습본', 'H-펀딩랩 연습본', '수정 시각', '만든 시각', 'H-스토어 갤러리본', 'H-펀딩랩 갤러리본']],
   preact: ['개인반응', ['시각', '조', '이름', '사이트', '종류', '누가']],
@@ -112,6 +113,11 @@ function route_(p) {
   if (a === 'adEvent') return adEvent_(viewerAny_(p.token, p.anon), p.id, p.kind, p.by);
   if (a === 'adLanding') return adLanding_(viewerAny_(p.token, p.anon), p.id);
   if (a === 'lpReact') return lpReact_(viewerAny_(p.token, p.anon), p.id, p.kind);
+  // 12/15 조 발표 평가 — 개인 연습 입장권(교육생) · 강사 입장권 · 강사가 연 조만 · 우리 조는 평가 못 함
+  if (a === 'presState') return presState_(presWho_(p.token));
+  if (a === 'presScore') return presScore_(presWho_(p.token), team_(p.team), p.scores, p.memo);
+  if (a === 'presOpen') { need_(p.token, 'a'); const t = String(p.team || ''); if (t && MAIN.indexOf(t) < 0) throw new Error('조를 골라 주세요'); setCfg_('PRES_OPEN', t); add_('log', [now_(), t ? '발표 평가 열기' : '발표 평가 닫기', t, '']); return { ok: true, open: t }; }
+  if (a === 'presAdmin') { need_(p.token, 'a'); return presAdmin_(); }
   // 강사 (강사 비밀번호)
   if (a === 'adminLogin') return login_(p.pw, 'ADMIN_PW', 'a');
   if (a === 'adminList') { need_(p.token, 'a'); return { ok: true, rows: adminRows_(), stats: stats_(), persons: personsAll_(), ads: adAll_() }; }
@@ -553,6 +559,60 @@ function stats_() {
   sh_('cart').getDataRange().getValues().slice(1).forEach(r => bump(String(r[1]), 'cart', r[5] || '직접'));
   sh_('like').getDataRange().getValues().slice(1).forEach(r => { const t = String(r[1]); s[t] = s[t] || { sv: 0, fv: 0, alarm: 0, cart: 0, ch: {} }; const k = r[2] === 'fund' ? 'flike' : 'slike'; s[t][k] = (s[t][k] || 0) + 1; });
   return s;
+}
+
+/* ---------- 12/15 조 발표 평가 (§40) ----------
+ * 최종 = 사이트 정량 50(지표 4개 × 12.5 · 9개 조 순위 점수) + 교육생 평균 25 + 강사 25
+ * 발표 · 평가 항목 = PSSD(P 문제 인식 · S 실현 가능성 · S 성장 전략 · D 향후 발전방안) + 질의응답 · 각 1~5점(합계 25)
+ */
+const PRES_FROM = '2026-12-08', PRES_TO = '2026-12-14';
+function presWho_(token) {
+  const k = tok_(token);
+  if (k === 'a') return { id: '강사', team: '', inst: true };
+  if (k.indexOf('p:') === 0) { const tn = k.slice(2); return { id: tn, team: tn.split('|')[0], inst: false }; }
+  throw new Error('개인 연습 입장(조 · 이름 · 본인 번호)으로 들어와 주세요');
+}
+function presState_(w) {
+  const open = cfg_('PRES_OPEN'); const v = sh_('pres').getDataRange().getValues().slice(1).filter(r => String(r[2]) === w.id);
+  const done = v.map(r => String(r[1])); const m = v.find(r => String(r[1]) === open);
+  return { ok: true, open: open, myTeam: w.team, inst: w.inst, done: done, mine: m ? { scores: m.slice(3, 8).map(Number), memo: String(m[9] || '') } : null };
+}
+function presScore_(w, team, scores, memo) {
+  if (cfg_('PRES_OPEN') !== team) throw new Error('지금은 이 조 평가 시간이 아닙니다 — 강사가 닫았거나 다른 조로 바뀜');
+  if (w.team === team) throw new Error('우리 조 발표는 평가하지 않습니다');
+  const sc = [0, 1, 2, 3, 4].map(k => Math.round(+((scores || [])[k])));
+  if (sc.some(x => !(x >= 1 && x <= 5))) throw new Error('다섯 항목 모두 1~5점을 골라 주세요');
+  const total = sc.reduce((a, b) => a + b, 0);
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const sh = sh_('pres'); const v = sh.getDataRange().getValues(); const row = [now_(), team, w.id].concat(sc, [total, clip_(memo, 120)]);
+    for (let i = 1; i < v.length; i++) if (String(v[i][1]) === team && String(v[i][2]) === w.id) { sh.getRange(i + 1, 1, 1, row.length).setValues([row]); return { ok: true, total: total, updated: true }; }
+    sh.appendRow(row); return { ok: true, total: total };
+  } finally { lock.releaseLock(); }
+}
+function presAdmin_() {
+  const inRange = t => { const d = String(t).slice(0, 10); return d >= PRES_FROM && d <= PRES_TO; };
+  const base = t => String(t).replace(/[ab]$/, '');
+  const q = {}; MAIN.forEach(t => { q[t] = { visit: 0, sv: 0, fv: 0, cart: 0, alarm: 0, imp: 0, click: 0 }; });
+  const bump = (t, k) => { t = base(t); if (q[t]) q[t][k]++; };
+  sh_('visit').getDataRange().getValues().slice(1).forEach(r => { if (!inRange(r[0])) return; bump(r[1], 'visit'); bump(r[1], r[2] === 'fund' ? 'fv' : 'sv'); });
+  sh_('cart').getDataRange().getValues().slice(1).forEach(r => { if (inRange(r[0])) bump(r[1], 'cart'); });
+  sh_('alarm').getDataRange().getValues().slice(1).forEach(r => { if (inRange(r[0])) bump(r[1], 'alarm'); });
+  const owner = {}; adRows_().forEach(r => { owner[String(r[0])] = String(r[2]); });
+  sh_('adlog').getDataRange().getValues().slice(1).forEach(r => { if (!inRange(r[0])) return; const o = owner[String(r[1])]; if (!o || o.indexOf('|') >= 0) return; if (r[2] === 'imp') bump(o, 'imp'); else if (r[2] === 'click') bump(o, 'click'); });
+  const metric = { visit: t => q[t].visit, cartRate: t => q[t].sv ? q[t].cart / q[t].sv : 0, alarmRate: t => q[t].fv ? q[t].alarm / q[t].fv : 0, ctr: t => q[t].imp ? q[t].click / q[t].imp : 0 };
+  const pts = {}; MAIN.forEach(t => { pts[t] = {}; });
+  Object.keys(metric).forEach(k => { MAIN.forEach(t => { const v = metric[k](t); const rank = 1 + MAIN.filter(u => metric[k](u) > v).length; pts[t][k] = { v: v, rank: rank, pt: v > 0 ? Math.round(12.5 * (MAIN.length - rank + 1) / MAIN.length * 10) / 10 : 0 }; }); });
+  const ev = sh_('pres').getDataRange().getValues().slice(1);
+  const out = MAIN.map(t => {
+    const S = ev.filter(r => String(r[1]) === t && String(r[2]) !== '강사'); const I = ev.find(r => String(r[1]) === t && String(r[2]) === '강사');
+    const avg = k => S.length ? Math.round(S.reduce((a, r) => a + (+r[3 + k] || 0), 0) / S.length * 10) / 10 : 0;
+    const stu = S.length ? Math.round(S.reduce((a, r) => a + (+r[8] || 0), 0) / S.length * 10) / 10 : 0;
+    const inst = I ? +I[8] || 0 : 0; const qt = Math.round(Object.keys(metric).reduce((a, k) => a + pts[t][k].pt, 0) * 10) / 10;
+    return { team: t, raw: q[t], pts: pts[t], quant: qt, n: S.length, items: [0, 1, 2, 3, 4].map(avg), stu: stu, inst: inst, instItems: I ? I.slice(3, 8).map(Number) : null,
+      memos: S.concat(I ? [I] : []).filter(r => r[9]).map(r => String(r[9])), total: Math.round((qt + stu + inst) * 10) / 10 };
+  });
+  return { ok: true, open: cfg_('PRES_OPEN'), from: PRES_FROM, to: PRES_TO, rows: out };
 }
 
 /* ---------- 도구 ---------- */
