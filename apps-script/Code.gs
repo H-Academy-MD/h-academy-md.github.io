@@ -20,6 +20,8 @@ const SHEETS = {
   alarm: ['알림신청', ['시각', '조', '이름(별명)', '관심 리워드', '채널']],
   cart: ['장바구니', ['시각', '조', '옵션', '수량', '추가상품', '채널']],
   like: ['좋아요', ['시각', '조', '사이트', '누가', '채널']],
+  lview: ['목록방문', ['시각', '사이트', '채널']],
+  lclick: ['썸네일클릭', ['시각', '조', '사이트', '채널']],
   pres: ['발표평가', ['시각', '발표 조', '평가자', 'P 문제 인식', 'S 실현 가능성', 'S 성장 전략', 'D 향후 발전방안', '질의응답', '합계(25)', '한 줄 의견']],
   log: ['기록', ['시각', '종류', '조', '내용']],
   person: ['개인', ['조', '이름', '번호(암호화)', 'H-스토어 연습본', 'H-펀딩랩 연습본', '수정 시각', '만든 시각', 'H-스토어 갤러리본', 'H-펀딩랩 갤러리본']],
@@ -79,6 +81,9 @@ function route_(p) {
   if (a === 'item') { const t = ts_(p.team, p.site), si = site_(p.site); const L = likeRows_(t, si); return { ok: true, item: getPublic_(t, si), likes: L.length, liked: !!p.anon && L.some(r => String(r[3]) === String(p.anon)) }; }
   // 좋아요(♡) — 브라우저 표시로 한 사람 한 번 · 다시 누르면 취소
   if (a === 'like') return like_(ts_(p.team, p.site), site_(p.site), p.anon, p.on !== false, p.ch);
+  // 목록 방문 · 썸네일 클릭(목록에서 상품 카드를 누름) — 썸네일 클릭률 = 썸네일 클릭 ÷ 목록 방문
+  if (a === 'listView') { add_('lview', [now_(), site_(p.site), ch_(p.ch)]); return { ok: true }; }
+  if (a === 'listClick') { add_('lclick', [now_(), ts_(p.team, p.site), site_(p.site), ch_(p.ch)]); return { ok: true }; }
   if (a === 'visit') { add_('visit', [now_(), ts_(p.team, p.site), site_(p.site), ch_(p.ch)]); return { ok: true }; }
   if (a === 'alarm') {
     add_('alarm', [now_(), ts_(p.team, 'fund'), clip_(p.nick, 20), clip_(p.want, 60), ch_(p.ch)]);
@@ -558,6 +563,8 @@ function stats_() {
   sh_('alarm').getDataRange().getValues().slice(1).forEach(r => bump(String(r[1]), 'alarm', r[4] || '직접'));
   sh_('cart').getDataRange().getValues().slice(1).forEach(r => bump(String(r[1]), 'cart', r[5] || '직접'));
   sh_('like').getDataRange().getValues().slice(1).forEach(r => { const t = String(r[1]); s[t] = s[t] || { sv: 0, fv: 0, alarm: 0, cart: 0, ch: {} }; const k = r[2] === 'fund' ? 'flike' : 'slike'; s[t][k] = (s[t][k] || 0) + 1; });
+  sh_('lclick').getDataRange().getValues().slice(1).forEach(r => { const t = String(r[1]); s[t] = s[t] || { sv: 0, fv: 0, alarm: 0, cart: 0, ch: {} }; const k = r[2] === 'fund' ? 'fclick' : 'sclick'; s[t][k] = (s[t][k] || 0) + 1; });
+  s._lv = { store: 0, fund: 0 }; sh_('lview').getDataRange().getValues().slice(1).forEach(r => { s._lv[r[1] === 'fund' ? 'fund' : 'store']++; });
   return s;
 }
 
