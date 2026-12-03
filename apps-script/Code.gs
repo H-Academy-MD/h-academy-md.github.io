@@ -82,7 +82,7 @@ function route_(p) {
   // 좋아요(♡) — 브라우저 표시로 한 사람 한 번 · 다시 누르면 취소
   if (a === 'like') return like_(ts_(p.team, p.site), site_(p.site), p.anon, p.on !== false, p.ch);
   // 목록 방문 · 썸네일 클릭(목록에서 상품 카드를 누름) — 썸네일 클릭률 = 썸네일 클릭 ÷ 목록 방문
-  if (a === 'listView') { add_('lview', [now_(), site_(p.site), ch_(p.ch)]); return { ok: true }; }
+  if (a === 'listView') { add_('lview', [now_(), (p.gal ? 'g:' : '') + site_(p.site), ch_(p.ch)]); return { ok: true }; } // g: = 개인 상품 목록
   if (a === 'listClick') { add_('lclick', [now_(), ts_(p.team, p.site), site_(p.site), ch_(p.ch)]); return { ok: true }; }
   if (a === 'visit') { add_('visit', [now_(), ts_(p.team, p.site), site_(p.site), ch_(p.ch)]); return { ok: true }; }
   if (a === 'alarm') {
@@ -226,7 +226,7 @@ function peers_(team, site) {
   }
   return out;
 }
-function personsAll_() { const v = sh_('person').getDataRange().getValues(); const st = personStatsAll_(); return v.slice(1).map(r => { const k = String(r[0]) + '|' + String(r[1]); return { team: String(r[0]), name: String(r[1]), store: !!r[3], fund: !!r[4], updated: r[5] ? String(r[5]) : '', gStore: !!r[7], gFund: !!r[8], stats: st[k] || {} }; }); }
+function personsAll_() { const v = sh_('person').getDataRange().getValues(); const st = personStatsAll_(); return v.slice(1).map(r => { const k = String(r[0]) + '|' + String(r[1]); return { team: String(r[0]), name: String(r[1]), store: !!r[3], fund: !!r[4], updated: r[5] ? String(r[5]) : '', gStore: !!r[7], gFund: !!r[8], stats: st[k] || { store: { lv: st._glv.store }, fund: { lv: st._glv.fund } } }; }); }
 function personPublish_(me, site, on) {
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
@@ -259,14 +259,16 @@ function gWho_(p) {
 }
 function maskName_(n) { n = String(n); return n.length <= 2 ? n.charAt(0) + '○' : n.charAt(0) + '○'.repeat(n.length - 2) + n.charAt(n.length - 1); }
 function personStatsAll_() {
-  const m = {}; const get = (k, s) => { m[k] = m[k] || { store: { visit: 0, cart: 0, like: 0, out: 0, score: 0, n: 0 }, fund: { visit: 0, alarm: 0, like: 0, out: 0, score: 0, n: 0 } }; return m[k][s]; };
-  sh_('preact').getDataRange().getValues().slice(1).forEach(r => { const o = get(String(r[1]) + '|' + String(r[2]), r[3] === 'fund' ? 'fund' : 'store'); const kd = String(r[4]); if (kd !== 'visit' && String(r[5]).indexOf('f:') === 0) o.out++; if (kd === 'visit') o.visit++; else if (kd === 'like') o.like++; else if (kd === 'cart' && o.cart !== undefined) o.cart++; else if (kd === 'alarm' && o.alarm !== undefined) o.alarm++; });
+  const m = {}; const get = (k, s) => { m[k] = m[k] || { store: { visit: 0, click: 0, lv: 0, cart: 0, like: 0, out: 0, score: 0, n: 0 }, fund: { visit: 0, click: 0, lv: 0, alarm: 0, like: 0, out: 0, score: 0, n: 0 } }; return m[k][s]; };
+  sh_('preact').getDataRange().getValues().slice(1).forEach(r => { const o = get(String(r[1]) + '|' + String(r[2]), r[3] === 'fund' ? 'fund' : 'store'); const kd = String(r[4]); if (kd !== 'visit' && kd !== 'click' && String(r[5]).indexOf('f:') === 0) o.out++; if (kd === 'visit') o.visit++; else if (kd === 'click') o.click++; else if (kd === 'like') o.like++; else if (kd === 'cart' && o.cart !== undefined) o.cart++; else if (kd === 'alarm' && o.alarm !== undefined) o.alarm++; });
   sh_('pscore').getDataRange().getValues().slice(1).forEach(r => { const o = get(String(r[1]) + '|' + String(r[2]), r[3] === 'fund' ? 'fund' : 'store'); o.score += +r[10] || 0; o.n++; });
-  Object.values(m).forEach(x => ['store', 'fund'].forEach(s => { x[s].avg = x[s].n ? Math.round(x[s].score / x[s].n * 10) / 10 : 0; delete x[s].score; }));
+  const glv = { store: 0, fund: 0 }; sh_('lview').getDataRange().getValues().slice(1).forEach(r => { if (r[1] === 'g:store') glv.store++; else if (r[1] === 'g:fund') glv.fund++; });
+  m._glv = glv; Object.values(m).forEach(x => { if (x.store) { x.store.lv = glv.store; x.fund.lv = glv.fund; } });
+  Object.values(m).forEach(x => ['store', 'fund'].forEach(s => { if (!x[s]) return; x[s].avg = x[s].n ? Math.round(x[s].score / x[s].n * 10) / 10 : 0; delete x[s].score; }));
   return m;
 }
 function personStats_(team, name, withMemo) {
-  const st = personStatsAll_()[team + '|' + name] || { store: { visit: 0, cart: 0, n: 0, avg: 0 }, fund: { visit: 0, alarm: 0, n: 0, avg: 0 } };
+  const all = personStatsAll_(); const st = all[team + '|' + name] || { store: { visit: 0, cart: 0, n: 0, avg: 0, lv: all._glv.store }, fund: { visit: 0, alarm: 0, n: 0, avg: 0, lv: all._glv.fund } };
   const i = personRow_(team, name); const r = i ? sh_('person').getRange(i, 1, 1, 9).getValues()[0] : [];
   st.store.on = !!r[7]; st.fund.on = !!r[8]; st.store.saved = !!r[3]; st.fund.saved = !!r[4];
   if (withMemo) { st.store.memo = []; st.fund.memo = []; sh_('pscore').getDataRange().getValues().slice(1).forEach(x => { if (String(x[1]) === team && String(x[2]) === name && x[11]) st[x[3] === 'fund' ? 'fund' : 'store'].memo.push({ total: +x[10] || 0, memo: String(x[11]) }); }); }
@@ -294,7 +296,7 @@ function galleryItem_(site, team, name, viewer) {
   return { ok: true, pid: pid_(team, name), team: team, name: inClass ? name : maskName_(name), inClass: inClass, item: d, self: viewer === team + '|' + name, stats: { visit: x.visit || 0, cart: x.cart || 0, alarm: x.alarm || 0, like: x.like || 0, avg: x.avg || 0, n: x.n || 0 }, mine: mine, reacted: reacted };
 }
 function galleryReact_(viewer, site, team, name, kind) {
-  if (['visit', 'cart', 'alarm', 'like', 'unlike'].indexOf(kind) < 0) throw new Error('알 수 없는 반응');
+  if (['visit', 'click', 'cart', 'alarm', 'like', 'unlike'].indexOf(kind) < 0) throw new Error('알 수 없는 반응');
   if (viewer === team + '|' + name) return { ok: true, self: true }; // 내 페이지는 세지 않음
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
@@ -564,15 +566,15 @@ function stats_() {
   sh_('cart').getDataRange().getValues().slice(1).forEach(r => bump(String(r[1]), 'cart', r[5] || '직접'));
   sh_('like').getDataRange().getValues().slice(1).forEach(r => { const t = String(r[1]); s[t] = s[t] || { sv: 0, fv: 0, alarm: 0, cart: 0, ch: {} }; const k = r[2] === 'fund' ? 'flike' : 'slike'; s[t][k] = (s[t][k] || 0) + 1; });
   sh_('lclick').getDataRange().getValues().slice(1).forEach(r => { const t = String(r[1]); s[t] = s[t] || { sv: 0, fv: 0, alarm: 0, cart: 0, ch: {} }; const k = r[2] === 'fund' ? 'fclick' : 'sclick'; s[t][k] = (s[t][k] || 0) + 1; });
-  s._lv = { store: 0, fund: 0 }; sh_('lview').getDataRange().getValues().slice(1).forEach(r => { s._lv[r[1] === 'fund' ? 'fund' : 'store']++; });
+  s._lv = { store: 0, fund: 0 }; sh_('lview').getDataRange().getValues().slice(1).forEach(r => { if (r[1] === 'store' || r[1] === 'fund') s._lv[r[1]]++; });
   return s;
 }
 
 /* ---------- 12/15 조 발표 평가 (§40) ----------
- * 최종 = 사이트 정량 50(지표 4개 × 12.5 · 9개 조 순위 점수) + 교육생 평균 25 + 강사 25
+ * 최종 = 사이트 정량 50(지표 5개 × 10 · 9개 조 순위 점수 — 방문 · 썸네일 클릭률 · 장바구니 전환율 · 알림 신청 전환율 · 광고 CTR) + 교육생 평균 25 + 강사 25
  * 발표 · 평가 항목 = PSSD(P 문제 인식 · S 실현 가능성 · S 성장 전략 · D 향후 발전방안) + 질의응답 · 각 1~5점(합계 25)
  */
-const PRES_FROM = '2026-12-08', PRES_TO = '2026-12-14';
+const PRES_FROM = '2026-12-08', PRES_TO = '2026-12-14', PRES_PT = 10; // 정량 지표 5개 × 10점 = 50
 function presWho_(token) {
   const k = tok_(token);
   if (k === 'a') return { id: '강사', team: '', inst: true };
@@ -600,16 +602,18 @@ function presScore_(w, team, scores, memo) {
 function presAdmin_() {
   const inRange = t => { const d = String(t).slice(0, 10); return d >= PRES_FROM && d <= PRES_TO; };
   const base = t => String(t).replace(/[ab]$/, '');
-  const q = {}; MAIN.forEach(t => { q[t] = { visit: 0, sv: 0, fv: 0, cart: 0, alarm: 0, imp: 0, click: 0 }; });
+  const q = {}; MAIN.forEach(t => { q[t] = { visit: 0, sv: 0, fv: 0, cart: 0, alarm: 0, imp: 0, click: 0, lc: 0 }; }); let lv = 0;
   const bump = (t, k) => { t = base(t); if (q[t]) q[t][k]++; };
   sh_('visit').getDataRange().getValues().slice(1).forEach(r => { if (!inRange(r[0])) return; bump(r[1], 'visit'); bump(r[1], r[2] === 'fund' ? 'fv' : 'sv'); });
   sh_('cart').getDataRange().getValues().slice(1).forEach(r => { if (inRange(r[0])) bump(r[1], 'cart'); });
   sh_('alarm').getDataRange().getValues().slice(1).forEach(r => { if (inRange(r[0])) bump(r[1], 'alarm'); });
+  sh_('lview').getDataRange().getValues().slice(1).forEach(r => { if (inRange(r[0]) && (r[1] === 'store' || r[1] === 'fund')) lv++; });
+  sh_('lclick').getDataRange().getValues().slice(1).forEach(r => { if (inRange(r[0])) bump(r[1], 'lc'); });
   const owner = {}; adRows_().forEach(r => { owner[String(r[0])] = String(r[2]); });
   sh_('adlog').getDataRange().getValues().slice(1).forEach(r => { if (!inRange(r[0])) return; const o = owner[String(r[1])]; if (!o || o.indexOf('|') >= 0) return; if (r[2] === 'imp') bump(o, 'imp'); else if (r[2] === 'click') bump(o, 'click'); });
-  const metric = { visit: t => q[t].visit, cartRate: t => q[t].sv ? q[t].cart / q[t].sv : 0, alarmRate: t => q[t].fv ? q[t].alarm / q[t].fv : 0, ctr: t => q[t].imp ? q[t].click / q[t].imp : 0 };
+  const metric = { visit: t => q[t].visit, thumb: t => lv ? q[t].lc / lv : 0, cartRate: t => q[t].sv ? q[t].cart / q[t].sv : 0, alarmRate: t => q[t].fv ? q[t].alarm / q[t].fv : 0, ctr: t => q[t].imp ? q[t].click / q[t].imp : 0 };
   const pts = {}; MAIN.forEach(t => { pts[t] = {}; });
-  Object.keys(metric).forEach(k => { MAIN.forEach(t => { const v = metric[k](t); const rank = 1 + MAIN.filter(u => metric[k](u) > v).length; pts[t][k] = { v: v, rank: rank, pt: v > 0 ? Math.round(12.5 * (MAIN.length - rank + 1) / MAIN.length * 10) / 10 : 0 }; }); });
+  Object.keys(metric).forEach(k => { MAIN.forEach(t => { const v = metric[k](t); const rank = 1 + MAIN.filter(u => metric[k](u) > v).length; pts[t][k] = { v: v, rank: rank, pt: v > 0 ? Math.round(PRES_PT * (MAIN.length - rank + 1) / MAIN.length * 10) / 10 : 0 }; }); });
   const ev = sh_('pres').getDataRange().getValues().slice(1);
   const out = MAIN.map(t => {
     const S = ev.filter(r => String(r[1]) === t && String(r[2]) !== '강사'); const I = ev.find(r => String(r[1]) === t && String(r[2]) === '강사');
@@ -619,7 +623,7 @@ function presAdmin_() {
     return { team: t, raw: q[t], pts: pts[t], quant: qt, n: S.length, items: [0, 1, 2, 3, 4].map(avg), stu: stu, inst: inst, instItems: I ? I.slice(3, 8).map(Number) : null,
       memos: S.concat(I ? [I] : []).filter(r => r[9]).map(r => String(r[9])), total: Math.round((qt + stu + inst) * 10) / 10 };
   });
-  return { ok: true, open: cfg_('PRES_OPEN'), from: PRES_FROM, to: PRES_TO, rows: out };
+  return { ok: true, open: cfg_('PRES_OPEN'), from: PRES_FROM, to: PRES_TO, lv: lv, rows: out };
 }
 
 /* ---------- 도구 ---------- */
