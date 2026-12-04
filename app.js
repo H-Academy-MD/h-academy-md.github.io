@@ -466,7 +466,7 @@ function loginPage(next) {
         <div class="f"><label for="pTeam">조</label><select id="pTeam" required>${teamOpts(me.team || myTeam(), false, true)}</select></div>
         <div class="f"><label for="pName">이름</label><input id="pName" maxlength="10" autocomplete="off" value="${esc(me.name || '')}" required></div>
         <div class="f"><label for="pPin">본인 번호(숫자 4자리)</label><input id="pPin" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="off" required><div class="hint">처음 입장할 때 내가 정하는 번호 — 다음부터 이 번호로 들어와요 · 잊으면 강사에게</div></div>
-        <div class="f"><label for="pPw">반 비밀번호 <small class="meta">(처음 한 번만)</small></label><input id="pPw" type="password" inputmode="numeric" autocomplete="off"></div>
+        <div class="f"><label for="pPw">반 비밀번호 <small class="meta">(처음 한 번만)</small></label><input id="pPw" type="text" inputmode="numeric" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="강사가 알려 준 반 비밀번호 — 입력한 글자가 보여요"><div class="hint">조 비밀번호와 다른 번호 · 브라우저가 자동으로 채운 값이면 지우고 직접 입력</div></div>
         <button class="btn btn-store" type="submit">입장</button><p class="ferr" id="gpMsg" role="status" aria-live="polite"></p></form>`}
     ${DEMO ? '<p class="cap" style="text-align:center">체험 모드 — 아무 값이나 넣으면 들어갑니다(본인 번호는 숫자 4자리)</p>' : ''}
     <p class="cap" style="text-align:center"><a href="#/my">← 교육생 메뉴</a> · <a href="#/guide">📖 처음이면 사용 설명서</a></p>`;
