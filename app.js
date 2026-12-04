@@ -257,6 +257,16 @@ const comboOf = d => { const N = (d.optNames || []).filter(Boolean); const O = d
 const comboSel = (d, opts) => { const N = comboOf(d); const P = cartSel.parts || []; const P0 = P.slice(0, N.length);
   return N.map((n, j) => { const vals = [...new Set(opts.map(o => o.parts[j]))]; const last = j === N.length - 1;
     return `<div class="f"><label for="optc${j}">${esc(n)} 선택</label><select id="optc${j}" class="optc" data-j="${j}" ${j > 0 && !P0[j - 1] ? 'disabled' : ''}><option value="">${j > 0 && !P0[j - 1] ? '먼저 ' + esc(N[j - 1]) + ' 선택' : '선택하세요'}</option>${vals.map(v => { const o = last ? opts.find(x => x.parts.every((p, q) => q === j ? p === v : p === P0[q])) : null; return `<option value="${esc(v)}" ${P0[j] === v ? 'selected' : ''}>${esc(v)}${o && num(o.add) ? ' (' + (num(o.add) > 0 ? '+' : '') + num(o.add).toLocaleString('ko-KR') + '원)' : ''}</option>`; }).join('')}</select></div>`; }).join(''); };
+// 미리보기 창 — 옵션을 고르면 실제처럼 선택 줄 · 옵션가 · 총 금액이 바뀜(장바구니 · 구매는 막힘)
+function pvOpen(d, tm, site) {
+  cartSel = { opt: -1, qty: 1, add: false, wish: false };
+  const m = modal(`<div id="pvBox" style="text-align:left;max-height:75vh;overflow:auto"></div><button class="btn btn-line" data-close>닫기</button>`); m.querySelector('.modal').classList.add('wide');
+  const box = m.querySelector('#pvBox');
+  const draw = () => { const y = box.scrollTop; box.innerHTML = site === 'store' ? storeDetail(d, tm, true) : fundDetail(d, tm, true); box.scrollTop = y; bindGallery();
+    const o = box.querySelector('#opt'); if (o) o.onchange = e => { cartSel.opt = +e.target.value; cartSel.qty = 1; draw(); };
+    box.querySelectorAll('.optc').forEach(el => el.onchange = () => { const j = +el.dataset.j; const P = (cartSel.parts || []).slice(0, j); P[j] = el.value; cartSel.parts = P; const n = (d.optNames || []).filter(Boolean).length; cartSel.opt = P.length === n && P.every(Boolean) ? (d.options || []).findIndex(x => x.parts.every((p, q) => p === P[q])) : -1; draw(); }); };
+  draw();
+}
 function storeDetail(d, team, preview, bare) { // bare = 위 메뉴 · 경로 없이(개인 페이지 · 광고 랜딩은 따로 붙임)
   const opts = d.options || [];
   const o = opts[cartSel.opt];
@@ -926,7 +936,7 @@ async function vStudio(site, ext, me) {
       $('#sb').onclick = () => { const m = missing(secs); if (m.length) { modal(`<div class="m1">아직 비어 있는 칸</div><div style="text-align:left;font-size:14px;line-height:1.7">${m.map(x => '· ' + esc(x)).join('<br>')}</div><button class="btn btn-line" data-close>채우러 가기</button>`); return; } if (me) { modal(`<div class="m1">빈칸 없음</div><div class="m2">실제였다면 심사 요청을 할 수 있는 상태입니다. 갤러리에 올리면 사이트 '개인 상품' 칸에 공개되어 반 친구 · 지인이 장바구니 · 알림 신청을, 반 친구는 평가까지 남깁니다.</div><div class="bar" style="justify-content:center"><button class="btn btn-line" data-close>나중에</button><button class="btn ${site === 'store' ? 'btn-store' : 'btn-fund'}" id="pub">저장하고 갤러리에 올리기</button></div>`);
           $('#pub').onclick = async () => { $('#pub').disabled = true; try { await api('meSave', { token: auth.p, site, data: draft }); const pr = await api('mePublish', { token: auth.p, site, on: true }); dirty(false); closeModal(); toast('🎉 갤러리에 올렸어요 — 개인 상품 칸에 공개됐어요'); go('#/gallery/' + site + '/' + pr.pid); } catch (e) { toast(e.message); $('#pub').disabled = false; } };
           return; } doSave(true); };
-      $('#pv').onclick = () => { const d = { ...draft, alarms: 0 }; modal(`<div style="text-align:left;max-height:75vh;overflow:auto">${site === 'store' ? storeDetail(d, tm, true) : fundDetail(d, tm, true)}</div><button class="btn btn-line" data-close>닫기</button>`).querySelector('.modal').classList.add('wide'); bindGallery(); };
+      $('#pv').onclick = () => pvOpen({ ...draft, alarms: 0 }, tm, site);
     };
     const doSave = async submit => {
       const b = submit ? $('#sb') : $('#sv'); b.disabled = true;
@@ -981,7 +991,7 @@ async function vAdmin(tab = 'review') {
       modal(`<div class="m1">${esc(t)}조 ${esc(n)}의 ${si === 'store' ? 'H-스토어' : 'H-펀딩랩'} 개인 페이지를 내릴까요?</div><div class="m2">사이트 '개인 상품' 칸에서 바로 사라져요 · 저장본은 그대로 남아 교육생이 고쳐서 다시 올릴 수 있어요</div><div class="bar" style="justify-content:center;gap:8px"><button class="btn btn-line" data-close style="width:auto">취소</button><button class="btn btn-store" id="moffGo" style="width:auto">내리기</button></div>`);
       $('#moffGo').onclick = async () => { try { await api('adminPersonOff', { token: auth.a, team: t, name: n, site: si }); closeModal(); toast('내렸어요 — 교육생에게 고칠 점을 알려 주세요'); vAdmin(tab); } catch (e) { toast(e.message); } }; });
     $$('[data-mpv]').forEach(b => b.onclick = async () => { const [t, n, s] = b.dataset.mpv.split('|'); try { const { peers } = await api('peers', { token: auth.a, team: t, site: s }); const x = peers.find(y => y.name === n); const d = { ...((x && x.draft) || {}), alarms: 0 }; modal(`<div class="m2" style="margin-bottom:8px">개인 연습 · ${esc(t)}조 ${esc(n)} · 비공개</div><div style="text-align:left;max-height:75vh;overflow:auto">${s === 'store' ? storeDetail(d, t, true) : fundDetail(d, t, true)}</div><button class="btn btn-line" data-close>닫기</button>`).querySelector('.modal').classList.add('wide'); bindGallery(); } catch (e) { toast(e.message); } });
-    $$('[data-pv]').forEach(b => b.onclick = () => { const [t, s] = b.dataset.pv.split('|'); const r = R(t, s); const d = { ...(r.draft || {}), alarms: 0 }; modal(`<div style="text-align:left;max-height:75vh;overflow:auto">${s === 'store' ? storeDetail(d, t, true) : fundDetail(d, t, true)}</div><button class="btn btn-line" data-close>닫기</button>`).querySelector('.modal').classList.add('wide'); bindGallery(); });
+    $$('[data-pv]').forEach(b => b.onclick = () => { const [t, s] = b.dataset.pv.split('|'); const r = R(t, s); pvOpen({ ...(r.draft || {}), alarms: 0 }, t, s); });
   } catch (e) { if (/입장/.test(e.message)) { sessionStorage.removeItem('tok_a'); return gate('a', () => vAdmin(tab)); } view.innerHTML = errBox(e); }
 }
 
