@@ -125,8 +125,21 @@ function demoApi(a, p) {
 async function api(action, params = {}) {
   if (DEMO) { await new Promise(r => setTimeout(r, 120)); return demoApi(action, params); }
   const body = JSON.stringify({ action, ...params });
-  const res = await fetch(C.API, { method: 'POST', body, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, redirect: 'follow' });
-  const tx = await res.text(); let j; try { j = JSON.parse(tx); } catch (e) { throw new Error('서버 응답을 읽지 못했습니다(' + res.status + ') — ' + tx.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120)); }
+  // 자동 재시도 — 여럿이 한꺼번에 눌러 구글 동시 실행 한도(30)에 걸리거나 잠깐 끊기면 1.5초 · 3초 뒤 다시(교육생에게는 오류가 안 보이게)
+  // 서버가 처리하지 못한 게 확실한 경우만 · 광고 만들기는 두 번 생길 수 있어 네트워크 끊김 때는 재시도 안 함
+  const BUSY = /too many|simultaneous|invoked|rate|lock|timed? ?out|잠금|동시|잠시 후|Service/i;
+  let j, last;
+  for (let k = 0; k < 3; k++) {
+    if (k) await new Promise(r => setTimeout(r, k * 1500));
+    let res;
+    try { res = await fetch(C.API, { method: 'POST', body, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, redirect: 'follow' }); }
+    catch (e) { last = new Error('인터넷 연결이 잠깐 끊겼습니다 — 다시 눌러 주세요'); if (action === 'adSave') break; continue; }
+    const tx = await res.text();
+    try { j = JSON.parse(tx); } catch (e) { j = null; last = new Error('서버가 바빠 응답을 못 했습니다(' + res.status + ') — 잠시 뒤 다시 눌러 주세요 · ' + tx.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80)); continue; }
+    if (!j.ok && BUSY.test(j.error || '')) { last = new Error(j.error); j = null; continue; }
+    break;
+  }
+  if (!j) throw last || new Error('처리하지 못했습니다');
   if (!j.ok) throw new Error(j.error || '처리하지 못했습니다');
   // 예시(하루온)는 시트에 공개본이 없어도 늘 보이게 — 시트에서 공개하면 그쪽이 우선
   if (action === 'list' && !j.items.some(i => i.team === 'ex')) {
@@ -1156,7 +1169,7 @@ const PSSD = [
   ['Q', '질의응답', '질문에 근거를 들어 답하나', '숫자 · 산출물로 답함'],
 ];
 const PSC = ['', '아쉬움', '조금 아쉬움', '보통', '좋음', '아주 좋음'];
-let presTimer = null;
+let presTimer = null, presLoad = null;
 const presBar = () => `<div class="siteBar"><a class="logo" href="#/pres">🎤 발표 평가</a><nav>${auth.a ? '<a class="back" href="#/admin/pres">평가 관리</a>' : ''}<a class="back" href="#/">메인</a></nav></div>`;
 async function vPres() {
   if (!auth.p && !auth.a) return loginPage('#/pres');
@@ -1175,7 +1188,7 @@ async function vPres() {
     view.innerHTML = `${presBar()}<div class="lhead"><div><h1 style="font-size:22px">12/15 조 발표 평가</h1><div class="meta">PSSD 5항목 · 각 1~5점 · 우리 조 발표는 평가하지 않아요 · 강사가 닫기 전까지 고칠 수 있어요</div></div>${me ? `<button class="btn btn-line sm" id="plo" style="width:auto">나가기</button>` : ''}</div>
       <p class="cap" style="margin:0 0 10px">${me ? `${esc(me.team)}조 ${esc(me.name)}으로 입장 중` : '강사로 입장 중 — 강사 점수는 25점으로 따로 들어가요'}</p>
       <div class="pchips">${chips}</div>
-      ${!open ? `<div class="pwait"><div class="pw1">⏳ 지금 평가할 발표가 없어요</div><div class="pw2">발표가 끝나면 강사가 평가를 열어요 — 이 화면을 켜 두면 저절로 바뀌어요</div></div>`
+      ${!open ? `<div class="pwait"><div class="pw1">⏳ 지금 평가할 발표가 없어요</div><div class="pw2">발표가 끝나면 강사가 평가를 열어요 — 이 화면을 켜 두면 15초 안에 저절로 바뀌어요</div></div>`
         : `<div class="pnow"><span class="pill p-fund">🎤 지금 발표</span><b>${esc(open)}조</b> <span class="meta">${esc(tn(open))}</span></div>
            ${mine ? `<div class="pwait"><div class="pw1">🙌 우리 조 발표 차례예요</div><div class="pw2">우리 조는 평가하지 않아요 — 발표 잘하세요! 다른 조 발표 때 다시 열려요</div></div>`
            : (done ? `<div class="hint" style="margin-bottom:10px">✅ 평가를 보냈어요 — 합계 ${st.mine ? st.mine.scores.reduce((a, b) => a + b, 0) : ''}점 · 닫히기 전까지 고칠 수 있어요</div>` : '') + form}`}`;
@@ -1196,7 +1209,10 @@ async function vPres() {
   };
   loading(); await load();
   if (presTimer) clearInterval(presTimer);
-  presTimer = setInterval(() => { if (location.hash.startsWith('#/pres') && !location.hash.startsWith('#/pres/admin')) load(); }, 8000);
+  // 15초마다 확인 · 다른 창을 보고 있을 때는 멈춤 · 돌아오면 바로 확인
+  presTimer = setInterval(() => { if (!document.hidden && location.hash.startsWith('#/pres') && !location.hash.startsWith('#/pres/admin')) load(); }, 15000);
+  if (!window._presVis) { window._presVis = 1; document.addEventListener('visibilitychange', () => { if (!document.hidden && presTimer && location.hash === '#/pres') presLoad && presLoad(); }); }
+  presLoad = load;
 }
 // 강사 — 평가 열기 · 닫기 · 결과(정량 50 + 교육생 25 + 강사 25)
 async function vPresAdmin() {
