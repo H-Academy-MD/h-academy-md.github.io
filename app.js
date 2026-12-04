@@ -290,7 +290,7 @@ function storeDetail(d, team, preview, bare) { // bare = 위 메뉴 · 경로 �
 function detailImgs(list, team) {
   const L = (list || []).filter(x => x && (x.url || ytId(x.video)));
   if (!L.length) return `<div class="dimgs">${SEC7.map(s => `<div class="di slotimg"><p class="dk">${s[0]} 이미지</p><p class="ds">${esc(teamLabel(team))} 상세페이지 기획안의 '${s[0]}' 구간</p></div>`).join('')}</div>`;
-  return `<div class="dimgs real">${L.map(x => { const t = String(x.alt || '').split('\n'); return `<div class="dsec">${x.url ? img(x.url, t[0] || x.sec) : ''}${x.alt ? `<div class="dtxt"><p class="dh">${esc(t[0])}</p>${t.slice(1).map(l => `<p>${esc(l)}</p>`).join('')}</div>` : ''}${ytFrame(x.video, t[0] || x.sec)}</div>`; }).join('')}</div>`;
+  return `<div class="dimgs real">${L.map(x => { const t = String(x.alt || '').split('\n'); return `<div class="dsec">${[x.url, ...(x.more || [])].filter(Boolean).map(u => img(u, t[0] || x.sec)).join('')}${x.alt ? `<div class="dtxt"><p class="dh">${esc(t[0])}</p>${t.slice(1).map(l => `<p>${esc(l)}</p>`).join('')}</div>` : ''}${ytFrame(x.video, t[0] || x.sec)}</div>`; }).join('')}</div>`;
 }
 
 /* ===== 상세 — H-펀딩랩 ===== */
@@ -630,7 +630,7 @@ const STORE_SEC = [
     ['optDirect', 'radio', '직접입력형', '고객이 글자를 직접 써넣는 옵션(각인 문구 등)', 0, ['설정함', '설정안함']]]],
   ['img', '상품이미지/동영상', [['thumb', 'image', '대표이미지', '1:1 정사각형 · 권장 1000×1000 · 글자 없이 제품 한 컷 가운데 크게 · 가격 · 할인율 · 배송비 · 홍보 문구 · 로고 · 워터마크 넣지 않기 · 판매 상품과 같은 것만(어기면 네이버쇼핑 검색 노출 제한) · 직접 찍은 사진이나 업체 제공 사진만', 1], ['extra', 'images', '추가이미지(0/9)', '권장 1000×1000 · 최대 9장 · 대표이미지 옆으로 넘겨 보는 사진 — 옵션별 사진(색상 · 구성)과 사용 장면을 한 장씩 · 글자 없이'],
     ['video', 'text', '동영상', '(선택) 유튜브 주소 · 권장 길이 최대 1분 · 상세정보 맨 위에서 재생 — 실제 스마트스토어는 파일을 올리면 10초 GIF가 자동으로 만들어짐'], ['videoTitle', 'longtext', '동영상 타이틀', '동영상을 넣을 때만 · 상품 상세 및 통합 검색 노출 때 쓰는 문구 · 상품과 관련 없는 내용은 판매금지될 수 있음', 0, [20, '']]]],
-  ['detail', '상세설명', [['detail', 'detail7', '상세설명 — 7구간', '구간마다 사진 1장 + 글 — 핵심 문장(헤드카피)은 사진에 넣어도 됨(같은 문장을 글에도 한 번) · 가격 · 구성 · 배송 · 교환 조건은 꼭 글로 · 안심 · 행동유도는 H-스토어용(발송 · 교환 · 환불 / 장바구니 담기) · 개인정보(전화번호 · 이메일) · 외부 링크 넣지 않기', 1]]],
+  ['detail', '상세설명', [['detail', 'detail7', '상세설명 — 7구간', '구간마다 사진 1~3장(한 장 세로 2,000px까지) + 글 — 핵심 문장(헤드카피)은 사진에 넣어도 됨(같은 문장을 글에도 한 번) · 가격 · 구성 · 배송 · 교환 조건은 꼭 글로 · 안심 · 행동유도는 H-스토어용(발송 · 교환 · 환불 / 장바구니 담기) · 개인정보(전화번호 · 이메일) · 외부 링크 넣지 않기', 1]]],
   ['main', '상품 주요정보', [['_model', 'na', '모델명', '카탈로그 찾기 — 가격비교 상품만'], ['brand', 'text', '브랜드', '조가 정한 브랜드명', 1], ['maker', 'text', '제조사', '모르면 상품상세 참조'], ['attr', 'text', '상품속성', '용량 · 재질 · 색상 — 주요 속성 위주로(많이 고르면 검색 노출이 안 됨)'],
     ['kc', 'radio', 'KC인증', '인증 대상인데 인증 없이 팔면 3년 이하 징역 또는 3천만 원 이하 벌금(전기생활용품안전법) · 대상 여부는 국가기술표준원 · 제품안전정보센터에서 확인 · 어린이제품은 꼭', 0, ['KC인증 있음', 'KC인증 없음']], ['_cert', 'na', '인증정보 · 인증기관 · 인증번호', ''],
     ['origin', 'text', '원산지', '예: 국산 · 중국 · 수입산 — 모르면 상품상세 참조', 1], ['cond', 'radio', '상품상태', '중고 · 리퍼 · 전시 상품은 중고상품으로', 1, ['신상품', '중고상품']],
@@ -680,7 +680,7 @@ const FUND_SEC = [
     ['introPics', 'images', '소개 사진(최대 10장)', '800×480 픽셀 이상 · 리워드 특징이 드러나고 텍스트가 포함되지 않은 이미지 · 프로젝트 맨 위에 가로형으로 보임(1200×675 권장) · 여러 장이면 옆으로 넘겨 봄', 1, null, null, ['introType', '소개 사진']],
     ['introVideo', 'text', '소개 영상 주소', '유튜브 주소(일부 공개도 됨) — 넣으면 상세 맨 위에서 재생 · 가로형 영상', 1, null, null, ['introType', '소개 영상']],
     ['intro', 'longtext', '프로젝트 요약', 'AI가 요약하거나 검색할 때 참고하는 글 · 핵심 단어로 매력적인 요약 메시지를', 1, [100, '요약을 입력해 주세요'], null, ['_storyOpen', true]],
-    ['story', 'detail7', '프로젝트 스토리 — 7구간', '구간마다 사진 1장 + 글 — 와디즈 가이드는 핵심 문구 · 상품 정보를 텍스트로 권장 → 헤드카피는 사진에 넣어도 되지만 같은 내용을 글로도 · 리워드 · 가격 · 배송 조건은 꼭 글로 · 이미지 너비 740px 이상 · 움짤 속 글자는 넣지 않기 · 도서산간 배송비는 명확하게 · \'100%\' · \'무조건\' 등 금지 표현 주의 · 안심 · 행동유도는 H-펀딩랩용(오픈 후 발송 일정 / 알림 신청)', 1, null, null, ['_storyOpen', true]],
+    ['story', 'detail7', '프로젝트 스토리 — 7구간', '구간마다 사진 1~3장(한 장 세로 2,000px까지) + 글 — 와디즈 가이드는 핵심 문구 · 상품 정보를 텍스트로 권장 → 헤드카피는 사진에 넣어도 되지만 같은 내용을 글로도 · 리워드 · 가격 · 배송 조건은 꼭 글로 · 이미지 너비 740px 이상 · 움짤 속 글자는 넣지 않기 · 도서산간 배송비는 명확하게 · \'100%\' · \'무조건\' 등 금지 표현 주의 · 안심 · 행동유도는 H-펀딩랩용(오픈 후 발송 일정 / 알림 신청)', 1, null, null, ['_storyOpen', true]],
     ['openStory', 'openstory', '오픈예정 스토리', '오픈예정 스토리를 통해 사전에 프로젝트 매력을 살려 알림 신청자들을 모아보세요.', 1, null, null, ['_storyOpen', true]],
     ['tags', 'text', '검색용 태그(#)', '프로젝트가 더 잘 검색될 수 있도록 연관성이 높은 태그 · 최대 10개 · 쉼표로 나눔 · 예) 캠핑의자 → 캠핑', 1, null, null, ['_storyOpen', true]]]],
   ['reward', '리워드', [['rewards', 'rewards', '리워드', '판매 구성표 4단계 = 리워드 4개 · 단계 · 구성 · 가격 · 수량을 표와 같은 숫자로', 1, null, '판매 구성표']]],
@@ -726,7 +726,7 @@ function fieldHtml(f) {
     case 'detail7': {
       const D = type === 'detail3' ? SEC3 : SEC7; const nReq = type === 'detail3' ? 1 : 5;
       const list = v && v.length ? v : D.map(s => ({ sec: s[0], url: '', alt: '' }));
-      return `<div class="hint">${esc(help)}</div>${list.map((x, i) => `<div class="uprow">${x.url ? img(x.url, x.sec, 'upth upimg') : `<div class="upth">${i + 1}</div>`}<div class="f" style="flex:1;min-width:0"><label>${i + 1}. ${esc(x.sec)}${i < nReq ? '<span class="req">*</span>' : ''}${x.sec === '판매 구성' ? `<span class="from ${curSite === 'store' ? 'st' : ''}">판매 구성표</span>` : ''}</label><input type="file" accept="image/*" data-d7="${k}" data-n="${D.length}" data-i="${i}" data-w="860"><textarea data-d7alt="${k}" data-n="${D.length}" data-i="${i}" rows="2" style="min-height:0" placeholder="이 구간의 글 — 첫 줄 = 핵심 문장(굵게) · 둘째 줄부터 설명">${esc(x.alt || '')}</textarea><input data-d7vid="${k}" data-n="${D.length}" data-i="${i}" placeholder="(선택) 유튜브 주소 — 넣으면 글 아래에 영상이 붙음" value="${esc(x.video || '')}"><div class="help">${esc((D[i] || [])[1] || '')}</div></div></div>`).join('')}<div class="help">핵심 문장 1~2개는 사진에 넣어도 됨(휴대폰에서 읽히는 크기로 · 같은 내용을 위 글 칸에도) · 가격 · 구성 · 배송 · 교환 · 리워드 조건은 글로 · 사진 속 문구도 광고 — 과장 · 허위 금지(표시광고법) · 가로폭은 모두 같게 · 직접 찍은 사진이나 업체 제공 사진만 · 문장은 위 글 칸에(사진 아래에 글로 보임) · 움직이는 GIF는 2MB까지 — 사용 방법 · 동작을 보여 줄 때만, 속에 글자 없이 · 영상은 유튜브에 올리고(일부 공개 가능) 주소만</div>`;
+      return `<div class="hint">${esc(help)}</div>${list.map((x, i) => { const P = [x.url, ...(x.more || [])].filter(Boolean); return `<div class="uprow">${P.length ? img(P[0], x.sec, 'upth upimg') : `<div class="upth">${i + 1}</div>`}<div class="f" style="flex:1;min-width:0"><label>${i + 1}. ${esc(x.sec)} <small class="meta">사진 ${P.length}/3</small>${i < nReq ? '<span class="req">*</span>' : ''}${x.sec === '판매 구성' ? `<span class="from ${curSite === 'store' ? 'st' : ''}">판매 구성표</span>` : ''}</label>${P.length ? `<div class="d7th">${P.map((u, j) => `<span class="d7i">${img(u, x.sec + ' ' + (j + 1))}<button type="button" class="x" data-d7del="${k}" data-n="${D.length}" data-i="${i}" data-j="${j}" aria-label="${j + 1}번째 사진 지우기">×</button></span>`).join('')}</div>` : ''}${P.length < 3 ? `<input type="file" accept="image/*" multiple data-d7="${k}" data-n="${D.length}" data-i="${i}" data-w="860">` : '<div class="help" style="margin:0">3장 다 찼어요 — 바꾸려면 × 로 지우고 올리기</div>'}<textarea data-d7alt="${k}" data-n="${D.length}" data-i="${i}" rows="2" style="min-height:0" placeholder="이 구간의 글 — 첫 줄 = 핵심 문장(굵게) · 둘째 줄부터 설명">${esc(x.alt || '')}</textarea><input data-d7vid="${k}" data-n="${D.length}" data-i="${i}" placeholder="(선택) 유튜브 주소 — 넣으면 글 아래에 영상이 붙음" value="${esc(x.video || '')}"><div class="help">${esc((D[i] || [])[1] || '')}</div></div></div>`; }).join('')}<div class="help">핵심 문장 1~2개는 사진에 넣어도 됨(휴대폰에서 읽히는 크기로 · 같은 내용을 위 글 칸에도) · 가격 · 구성 · 배송 · 교환 · 리워드 조건은 글로 · 사진 속 문구도 광고 — 과장 · 허위 금지(표시광고법) · 가로폭은 모두 같게 · 직접 찍은 사진이나 업체 제공 사진만 · 문장은 위 글 칸에(사진 아래에 글로 보임) · 움직이는 GIF는 2MB까지 — 사용 방법 · 동작을 보여 줄 때만, 속에 글자 없이 · 영상은 유튜브에 올리고(일부 공개 가능) 주소만</div>`;
     }
     case 'optcombo': {
       if (valOf('optUse') !== '설정함') return '';
@@ -837,6 +837,7 @@ function bindForm(rerender) {
   $$('[data-addrow]').forEach(b => b.onclick = e => { e.preventDefault(); const k = b.dataset.addrow; draft[k] = draft[k] && draft[k].length ? draft[k] : [k === 'rewards' ? { badge: '사용 안함', opt: '옵션 없음' } : {}]; draft[k].push(k === 'rewards' ? { badge: '사용 안함', opt: '옵션 없음' } : { name: '', add: 0, stock: 0 }); dirty(true); rerender(); });
   $$('[data-delrow]').forEach(b => b.onclick = e => { e.preventDefault(); const k = b.dataset.delrow; (draft[k] || []).splice(+b.dataset.i, 1); dirty(true); rerender(); });
   $$('[data-delimg]').forEach(b => b.onclick = e => { e.preventDefault(); draft[b.dataset.delimg].splice(+b.dataset.i, 1); dirty(true); rerender(); });
+  $$('[data-d7del]').forEach(b => b.onclick = e => { e.preventDefault(); const k = b.dataset.d7del; ensure7(k, +b.dataset.n); const x = draft[k][+b.dataset.i]; const P = [x.url, ...(x.more || [])].filter(Boolean); P.splice(+b.dataset.j, 1); x.url = P[0] || ''; x.more = P.slice(1); dirty(true); rerender(); });
   $$('[data-d7vid]').forEach(el => el.addEventListener('input', () => { const k = el.dataset.d7vid; ensure7(k, +el.dataset.n); draft[k][+el.dataset.i].video = el.value.trim(); dirty(true); }));
   $$('[data-d7alt]').forEach(el => el.addEventListener('input', () => { const k = el.dataset.d7alt; ensure7(k, +el.dataset.n); draft[k][+el.dataset.i].alt = el.value; dirty(true); }));
   $$('input[type=file]').forEach(el => el.addEventListener('change', async () => {
@@ -847,9 +848,9 @@ function bindForm(rerender) {
         const url = await uploadImg(f, +el.dataset.w || 1000, !!el.dataset.d7);
         if (el.dataset.img) draft[el.dataset.img] = url;
         if (el.dataset.imgs) { const k = el.dataset.imgs; draft[k] = (draft[k] || []).concat(url).slice(0, k === 'introPics' ? 10 : 9); }
-        if (el.dataset.d7) { const k = el.dataset.d7; ensure7(k, +el.dataset.n); draft[k][+el.dataset.i].url = url; }
+        if (el.dataset.d7) { const k = el.dataset.d7; ensure7(k, +el.dataset.n); const x = draft[k][+el.dataset.i]; const P = [x.url, ...(x.more || [])].filter(Boolean); if (P.length >= 3) { el._cap = 1; break; } P.push(url); x.url = P[0]; x.more = P.slice(1); }
       }
-      dirty(true); toast('올렸습니다 — 저장을 눌러야 반영됩니다'); rerender();
+      dirty(true); toast(el._cap ? '구간마다 사진 3장까지예요 — 넘친 사진은 빼고 올렸어요 · 저장을 눌러야 반영됩니다' : '올렸습니다 — 저장을 눌러야 반영됩니다'); el._cap = 0; rerender();
     } catch (e) { toast(e.message); }
   }));
 }
@@ -864,7 +865,8 @@ async function uploadImg(file, maxW, allowGif) {
   }
   const bmp = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error('이미지를 읽지 못했습니다')); im.src = URL.createObjectURL(file); });
   const w = Math.min(maxW, bmp.naturalWidth); const h = Math.round(bmp.naturalHeight * w / bmp.naturalWidth);
-  if (h > 6000) throw new Error('이미지가 너무 깁니다 — 구간별로 나눠 올려 주세요');
+  const maxH = allowGif ? 2000 : 6000; // 상세 · 스토리 구간 사진은 가로 860 기준 세로 2,000px까지(한 장에 한 메시지)
+  if (h > maxH) throw new Error(`사진이 너무 길어요(세로 ${h.toLocaleString('ko-KR')}px) — 한 장은 세로 ${maxH.toLocaleString('ko-KR')}px까지 · 나눠서 최대 3장으로 올려 주세요`);
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, w, h); cx.drawImage(bmp, 0, 0, w, h);
   const b64 = cv.toDataURL('image/jpeg', 0.85).split(',')[1];
   const r = await api('upload', { token: meMode ? auth.p : tokT(), team: myTeam(), name: file.name, mime: 'image/jpeg', b64 });
@@ -1165,7 +1167,7 @@ function vGuide() {
       + step(2, '👥 조로 입장 — 조 비밀번호', ['조를 고르고 조 비밀번호(디스코드 공지)를 넣습니다', '조원 누구나 같은 비밀번호 · 같은 화면을 함께 고쳐요'], 'login_team')
       + step(3, '🙋 나로 입장 — 조 · 이름 · 본인 번호', ['<b>처음</b>: 조 · 이름을 쓰고 본인 번호(숫자 4자리)를 <b>내가 정함</b> + 반 비밀번호', '<b>다음부터</b>: 조 · 이름 · 본인 번호만', '본인 번호는 꼭 기억하기 — 잊으면 강사에게(다시 정할 수 있게 지워 줌)'], 'login_me'))}
     ${sec('team', '🛍️', '조 상품 등록', 'H-스토어 = 스마트스토어 · H-펀딩랩 = 와디즈와 같은 메뉴 · 순서', step(1, '우리 조 화면에서 고르기', ['<b>H-스토어 상품 등록</b> / <b>H-펀딩랩 프로젝트 만들기</b> 중 하나를 누름', '오른쪽 위 표시: 작성 전 → 작성 중 → 심사 요청 → 공개'], 'manage')
-      + step(2, '실제 등록 화면처럼 칸 채우기', ['카테고리 → 상품명 → 판매가 → 옵션 → 이미지 → 상세설명 … 실제와 같은 순서', '칸마다 회색 안내 글 · 빨간 경고(검색 품질)를 보며 고치기 — 경고가 있어도 저장은 됨', '<b>옵션</b>: 패션처럼 색상 × 사이즈면 옵션 구성타입 <b>조합형</b> → 옵션명 · 값(쉼표) 쓰고 「옵션목록으로 적용」', '<b>이미지</b>: 대표이미지 1장(글자 없이 · 스토어 1:1 · 펀딩랩 16:9) · 추가이미지 9장까지 · 상세는 <b>구간마다 그 구간 이미지 1장 + 글</b>'], 'studio')
+      + step(2, '실제 등록 화면처럼 칸 채우기', ['카테고리 → 상품명 → 판매가 → 옵션 → 이미지 → 상세설명 … 실제와 같은 순서', '칸마다 회색 안내 글 · 빨간 경고(검색 품질)를 보며 고치기 — 경고가 있어도 저장은 됨', '<b>옵션</b>: 패션처럼 색상 × 사이즈면 옵션 구성타입 <b>조합형</b> → 옵션명 · 값(쉼표) 쓰고 「옵션목록으로 적용」', '<b>이미지</b>: 대표이미지 1장(글자 없이 · 스토어 1:1 · 펀딩랩 16:9) · 추가이미지 9장까지 · 상세는 <b>구간마다 그 구간 사진 1~3장 + 글</b>(가로 860 · 한 장 세로 2,000px까지)'], 'studio')
       + step(3, '임시저장 → 미리보기 → 고치기', ['수시로 <b>임시저장</b>(펀딩랩은 저장) — 사이트에는 아직 안 보임', '<b>미리보기</b>로 손님이 볼 화면을 확인하고 고치기를 반복', '다 되면 <b>저장하기(심사 요청)</b> → 강사가 확인 후 <b>공개</b>'], 'studio_bottom')
       + step(4, '공개 뒤에도 고칠 수 있어요', ['고쳐서 저장하면 상태가 「공개(수정 중)」 — 사이트에는 <b>지난 공개본이 그대로</b>', '다시 심사 요청 → 강사가 공개하면 고친 내용으로 바뀜 · 장바구니 · 알림 숫자는 그대로 이어짐', '강사가 「고칠 곳」을 적어 돌려보내면 우리 조 화면에 한 줄로 보여요']))}
     ${sec('me', '🌱', '내 1인 1페이지', '각자 고른 상품으로 혼자 만드는 연습 페이지', step(1, '나로 입장 → 개인 연습', ['H-스토어 · H-펀딩랩 카드에서 <b>등록 시작</b> — 조 상품 등록과 같은 화면', '저장만 하면 <b>나와 강사만</b> 봄'], 'practice')
@@ -1182,7 +1184,7 @@ function vGuide() {
     ${sec('faq', '❓', '막힐 때', '', `<div class="card tblw"><table><tbody>
       <tr><td><b>본인 번호를 잊었어요</b></td><td>강사에게 — 번호를 지워 주면 다음 입장 때 반 비밀번호와 함께 새로 정함</td></tr>
       <tr><td><b>「저장 안 됨」이 떠요</b></td><td>임시저장(저장)을 누르기 전 — 창을 닫기 전에 꼭 저장</td></tr>
-      <tr><td><b>이미지가 안 올라가요</b></td><td>사진 파일만 올라감(크면 자동으로 줄임) · 너무 긴 이미지는 구간에 맞게 나눠서 · 움직이는 GIF는 상세 구간에만 2MB까지</td></tr>
+      <tr><td><b>이미지가 안 올라가요</b></td><td>사진 파일만 올라감(크면 자동으로 줄임) · 상세 사진은 한 장 세로 2,000px까지 — 길면 나눠서 구간마다 최대 3장 · 움직이는 GIF는 상세 구간에만 2MB까지</td></tr>
       <tr><td><b>조원이 동시에 고쳤어요</b></td><td>마지막에 저장한 내용이 남음 — 한 사람이 저장하고 나머지는 미리보기로 확인</td></tr>
       <tr><td><b>공개했는데 사이트에 안 보여요</b></td><td>심사 요청만으로는 안 보임 — 강사가 「공개」를 눌러야 보임</td></tr>
       <tr><td><b>개인 페이지를 숨기고 싶어요</b></td><td>개인 연습 → 「내리기」 — 바로 나만 보는 상태로</td></tr></tbody></table></div>`)}
