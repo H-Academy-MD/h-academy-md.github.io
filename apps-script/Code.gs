@@ -96,6 +96,8 @@ function route_(p) {
   if (a === 'mine') { canTeam_(p.token, team_(p.team)); return { ok: true, mine: mine_(p.team) }; }
   if (a === 'save') { canTeam_(p.token, ts_(p.team, p.site)); return save_(p.team, site_(p.site), p.data, false); }
   if (a === 'submit') { canTeam_(p.token, ts_(p.team, p.site)); return save_(p.team, site_(p.site), p.data, true); }
+  // 강사 — 개인 페이지 내리기만(올리기 · 고치기는 교육생 본인만)
+  if (a === 'adminPersonOff') { need_(p.token, 'a'); const team = team_(p.team), name = pname_(p.name), site = site_(p.site); const i = personRow_(team, name); if (!i) throw new Error('없는 교육생입니다'); sh_('person').getRange(i, site === 'store' ? 8 : 9).setValue(''); add_('log', [now_(), '강사가 개인 갤러리 내림', team, name + ' ' + site]); return { ok: true }; }
   if (a === 'peers') { need_(p.token, 'a'); return { ok: true, peers: peers_(team_(p.team), p.site ? site_(p.site) : '') }; } // 강사만 — 개인 연습본(저장본) 보기
   if (a === 'upload') { const k = tok_(p.token); if (k.indexOf('p:') === 0) return upload_(k.slice(2).replace('|', '_'), p.name, p.mime, p.b64); canTeam_(p.token, team_(p.team)); return upload_(p.team + '조', p.name, p.mime, p.b64); }
   // 개인 연습 (조 + 이름 + 본인 번호 4자리 · 처음 만들 때만 반 비밀번호) — 저장본은 본인 · 강사만, 갤러리에 올리면 공개
