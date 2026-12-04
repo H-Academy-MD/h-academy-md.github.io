@@ -259,10 +259,11 @@ const comboSel = (d, opts) => { const N = comboOf(d); const P = cartSel.parts ||
     return `<div class="f"><label for="optc${j}">${esc(n)} 선택</label><select id="optc${j}" class="optc" data-j="${j}" ${j > 0 && !P0[j - 1] ? 'disabled' : ''}><option value="">${j > 0 && !P0[j - 1] ? '먼저 ' + esc(N[j - 1]) + ' 선택' : '선택하세요'}</option>${vals.map(v => { const o = last ? opts.find(x => x.parts.every((p, q) => q === j ? p === v : p === P0[q])) : null; return `<option value="${esc(v)}" ${P0[j] === v ? 'selected' : ''}>${esc(v)}${o && num(o.add) ? ' (' + (num(o.add) > 0 ? '+' : '') + num(o.add).toLocaleString('ko-KR') + '원)' : ''}</option>`; }).join('')}</select></div>`; }).join(''); };
 // 미리보기 창 — 옵션을 고르면 실제처럼 선택 줄 · 옵션가 · 총 금액이 바뀜(장바구니 · 구매는 막힘)
 function pvOpen(d, tm, site) {
-  cartSel = { opt: -1, qty: 1, add: false, wish: false };
+  cartSel = { opt: -1, qty: 1, add: false, wish: false }; ftab = 'story';
   const m = modal(`<div id="pvBox" style="text-align:left;max-height:75vh;overflow:auto"></div><button class="btn btn-line" data-close>닫기</button>`); m.querySelector('.modal').classList.add('wide');
   const box = m.querySelector('#pvBox');
   const draw = () => { const y = box.scrollTop; box.innerHTML = site === 'store' ? storeDetail(d, tm, true) : fundDetail(d, tm, true); box.scrollTop = y; bindGallery();
+    box.querySelectorAll('[data-pt]').forEach(t => t.onclick = e => { e.preventDefault(); ftab = t.dataset.pt; draw(); box.scrollTop = 0; }); // 펀딩랩 탭(스토리 · 리워드 · 정책 · 메이커)
     const o = box.querySelector('#opt'); if (o) o.onchange = e => { cartSel.opt = +e.target.value; cartSel.qty = 1; draw(); };
     box.querySelectorAll('.optc').forEach(el => el.onchange = () => { const j = +el.dataset.j; const P = (cartSel.parts || []).slice(0, j); P[j] = el.value; cartSel.parts = P; const n = (d.optNames || []).filter(Boolean).length; cartSel.opt = P.length === n && P.every(Boolean) ? (d.options || []).findIndex(x => x.parts.every((p, q) => p === P[q])) : -1; draw(); }); };
   draw();
