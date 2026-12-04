@@ -417,3 +417,7 @@ tr.adtop td{border-top:2px solid var(--line)}
 .gsec .tblw table{min-width:0;width:100%} .gsec td,.gsec th{white-space:normal;word-break:keep-all;vertical-align:top} .gsec td:first-child{width:34%}
 @media (max-width:640px){.gtoc{position:static}}
 .ferr{margin:10px 0 0;font-size:14px;font-weight:700;color:var(--bad,#d93025);min-height:1em;word-break:keep-all} .ferr.ok{color:var(--ok)}
+/* 조합형 옵션 */
+.combo{display:flex;flex-direction:column;gap:6px}
+.combo-r{display:grid;grid-template-columns:140px 1fr;gap:6px}
+@media (max-width:520px){.combo-r{grid-template-columns:96px 1fr}}

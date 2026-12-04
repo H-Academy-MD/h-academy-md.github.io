@@ -252,6 +252,11 @@ function bindGallery() {
     tr.addEventListener('keydown', e => { if (e.key === 'ArrowRight') { e.preventDefault(); go(1); } if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1); } });
   });
 }
+// 조합형 옵션 화면 — 옵션명마다 고르기(예: 색상 → 사이즈) · 다 고르면 그 조합이 선택됨
+const comboOf = d => { const N = (d.optNames || []).filter(Boolean); const O = d.options || []; return d.optType === '조합형' && N.length >= 2 && O.length && O.every(o => Array.isArray(o.parts) && o.parts.length === N.length) ? N : null; };
+const comboSel = (d, opts) => { const N = comboOf(d); const P = cartSel.parts || []; const P0 = P.slice(0, N.length);
+  return N.map((n, j) => { const vals = [...new Set(opts.map(o => o.parts[j]))]; const last = j === N.length - 1;
+    return `<div class="f"><label for="optc${j}">${esc(n)} 선택</label><select id="optc${j}" class="optc" data-j="${j}" ${j > 0 && !P0[j - 1] ? 'disabled' : ''}><option value="">${j > 0 && !P0[j - 1] ? '먼저 ' + esc(N[j - 1]) + ' 선택' : '선택하세요'}</option>${vals.map(v => { const o = last ? opts.find(x => x.parts.every((p, q) => q === j ? p === v : p === P0[q])) : null; return `<option value="${esc(v)}" ${P0[j] === v ? 'selected' : ''}>${esc(v)}${o && num(o.add) ? ' (' + (num(o.add) > 0 ? '+' : '') + num(o.add).toLocaleString('ko-KR') + '원)' : ''}</option>`; }).join('')}</select></div>`; }).join(''); };
 function storeDetail(d, team, preview, bare) { // bare = 위 메뉴 · 경로 없이(개인 페이지 · 광고 랜딩은 따로 붙임)
   const opts = d.options || [];
   const o = opts[cartSel.opt];
@@ -271,7 +276,7 @@ function storeDetail(d, team, preview, bare) { // bare = 위 메뉴 · 경로 �
       ${pre ? `<div class="meta"><b>${esc(pre)}</b></div>` : ''}
       <div class="meta">${shipTxt}${d.review ? ' · 리뷰 혜택: ' + esc(d.review) : ''}${num(d.minQty) > 1 ? ' · 최소 ' + num(d.minQty) + '개부터' : ''}</div>
       ${d.gift ? `<div class="meta">사은품 · ${esc(d.gift)}</div>` : ''}
-      ${opts.length ? `<div class="f"><label for="opt">${esc(d.optName || '옵션')} 선택</label><select id="opt"><option value="-1">선택하세요</option>${opts.map((x, i) => `<option value="${i}" ${i === cartSel.opt ? 'selected' : ''}>${esc(x.name)} (${num(x.add) ? (num(x.add) > 0 ? '+' : '') + num(x.add).toLocaleString('ko-KR') + '원' : '기본'})</option>`).join('')}</select></div>` : ''}
+      ${comboOf(d) ? comboSel(d, opts) : opts.length ? `<div class="f"><label for="opt">${esc(d.optName || '옵션')} 선택</label><select id="opt"><option value="-1">선택하세요</option>${opts.map((x, i) => `<option value="${i}" ${i === cartSel.opt ? 'selected' : ''}>${esc(x.name)} (${num(x.add) ? (num(x.add) > 0 ? '+' : '') + num(x.add).toLocaleString('ko-KR') + '원' : '기본'})</option>`).join('')}</select></div>` : ''}
       ${o ? `<div class="rw"><div class="t"><span>${esc(o.name)}</span><span class="num">${won((P + num(o.add)) * cartSel.qty)}</span></div><div style="display:flex;justify-content:flex-end"><div class="qty"><button id="qm" aria-label="수량 줄이기">−</button><span class="num">${cartSel.qty}</span><button id="qp" aria-label="수량 늘리기">+</button></div></div></div>` : ''}
       ${d.addonName ? `<label class="chk"><input type="checkbox" id="addp" ${cartSel.add ? 'checked' : ''}> 추가상품 · ${esc(d.addonName)} (+${won(d.addonPrice)})</label>` : ''}
       ${tot ? `<div class="tot"><span>총 상품 금액</span><span class="num">${won(tot)}</span></div>` : ''}
@@ -374,11 +379,12 @@ function bindItem(site, team, d, draw) {
   });
   if (site === 'store') {
     const opt = $('#opt'); if (opt) opt.onchange = e => { cartSel.opt = +e.target.value; cartSel.qty = 1; draw(); };
+    $$('.optc').forEach(el => el.onchange = () => { const j = +el.dataset.j; const P = (cartSel.parts || []).slice(0, j); P[j] = el.value; cartSel.parts = P; const O = d.options || []; const n = (d.optNames || []).filter(Boolean).length; cartSel.opt = P.length === n && P.every(Boolean) ? O.findIndex(o => o.parts.every((p, q) => p === P[q])) : -1; cartSel.qty = 1; draw(); });
     if ($('#qm')) $('#qm').onclick = () => { cartSel.qty = Math.max(1, cartSel.qty - 1); draw(); };
     if ($('#qp')) $('#qp').onclick = () => { cartSel.qty = Math.min(99, cartSel.qty + 1); draw(); };
     if ($('#addp')) $('#addp').onchange = e => { cartSel.add = e.target.checked; draw(); };
     const go = async (btn, buy) => {
-      if ((d.options || []).length && cartSel.opt < 0) { const o = $('#opt'); o.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => o.focus(), 350); toast('옵션을 먼저 골라 주세요'); return; }
+      if ((d.options || []).length && cartSel.opt < 0) { const o = $('#opt') || $$('.optc').find(x => !x.value && !x.disabled) || $('.optc'); o.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => o.focus(), 350); toast('옵션을 먼저 골라 주세요'); return; }
       const o = (d.options || [])[cartSel.opt];
       btn.disabled = true;
       try {
@@ -617,8 +623,9 @@ const STORE_SEC = [
   ['fbn', 'N배송으로 판매하기', [['_fbn', 'na', '네이버 풀필먼트', '네이버 물류센터에 맡겨 보관 · 포장 · 배송 — N배송 FBN 신청 후 이용']]],
   ['stock', '재고수량', [['stock', 'number', '재고수량', '옵션 재고수량을 쓰면 옵션 재고 합계로 자동 입력 · 가합의 수량과 같게', 1]]],
   ['opt', '옵션', [['optUse', 'radio', '선택형', '', 1, ['설정함', '설정안함']], ['_optInput', 'na', '옵션 입력방식', '직접 입력하기'],
-    ['optType', 'radio', '옵션 구성타입', '단독형 = 옵션 하나만 고름 · 조합형 = 옵션별 재고수량이나 옵션가를 따로 정할 때', 1, ['단독형', '조합형'], null, ['optUse', '설정함']],
-    ['optName', 'text', '옵션명', '예: 구성 · 옵션명 개수는 1~3개', 1, null, null, ['optUse', '설정함']],
+    ['optType', 'radio', '옵션 구성타입', '단독형 = 옵션 하나만 고름(예: 구성) · 조합형 = 색상 × 사이즈처럼 옵션명이 2~3개 — 고객이 색상 → 사이즈 순서로 고름 · 조합별 옵션가 · 재고', 1, ['단독형', '조합형'], null, ['optUse', '설정함']],
+    ['optName', 'text', '옵션명', '단독형 예: 구성 · 조합형은 아래에서 옵션명 1~3개를 따로 씀(적용하면 여기 저절로 채워짐)', 1, null, null, ['optUse', '설정함']],
+    ['optCombo', 'optcombo', '조합형 옵션 만들기', '옵션명마다 옵션값을 쉼표로 · 적용하면 아래 옵션목록에 조합이 자동으로 만들어짐(최대 100개)', 0, null, null, ['optType', '조합형']],
     ['options', 'options', '옵션목록(옵션값 · 옵션가 · 재고수량)', '판매 구성표 4단계 · 옵션가 = 그 구성 가격 − 판매가 · 옵션가 0원인 옵션이 모두 품절되면 상품이 품절로 바뀜', 1, null, '판매 구성표', ['optUse', '설정함']],
     ['optDirect', 'radio', '직접입력형', '고객이 글자를 직접 써넣는 옵션(각인 문구 등)', 0, ['설정함', '설정안함']]]],
   ['img', '상품이미지/동영상', [['thumb', 'image', '대표이미지', '1:1 정사각형 · 권장 1000×1000 · 글자 없이 제품 한 컷 가운데 크게 · 가격 · 할인율 · 배송비 · 홍보 문구 · 로고 · 워터마크 넣지 않기 · 판매 상품과 같은 것만(어기면 네이버쇼핑 검색 노출 제한) · 직접 찍은 사진이나 업체 제공 사진만', 1], ['extra', 'images', '추가이미지(0/9)', '권장 1000×1000 · 최대 9장 · 대표이미지 옆으로 넘겨 보는 사진 — 옵션별 사진(색상 · 구성)과 사용 장면을 한 장씩 · 글자 없이'],
@@ -721,9 +728,15 @@ function fieldHtml(f) {
       const list = v && v.length ? v : D.map(s => ({ sec: s[0], url: '', alt: '' }));
       return `<div class="hint">${esc(help)}</div>${list.map((x, i) => `<div class="uprow">${x.url ? img(x.url, x.sec, 'upth upimg') : `<div class="upth">${i + 1}</div>`}<div class="f" style="flex:1;min-width:0"><label>${i + 1}. ${esc(x.sec)}${i < nReq ? '<span class="req">*</span>' : ''}${x.sec === '판매 구성' ? `<span class="from ${curSite === 'store' ? 'st' : ''}">판매 구성표</span>` : ''}</label><input type="file" accept="image/*" data-d7="${k}" data-n="${D.length}" data-i="${i}" data-w="860"><textarea data-d7alt="${k}" data-n="${D.length}" data-i="${i}" rows="2" style="min-height:0" placeholder="이 구간의 글 — 첫 줄 = 핵심 문장(굵게) · 둘째 줄부터 설명">${esc(x.alt || '')}</textarea><input data-d7vid="${k}" data-n="${D.length}" data-i="${i}" placeholder="(선택) 유튜브 주소 — 넣으면 글 아래에 영상이 붙음" value="${esc(x.video || '')}"><div class="help">${esc((D[i] || [])[1] || '')}</div></div></div>`).join('')}<div class="help">핵심 문장 1~2개는 사진에 넣어도 됨(휴대폰에서 읽히는 크기로 · 같은 내용을 위 글 칸에도) · 가격 · 구성 · 배송 · 교환 · 리워드 조건은 글로 · 사진 속 문구도 광고 — 과장 · 허위 금지(표시광고법) · 가로폭은 모두 같게 · 직접 찍은 사진이나 업체 제공 사진만 · 문장은 위 글 칸에(사진 아래에 글로 보임) · 움직이는 GIF는 2MB까지 — 사용 방법 · 동작을 보여 줄 때만, 속에 글자 없이 · 영상은 유튜브에 올리고(일부 공개 가능) 주소만</div>`;
     }
+    case 'optcombo': {
+      if (valOf('optUse') !== '설정함') return '';
+      const N = draft.optNames || [], V = draft.optVals || [];
+      return `<div class="f">${lab}<div class="combo">${[0, 1, 2].map(i => `<div class="combo-r"><input data-cn="${i}" value="${esc(N[i] || '')}" placeholder="${['예: 색상', '예: 사이즈', '(선택)'][i]}" aria-label="옵션명 ${i + 1}"><input data-cv="${i}" value="${esc(V[i] || '')}" placeholder="${['블랙, 네이비, 아이보리', 'S, M, L, XL', ''][i]}" aria-label="옵션값 ${i + 1}"></div>`).join('')}</div>
+        <button class="btn btn-line sm" type="button" data-combo style="width:auto;margin-top:6px">옵션목록으로 적용 ↓</button>${hp}</div>`;
+    }
     case 'options': {
       const L = v && v.length ? v : [{ name: '', add: 0, stock: 0 }];
-      return `<div class="f">${lab}<div class="tblw"><table class="edt"><thead><tr><th>옵션값</th><th class="r">옵션가</th><th class="r">재고</th><th></th></tr></thead><tbody>${L.map((o, i) => `<tr><td><input data-row="${k}" data-i="${i}" data-c="name" value="${esc(o.name)}" placeholder="예: 첫 판매 가격 · 2개 세트"></td><td><input data-row="${k}" data-i="${i}" data-c="add" inputmode="numeric" value="${esc(o.add ?? '')}" style="text-align:right"></td><td><input data-row="${k}" data-i="${i}" data-c="stock" inputmode="numeric" value="${esc(o.stock ?? '')}" style="text-align:right"></td><td><button class="x" data-delrow="${k}" data-i="${i}" aria-label="줄 삭제">×</button></td></tr>`).join('')}</tbody></table></div><button class="btn btn-line" data-addrow="${k}" style="width:auto;padding:8px 14px;font-size:13px;margin-top:8px">+ 옵션 추가</button>${hp}<div class="help">재고 합계: <b class="num">${L.reduce((a, o) => a + num(o.stock), 0).toLocaleString('ko-KR')}개</b> · 스마트스토어는 옵션가에 판매가 기준 한도가 있음 — 넘으면 별도 상품으로</div></div>`;
+      return `<div class="f">${lab}<div class="tblw"><table class="edt"><thead><tr><th>옵션값</th><th class="r">옵션가</th><th class="r">재고</th><th></th></tr></thead><tbody>${L.map((o, i) => `<tr><td><input data-row="${k}" data-i="${i}" data-c="name" value="${esc(o.name)}" placeholder="예: 첫 판매 가격 · 2개 세트" ${o.parts && valOf('optType') === '조합형' ? 'readonly title="조합형 — 위에서 고쳐 다시 적용"' : ''}></td><td><input data-row="${k}" data-i="${i}" data-c="add" inputmode="numeric" value="${esc(o.add ?? '')}" style="text-align:right"></td><td><input data-row="${k}" data-i="${i}" data-c="stock" inputmode="numeric" value="${esc(o.stock ?? '')}" style="text-align:right"></td><td><button class="x" data-delrow="${k}" data-i="${i}" aria-label="줄 삭제">×</button></td></tr>`).join('')}</tbody></table></div><button class="btn btn-line" data-addrow="${k}" style="width:auto;padding:8px 14px;font-size:13px;margin-top:8px">+ 옵션 추가</button>${hp}<div class="help">재고 합계: <b class="num">${L.reduce((a, o) => a + num(o.stock), 0).toLocaleString('ko-KR')}개</b> · 스마트스토어는 옵션가에 판매가 기준 한도가 있음 — 넘으면 별도 상품으로</div></div>`;
     }
     case 'rewards': {
       const L = v && v.length ? v : [{ name: '', badge: '사용 안함', price: '', disc: '', desc: '', limit: '', opt: '옵션 없음' }];
@@ -736,7 +749,7 @@ function fieldHtml(f) {
   }
   return '';
 }
-const DEPK = ['type', 'introType', 'preorder', 'discOn', 'optUse'];
+const DEPK = ['type', 'introType', 'preorder', 'discOn', 'optUse', 'optType'];
 const NUMK = ['price', 'stock', 'retFee', 'exFee', 'addonPrice', 'goal', 'disc', 'minQty'];
 // 스마트스토어 '검색 품질 체크'처럼 상품명 · 태그를 쓰는 동안 바로 안내(저장은 막지 않음) — 네이버 검색 SEO 가이드 요점
 const SEO_PROMO = ['무료배송', '무배', '할인', '세일', '특가', '최저가', '신상품', '신상', '주문폭주', '이벤트', '증정', '사은품', '당일발송', '품절임박', '1+1', '2+1', '초특가', '대박', '인기', '추천', '베스트'];
@@ -802,6 +815,19 @@ function bindForm(rerender) {
   });
   $$('[data-storyback]').forEach(b => b.onclick = e => { e.preventDefault(); ui._storyOpen = false; rerender(); });
   $$('[data-chk]').forEach(el => el.addEventListener('change', () => { const k = el.dataset.chk; draft[k] = $$(`[data-chk="${k}"]`).filter(x => x.checked).map(x => x.value); dirty(true); }));
+  // 조합형 옵션 — 옵션명 · 값(쉼표) → 조합 자동 생성(같은 조합의 옵션가 · 재고는 그대로 이어 받음)
+  $$('[data-cn]').forEach(el => el.addEventListener('input', () => { draft.optNames = draft.optNames || []; draft.optNames[+el.dataset.cn] = el.value; dirty(true); }));
+  $$('[data-cv]').forEach(el => el.addEventListener('input', () => { draft.optVals = draft.optVals || []; draft.optVals[+el.dataset.cv] = el.value; dirty(true); }));
+  $$('[data-combo]').forEach(b => b.onclick = e => { e.preventDefault();
+    const N = draft.optNames || [], V = draft.optVals || [];
+    const lv = [0, 1, 2].map(i => ({ n: String(N[i] || '').trim(), v: String(V[i] || '').split(/[,，]/).map(x => x.trim()).filter(Boolean) })).filter(x => x.n && x.v.length);
+    if (!lv.length) { toast('옵션명과 옵션값을 하나 이상 써 주세요'); return; }
+    let rows = [[]]; lv.forEach(x => { rows = rows.flatMap(r => x.v.map(v => r.concat(v))); });
+    if (rows.length > 100) { toast('조합이 ' + rows.length + '개예요 — 100개까지만 만들 수 있어요'); return; }
+    const old = {}; (draft.options || []).forEach(o => { old[o.name] = o; });
+    draft.options = rows.map(r => { const nm = r.join(' / '); const o = old[nm] || {}; return { name: nm, add: num(o.add), stock: num(o.stock), parts: r }; });
+    draft.optName = lv.map(x => x.n).join(' / '); draft.optNames = lv.map(x => x.n); draft.optVals = lv.map(x => x.v.join(', '));
+    dirty(true); rerender(); toast('조합 ' + rows.length + '개를 만들었어요 — 옵션가 · 재고를 채워 주세요'); });
   $$('[data-row]').forEach(el => el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', () => {
     const k = el.dataset.row, i = +el.dataset.i, c = el.dataset.c;
     draft[k] = draft[k] && draft[k].length ? draft[k] : [{}];
@@ -1139,7 +1165,7 @@ function vGuide() {
       + step(2, '👥 조로 입장 — 조 비밀번호', ['조를 고르고 조 비밀번호(디스코드 공지)를 넣습니다', '조원 누구나 같은 비밀번호 · 같은 화면을 함께 고쳐요'], 'login_team')
       + step(3, '🙋 나로 입장 — 조 · 이름 · 본인 번호', ['<b>처음</b>: 조 · 이름을 쓰고 본인 번호(숫자 4자리)를 <b>내가 정함</b> + 반 비밀번호', '<b>다음부터</b>: 조 · 이름 · 본인 번호만', '본인 번호는 꼭 기억하기 — 잊으면 강사에게(다시 정할 수 있게 지워 줌)'], 'login_me'))}
     ${sec('team', '🛍️', '조 상품 등록', 'H-스토어 = 스마트스토어 · H-펀딩랩 = 와디즈와 같은 메뉴 · 순서', step(1, '우리 조 화면에서 고르기', ['<b>H-스토어 상품 등록</b> / <b>H-펀딩랩 프로젝트 만들기</b> 중 하나를 누름', '오른쪽 위 표시: 작성 전 → 작성 중 → 심사 요청 → 공개'], 'manage')
-      + step(2, '실제 등록 화면처럼 칸 채우기', ['카테고리 → 상품명 → 판매가 → 옵션 → 이미지 → 상세설명 … 실제와 같은 순서', '칸마다 회색 안내 글 · 빨간 경고(검색 품질)를 보며 고치기 — 경고가 있어도 저장은 됨', '<b>이미지</b>: 대표이미지 1장(글자 없이 · 스토어 1:1 · 펀딩랩 16:9) · 추가이미지 9장까지 · 상세는 <b>구간마다 그 구간 이미지 1장 + 글</b>'], 'studio')
+      + step(2, '실제 등록 화면처럼 칸 채우기', ['카테고리 → 상품명 → 판매가 → 옵션 → 이미지 → 상세설명 … 실제와 같은 순서', '칸마다 회색 안내 글 · 빨간 경고(검색 품질)를 보며 고치기 — 경고가 있어도 저장은 됨', '<b>옵션</b>: 패션처럼 색상 × 사이즈면 옵션 구성타입 <b>조합형</b> → 옵션명 · 값(쉼표) 쓰고 「옵션목록으로 적용」', '<b>이미지</b>: 대표이미지 1장(글자 없이 · 스토어 1:1 · 펀딩랩 16:9) · 추가이미지 9장까지 · 상세는 <b>구간마다 그 구간 이미지 1장 + 글</b>'], 'studio')
       + step(3, '임시저장 → 미리보기 → 고치기', ['수시로 <b>임시저장</b>(펀딩랩은 저장) — 사이트에는 아직 안 보임', '<b>미리보기</b>로 손님이 볼 화면을 확인하고 고치기를 반복', '다 되면 <b>저장하기(심사 요청)</b> → 강사가 확인 후 <b>공개</b>'], 'studio_bottom')
       + step(4, '공개 뒤에도 고칠 수 있어요', ['고쳐서 저장하면 상태가 「공개(수정 중)」 — 사이트에는 <b>지난 공개본이 그대로</b>', '다시 심사 요청 → 강사가 공개하면 고친 내용으로 바뀜 · 장바구니 · 알림 숫자는 그대로 이어짐', '강사가 「고칠 곳」을 적어 돌려보내면 우리 조 화면에 한 줄로 보여요']))}
     ${sec('me', '🌱', '내 1인 1페이지', '각자 고른 상품으로 혼자 만드는 연습 페이지', step(1, '나로 입장 → 개인 연습', ['H-스토어 · H-펀딩랩 카드에서 <b>등록 시작</b> — 조 상품 등록과 같은 화면', '저장만 하면 <b>나와 강사만</b> 봄'], 'practice')
