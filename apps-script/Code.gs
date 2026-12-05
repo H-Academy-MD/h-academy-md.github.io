@@ -104,7 +104,7 @@ function route_(p) {
   if (a === 'qnaAsk') return qnaAsk_(p.token, qTarget_(p), site_(p.site), p.text, !!p.secret);
   if (a === 'qnaAnswer') return qnaAnswer_(p.token, String(p.id || ''), p.text);
   if (a === 'qnaDel') { need_(p.token, 'a'); return qnaSet_(String(p.id || ''), 11, 'Y'); }
-  if (a === 'qnaMine') { const k = tok_(p.token); if (k.indexOf('t:') !== 0) return { ok: true, store: 0, fund: 0 }; const t = k.slice(2); const o = { ok: true, store: 0, fund: 0 }; qRows_().forEach(r => { if (!r.del && !r.answer && baseTeamS_(r.target) === t) o[r.site]++; }); return o; }
+  if (a === 'qnaMine') { const k = tok_(p.token); const o = { ok: true, store: 0, fund: 0 }; if (k.indexOf('t:') === 0) { const t = k.slice(2); qRows_().forEach(r => { if (!r.del && !r.answer && baseTeamS_(r.target) === t) o[r.site]++; }); } else if (k.indexOf('p:') === 0) { qRows_().forEach(r => { if (!r.del && !r.answer && r.target === k) o[r.site]++; }); } return o; } // 답변 기다리는 질문 수
   // 반 친구 작업 보기 — 심사 요청한 조 작업본만 · 반 입장권(조 · 개인 · 강사)으로 보기만
   if (a === 'peek') { viewer_(p.token); return { ok: true, items: peekList_() }; }
   if (a === 'peekItem') { viewer_(p.token); return peekItem_(ts_(p.team, p.site), site_(p.site)); }
@@ -491,6 +491,8 @@ function qnaAnswer_(token, id, text) {
   sh_('qna').getRange(r.row, 8, 1, 3).setValues([[text, r.answer ? (r.aat || now_()) : now_(), viewer_(token)]]);
   return { ok: true };
 }
+function tms_(v) { if (v instanceof Date) return v.getTime(); const t = Date.parse(String(v || '').replace(' ', 'T') + '+09:00'); return isNaN(t) ? 0 : t; }
+function in24_(q, a) { const x = tms_(q), y = tms_(a); return x > 0 && y > 0 && y - x <= 24 * 3600 * 1000; }
 function qnaSet_(id, col, v) { const r = qRows_().find(x => x.id === id); if (!r) throw new Error('없는 질문입니다'); sh_('qna').getRange(r.row, col).setValue(v); return { ok: true }; }
 function peekList_() {
   return rows_().slice(1).filter(r => r[2] === '심사 요청' && r[3]).map(r => { const d = parse_(r[3]) || {}; return { team: String(r[0]), site: r[1], title: d.name || d.title || '', thumb: d.thumb || '', updated: r[6] instanceof Date ? Utilities.formatDate(r[6], 'Asia/Seoul', 'M/d HH:mm') : String(r[6] || '').slice(5, 16) }; });
@@ -669,7 +671,7 @@ function presAdmin_() {
   sh_('lclick').getDataRange().getValues().slice(1).forEach(r => { if (inRange(r[0])) bump(r[1], 'lc'); });
   const owner = {}; adRows_().forEach(r => { owner[String(r[0])] = String(r[2]); });
   sh_('adlog').getDataRange().getValues().slice(1).forEach(r => { if (!inRange(r[0])) return; const o = owner[String(r[1])]; if (!o || o.indexOf('|') >= 0) return; if (r[2] === 'imp') bump(o, 'imp'); else if (r[2] === 'click') bump(o, 'click'); });
-  const qa = {}; MAIN.forEach(t => { qa[t] = { n: 0, a: 0 }; }); qRows_().forEach(r => { const t = baseTeamS_(r.target); if (r.del || !qa[t] || !inRange(r.at)) return; qa[t].n++; if (r.answer) qa[t].a++; }); MAIN.forEach(t => { q[t].qn = qa[t].n; q[t].qa = qa[t].a; });
+  const qa = {}; MAIN.forEach(t => { qa[t] = { n: 0, a: 0 }; }); qRows_().forEach(r => { const t = baseTeamS_(r.target); if (r.del || !qa[t] || !inRange(r.at)) return; qa[t].n++; if (r.answer && in24_(r.at, r.aat)) qa[t].a++; }); // 답변율 = 질문 후 24시간 안에 단 답변만 MAIN.forEach(t => { q[t].qn = qa[t].n; q[t].qa = qa[t].a; });
   const metric = { qna: t => q[t].qn ? q[t].qa / q[t].qn : 0, visit: t => q[t].visit, thumb: t => lv ? q[t].lc / lv : 0, cartRate: t => q[t].sv ? q[t].cart / q[t].sv : 0, alarmRate: t => q[t].fv ? q[t].alarm / q[t].fv : 0, ctr: t => q[t].imp ? q[t].click / q[t].imp : 0 };
   const pts = {}; MAIN.forEach(t => { pts[t] = {}; });
   Object.keys(metric).forEach(k => { MAIN.forEach(t => { const v = metric[k](t); const rank = 1 + MAIN.filter(u => metric[k](u) > v).length; pts[t][k] = { v: v, rank: rank, pt: v > 0 ? Math.round(PRES_PT * (MAIN.length - rank + 1) / MAIN.length * 10) / 10 : 0 }; }); });

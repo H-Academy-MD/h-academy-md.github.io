@@ -118,7 +118,7 @@ function demoApi(a, p) {
         const bt = x => String(x).startsWith('p:') ? '' : String(x).replace(/[ab]$/, '');
         const own = x => tk === 'demo-a' || (String(x).startsWith('p:') ? tk === 'demo-p' + String(x).slice(2) : tk.startsWith('demo-t') && bt(x) === tk.slice(6));
         const self = x => String(x).startsWith('p:') ? vw === String(x).slice(2) : (vw === bt(x) + '조' || vw.split('|')[0] === bt(x));
-        if (a === 'qnaMine') { const o = { store: 0, fund: 0 }; if (tk.startsWith('demo-t')) d.qna.forEach(r => { if (!r.del && !r.answer && bt(r.target) === tk.slice(6)) o[r.site]++; }); return o; }
+        if (a === 'qnaMine') { const o = { store: 0, fund: 0 }; if (tk.startsWith('demo-t')) d.qna.forEach(r => { if (!r.del && !r.answer && bt(r.target) === tk.slice(6)) o[r.site]++; }); if (tk.startsWith('demo-p')) d.qna.forEach(r => { if (!r.del && !r.answer && r.target === 'p:' + tk.slice(6)) o[r.site]++; }); return o; }
         if (a === 'qnaList') { const ow = own(tgt); return { items: d.qna.filter(r => r.target === tgt && r.site === p.site && !r.del).map(r => { const can = !r.secret || ow || r.who === vw; return { id: r.id, at: r.at, who: r.who, secret: r.secret, q: can ? r.q : '', answer: can ? r.answer : (r.answer ? '·' : ''), aat: r.aat, mine: r.who === vw, hidden: !can }; }).reverse(), canAnswer: ow, canAsk: !self(tgt) && vw !== '강사', admin: tk === 'demo-a' }; }
         if (a === 'qnaAsk') { if (vw === '강사') throw new Error('강사는 지우기만 할 수 있어요'); if (self(tgt)) throw new Error('우리 조 · 내 페이지에는 질문하지 않아요 — 답변을 달아 주세요'); const tx = String(p.text || '').trim(); if (tx.length < 2) throw new Error('질문을 써 주세요'); d.qna.push({ id: Math.random().toString(36).slice(2, 10), at: new Date().toLocaleString('ko-KR'), target: tgt, site: p.site, who: vw, secret: !!p.secret, q: tx.slice(0, 300), answer: '' }); demoDB.save(d); return {}; }
         const r = d.qna.find(x => x.id === p.id); if (!r) throw new Error('없는 질문입니다');
@@ -273,11 +273,11 @@ const comboSel = (d, opts) => { const N = comboOf(d); const P = cartSel.parts ||
   return N.map((n, j) => { const vals = [...new Set(opts.map(o => o.parts[j]))]; const last = j === N.length - 1;
     return `<div class="f"><label for="optc${j}">${esc(n)} 선택</label><select id="optc${j}" class="optc" data-j="${j}" ${j > 0 && !P0[j - 1] ? 'disabled' : ''}><option value="">${j > 0 && !P0[j - 1] ? '먼저 ' + esc(N[j - 1]) + ' 선택' : '선택하세요'}</option>${vals.map(v => { const o = last ? opts.find(x => x.parts.every((p, q) => q === j ? p === v : p === P0[q])) : null; return `<option value="${esc(v)}" ${P0[j] === v ? 'selected' : ''}>${esc(v)}${o && num(o.add) ? ' (' + (num(o.add) > 0 ? '+' : '') + num(o.add).toLocaleString('ko-KR') + '원)' : ''}</option>`; }).join('')}</select></div>`; }).join(''); };
 // 미리보기 창 — 옵션을 고르면 실제처럼 선택 줄 · 옵션가 · 총 금액이 바뀜(장바구니 · 구매는 막힘)
-function pvOpen(d, tm, site) {
+function pvOpen(d, tm, site, qna) { // qna = 맨 아래 Q&A 붙임(조 작업본 미리보기 · 다른 조 작업 보기 · 강사 보기)
   cartSel = { opt: -1, qty: 1, add: false, wish: false }; ftab = 'story';
   const m = modal(`<div id="pvBox" style="text-align:left;max-height:75vh;overflow:auto"></div><button class="btn btn-line" data-close>닫기</button>`); m.querySelector('.modal').classList.add('wide');
   const box = m.querySelector('#pvBox');
-  const draw = () => { const y = box.scrollTop; box.innerHTML = site === 'store' ? storeDetail(d, tm, true) : fundDetail(d, tm, true); box.scrollTop = y; bindGallery();
+  const draw = () => { const y = box.scrollTop; box.innerHTML = (site === 'store' ? storeDetail(d, tm, true) : fundDetail(d, tm, true)) + (qna ? '<div class="sec qnaBox" id="qna"></div>' : ''); box.scrollTop = y; bindGallery(); if (qna) qnaMount({ team: tm, site });
     box.querySelectorAll('[data-pt]').forEach(t => t.onclick = e => { e.preventDefault(); ftab = t.dataset.pt; draw(); box.scrollTop = 0; }); // 펀딩랩 탭(스토리 · 리워드 · 정책 · 메이커)
     const o = box.querySelector('#opt'); if (o) o.onchange = e => { cartSel.opt = +e.target.value; cartSel.qty = 1; draw(); };
     box.querySelectorAll('.optc').forEach(el => el.onchange = () => { const j = +el.dataset.j; const P = (cartSel.parts || []).slice(0, j); P[j] = el.value; cartSel.parts = P; const n = (d.optNames || []).filter(Boolean).length; cartSel.opt = P.length === n && P.every(Boolean) ? (d.options || []).findIndex(x => x.parts.every((p, q) => p === P[q])) : -1; draw(); }); };
@@ -381,7 +381,7 @@ async function qnaMount(t, fresh) {
   const R = qnaCache[key]; if (!$('#qna')) return; const B = $('#qna');
   const n = R.items.length, done = R.items.filter(x => x.answer).length;
   B.innerHTML = `<h2 class="qh">Q&A <small>${n}개${n ? ` · 답변 ${done}` : ''}</small></h2>
-    ${R.canAsk ? `<form class="qform" id="qf"><textarea id="qtx" maxlength="300" rows="2" placeholder="궁금한 점을 물어보세요 — 예: 사이즈가 어떻게 되나요? 세척은 어떻게 하나요?"></textarea><div class="bar"><label class="qsec"><input type="checkbox" id="qsc"> 🔒 비밀글</label><button class="btn btn-line sm" type="submit" style="width:auto">질문하기</button></div></form>` : R.canAnswer && !R.admin ? `<div class="qempty" style="margin-bottom:8px">우리 ${t.pid ? '페이지' : '조 상품'}예요 — 질문에 답변을 달아 주세요 · 답변율은 12/15 정량 평가에 들어가요</div>` : ''}
+    ${R.canAsk ? `<form class="qform" id="qf"><textarea id="qtx" maxlength="300" rows="2" placeholder="궁금한 점을 물어보세요 — 예: 사이즈가 어떻게 되나요? 세척은 어떻게 하나요?"></textarea><div class="bar"><label class="qsec"><input type="checkbox" id="qsc"> 🔒 비밀글</label><button class="btn btn-line sm" type="submit" style="width:auto">질문하기</button></div></form>` : R.canAnswer && !R.admin ? `<div class="qempty" style="margin-bottom:8px">우리 ${t.pid ? '페이지예요' : '조 상품이에요'} — 질문에 답변을 달아 주세요 · 질문 후 24시간 안에 단 답변만 12/15 답변율에 들어가요</div>` : ''}
     ${n ? R.items.map(x => `<div class="qi"><div class="qq"><span class="qk">Q</span><div class="qb">${x.hidden ? '<span class="meta">🔒 비밀글입니다</span>' : `${x.secret ? '🔒 ' : ''}${esc(x.q)}`}<div class="qm">${esc(qWho(x.who))}${x.mine ? ' (나)' : ''} · ${esc(x.at)}${x.answer ? ' · <b class="qok">답변 완료</b>' : ' · <span class="qwait">답변 대기</span>'}${R.admin ? ` · <a href="#" data-qdel="${x.id}">지우기</a>` : ''}</div></div></div>
       ${x.answer && !x.hidden ? `<div class="qa"><span class="qk a">A</span><div class="qb">${esc(x.answer)}<div class="qm">${esc(x.aat)}</div></div></div>` : ''}
       ${R.canAnswer && !R.admin && x.answer ? `<button type="button" class="qedit" data-qe="${x.id}">답변 고치기</button>` : ''}${R.canAnswer && !R.admin ? `<form class="qform qans" data-qid="${x.id}" ${x.answer ? 'hidden' : ''}><textarea maxlength="500" rows="2" placeholder="${x.answer ? '답변 고치기' : '답변 쓰기 — 고객이 이해하기 쉽게'}">${x.answer ? esc(x.answer) : ''}</textarea><div class="bar"><span></span><button class="btn btn-line sm" type="submit" style="width:auto">${x.answer ? '답변 고치기' : '답변 달기'}</button></div></form>` : ''}</div>`).join('') : `<div class="qempty">아직 질문이 없어요${R.canAsk ? ' — 첫 질문을 남겨 보세요 🙋' : ''}</div>`}`;
@@ -520,18 +520,20 @@ function loginPage(next) {
 // 교육생 메뉴 — 누가(조 / 나) 무엇을 · 언제 하는지 한 화면에
 function vMy() {
   const me = auth.p ? JSON.parse(ss.get('me') || '{}') : null;
-  const card = (href, ic, t, d, when) => `<a class="card mycard" href="${href}"><span class="mi">${ic}</span><span class="mt"><b>${t}</b><small>${d}</small></span><span class="mw">${when}</span></a>`;
+  const card = (href, ic, t, d, when, id) => `<a class="card mycard" href="${href}"><span class="mi">${ic}</span><span class="mt"><b>${t}</b><small>${d}</small></span>${id ? `<span class="qbadge" id="${id}" hidden></span>` : ''}<span class="mw">${when}</span></a>`;
   view.innerHTML = `${mgrBar()}<div class="lhead"><div><h1 style="font-size:22px">교육생 메뉴</h1><div class="meta">할 일을 고르면 그 일에 맞는 입장 화면이 나와요</div></div></div>
     <a class="card mycard gcall" href="#/guide"><span class="mi">📖</span><span class="mt"><b>처음이면 사용 설명서부터</b><small>입장 · 등록 · 임시저장 · 미리보기 · 공개 · 숫자 보는 법</small></span><span class="mw">보기 →</span></a>
     <div class="mygrp"><h2>👥 조로 하는 일 <small>조 비밀번호${auth.t ? ` · ${esc(myTeam())}조로 입장 중` : ''}</small></h2>
-      ${card('#/manage', '🛍️', '조 상품 등록', '우리 조 상품을 H-스토어 · H-펀딩랩에 등록하고 심사 요청', '지금부터 · 공개 12/8~9')}
+      ${card('#/manage', '🛍️', '조 상품 등록', '우리 조 상품을 H-스토어 · H-펀딩랩에 등록하고 심사 요청', '지금부터 · 공개 12/8~9', 'qbT')}
       ${card('#/ads/team', '📣', '조 광고 만들기', 'H-광고 관리자에서 조 광고를 만들어 H-피드에 게재', '12/10')}</div>
     <div class="mygrp"><h2>🙋 나 혼자 하는 일 <small>조 · 이름 · 본인 번호${me ? ` · ${esc(me.team)}조 ${esc(me.name)}으로 입장 중` : ''}</small></h2>
-      ${card('#/practice', '🌱', '내 1인 1페이지', '각자 고른 상품으로 등록 연습 → 올리면 사이트 개인 상품 칸에 공개', '지금부터')}
+      ${card('#/practice', '🌱', '내 1인 1페이지', '각자 고른 상품으로 등록 연습 → 올리면 사이트 개인 상품 칸에 공개', '지금부터', 'qbP')}
       ${card('#/peek', '👀', '다른 조 작업 보기', '심사 요청한 조 작업본을 미리보기로 — 보기만 · 반 안에서만(조로 입장해도 볼 수 있음)', '지금부터')}
       ${card('#/ads/me', '📱', '내 광고 만들기', '내 1인 1페이지로 광고를 만들어 지인에게 공유', '12/10~')}
       ${card('#/pres', '🎤', '조 발표 평가', '다른 조 발표를 PSSD 5항목으로 평가 · 우리 조는 빼고', '12/15')}</div>
     <p class="cap" style="text-align:center">사이트 구경은 <a href="#/">메인</a>(H-스토어 · H-펀딩랩 · H-피드) · <a href="#/admin">강사 입장</a>${auth.t || auth.p ? ' · <a href="#" id="myout">모두 나가기</a>' : ''}</p>`;
+  // 새 질문 표시 — 조(조로 입장) · 내 1인 1페이지(나로 입장)
+  [['qbT', auth.t], ['qbP', auth.p]].forEach(([id, tk]) => { if (!tk) return; api('qnaMine', { token: tk }).then(q => { const n = (q.store || 0) + (q.fund || 0); const el = $('#' + id); if (el && n) { el.hidden = false; el.textContent = '💬 새 질문 ' + n; } }).catch(() => {}); });
   if ($('#myout')) $('#myout').onclick = e => { e.preventDefault(); logout(['t', 'p']); toast('나갔어요'); vMy(); };
 }
 // 개인 연습 홈 — 1인 1페이지(각자 고른 상품) · 갤러리에 올리면 반 안에서 반응 · 평가가 쌓임
@@ -648,7 +650,7 @@ async function vManage() {
           ${[['인스타 게시물', 'insta'], ['인스타 프로필 링크', 'bio'], ['카카오톡 · 지인', 'kakao'], ['메타 광고(연습)', 'ad']].map(c => { const u = `${base}?s=${si}&t=${tm}&ch=${c[1]}`; return `<div class="chl"><span class="chn">${c[0]}</span><code>${esc(u)}</code><button class="btn btn-line copy" data-u="${esc(u)}" style="width:auto;padding:6px 12px;font-size:12.5px">복사</button></div>`; }).join('')}
         </div>`).join('')}
       </div><p class="cap">※ 어느 채널에서 몇 명이 들어와 담았는지 · 신청했는지가 조별로 따로 집계됨</p></div>`;
-    if (auth.t && !auth.a) api('qnaMine', { token: auth.t }).then(q => { const el = $('#qnaAlert'); const n = (q.store || 0) + (q.fund || 0); if (el && n) el.innerHTML = `<div class="hint qalert">💬 <b>답변 기다리는 질문 ${n}개</b> — ${q.store ? `<a href="#/store/${esc(tm)}">H-스토어 상품 페이지 ${q.store}개 →</a> ` : ''}${q.fund ? `<a href="#/fund/${esc(tm)}">H-펀딩랩 프로젝트 페이지 ${q.fund}개 →</a>` : ''} · 답변율은 12/15 정량 평가에 들어가요</div>`; }).catch(() => {});
+    if (auth.t && !auth.a) api('qnaMine', { token: auth.t }).then(q => { const el = $('#qnaAlert'); const n = (q.store || 0) + (q.fund || 0); if (el && n) el.innerHTML = `<div class="hint qalert">💬 <b>답변 기다리는 질문 ${n}개</b> — ${q.store ? `H-스토어 ${q.store}개 ` : ''}${q.fund ? `H-펀딩랩 ${q.fund}개 ` : ''}· 등록 화면 <b>미리보기</b> 맨 아래(공개 뒤에는 상품 페이지) Q&A에서 답변 · <b>질문 후 24시간 안에 단 답변만</b> 12/15 답변율에 들어가요</div>`; }).catch(() => {});
     $$('.copy').forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.u); toast('복사했습니다'); } catch (e) { toast('주소를 길게 눌러 복사하세요'); } });
   } catch (e) { if (/입장/.test(e.message)) { logout(['t']); return loginPage(); } box.innerHTML = errBox(e); }
 }
@@ -974,7 +976,7 @@ async function vStudio(site, ext, me) {
       $('#sb').onclick = () => { const m = missing(secs); if (m.length) { modal(`<div class="m1">아직 비어 있는 칸</div><div style="text-align:left;font-size:14px;line-height:1.7">${m.map(x => '· ' + esc(x)).join('<br>')}</div><button class="btn btn-line" data-close>채우러 가기</button>`); return; } if (me) { modal(`<div class="m1">빈칸 없음</div><div class="m2">실제였다면 심사 요청을 할 수 있는 상태입니다. 갤러리에 올리면 사이트 '개인 상품' 칸에 공개되어 반 친구 · 지인이 장바구니 · 알림 신청을, 반 친구는 평가까지 남깁니다.</div><div class="bar" style="justify-content:center"><button class="btn btn-line" data-close>나중에</button><button class="btn ${site === 'store' ? 'btn-store' : 'btn-fund'}" id="pub">저장하고 갤러리에 올리기</button></div>`);
           $('#pub').onclick = async () => { $('#pub').disabled = true; try { await api('meSave', { token: auth.p, site, data: draft }); const pr = await api('mePublish', { token: auth.p, site, on: true }); dirty(false); closeModal(); toast('🎉 갤러리에 올렸어요 — 개인 상품 칸에 공개됐어요'); go('#/gallery/' + site + '/' + pr.pid); } catch (e) { toast(e.message); $('#pub').disabled = false; } };
           return; } doSave(true); };
-      $('#pv').onclick = () => pvOpen({ ...draft, alarms: 0 }, tm, site);
+      $('#pv').onclick = () => pvOpen({ ...draft, alarms: 0 }, tm, site, !me);
     };
     const doSave = async submit => {
       const b = submit ? $('#sb') : $('#sv'); b.disabled = true;
@@ -1029,7 +1031,7 @@ async function vAdmin(tab = 'review') {
       modal(`<div class="m1">${esc(t)}조 ${esc(n)}의 ${si === 'store' ? 'H-스토어' : 'H-펀딩랩'} 개인 페이지를 내릴까요?</div><div class="m2">사이트 '개인 상품' 칸에서 바로 사라져요 · 저장본은 그대로 남아 교육생이 고쳐서 다시 올릴 수 있어요</div><div class="bar" style="justify-content:center;gap:8px"><button class="btn btn-line" data-close style="width:auto">취소</button><button class="btn btn-store" id="moffGo" style="width:auto">내리기</button></div>`);
       $('#moffGo').onclick = async () => { try { await api('adminPersonOff', { token: auth.a, team: t, name: n, site: si }); closeModal(); toast('내렸어요 — 교육생에게 고칠 점을 알려 주세요'); vAdmin(tab); } catch (e) { toast(e.message); } }; });
     $$('[data-mpv]').forEach(b => b.onclick = async () => { const [t, n, s] = b.dataset.mpv.split('|'); try { const { peers } = await api('peers', { token: auth.a, team: t, site: s }); const x = peers.find(y => y.name === n); const d = { ...((x && x.draft) || {}), alarms: 0 }; modal(`<div class="m2" style="margin-bottom:8px">개인 연습 · ${esc(t)}조 ${esc(n)} · 비공개</div><div style="text-align:left;max-height:75vh;overflow:auto">${s === 'store' ? storeDetail(d, t, true) : fundDetail(d, t, true)}</div><button class="btn btn-line" data-close>닫기</button>`).querySelector('.modal').classList.add('wide'); bindGallery(); } catch (e) { toast(e.message); } });
-    $$('[data-pv]').forEach(b => b.onclick = () => { const [t, s] = b.dataset.pv.split('|'); const r = R(t, s); pvOpen({ ...(r.draft || {}), alarms: 0 }, t, s); });
+    $$('[data-pv]').forEach(b => b.onclick = () => { const [t, s] = b.dataset.pv.split('|'); const r = R(t, s); pvOpen({ ...(r.draft || {}), alarms: 0 }, t, s, true); });
   } catch (e) { if (/입장/.test(e.message)) { sessionStorage.removeItem('tok_a'); return gate('a', () => vAdmin(tab)); } view.innerHTML = errBox(e); }
 }
 
@@ -1218,7 +1220,7 @@ function vGuide() {
       + step(2, '실제 등록 화면처럼 칸 채우기', ['카테고리 → 상품명 → 판매가 → 옵션 → 이미지 → 상세설명 … 실제와 같은 순서', '칸마다 회색 안내 글 · 빨간 경고(검색 품질)를 보며 고치기 — 경고가 있어도 저장은 됨', '<b>옵션</b>: 패션처럼 색상 × 사이즈면 옵션 구성타입 <b>조합형</b> → 옵션명 · 값(쉼표) 쓰고 「옵션목록으로 적용」', '<b>이미지</b>: 대표이미지 1장(글자 없이 · 스토어 1:1 · 펀딩랩 16:9) · 추가이미지 9장까지 · 상세는 <b>구간마다 그 구간 사진 1~6장 + 글</b>(가로 860 · 한 장 세로 2,000px까지)'], 'studio')
       + step(3, '임시저장 → 미리보기 → 고치기', ['수시로 <b>임시저장</b>(펀딩랩은 저장) — 사이트에는 아직 안 보임', '<b>미리보기</b>로 손님이 볼 화면을 확인하고 고치기를 반복', '다 되면 <b>저장하기(심사 요청)</b> → 강사가 확인 후 <b>공개</b>', '심사 요청한 작업본은 반 친구들도 교육생 메뉴 <b>👀 다른 조 작업 보기</b>에서 볼 수 있어요(보기만 · 반 안에서만) — 다른 조 것도 참고하되 그대로 베끼지 않기'], 'studio_bottom')
       + step(4, '공개 뒤에도 고칠 수 있어요', ['고쳐서 저장하면 상태가 「공개(수정 중)」 — 사이트에는 <b>지난 공개본이 그대로</b>', '다시 심사 요청 → 강사가 공개하면 고친 내용으로 바뀜 · 장바구니 · 알림 숫자는 그대로 이어짐', '강사가 「고칠 곳」을 적어 돌려보내면 우리 조 화면에 한 줄로 보여요'])
-      + step(5, '상품 Q&A — 묻고 답하기', ['공개된 상품 상세 맨 아래 <b>Q&A</b> — 우리 반만 보고 씀(외부 손님에게는 안 보임)', '다른 조 상품에 궁금한 점을 질문 · 🔒 비밀글도 가능 · 우리 조 상품에는 질문하지 않음', '우리 조 상품에 온 질문은 조로 입장해서 그 상품 페이지에서 <b>답변 달기</b> — 조 화면에 「답변 기다리는 질문 ○개」 알림', '<b>답변율은 12/15 정량 평가에 들어감</b> · 개인 1인 1페이지 질문은 본인이 답변']))}
+      + step(5, '상품 Q&A — 묻고 답하기', ['상품 상세 맨 아래 <b>Q&A</b> — 우리 반만 보고 씀(외부 손님에게는 안 보임) · 공개 전에도 심사 요청한 작업본이면 「다른 조 작업 보기」 미리보기에서 질문 가능', '다른 조 상품에 궁금한 점을 질문 · 🔒 비밀글도 가능 · 우리 조 상품에는 질문하지 않음', '우리 조 상품에 온 질문은 조로 입장해서 등록 화면 <b>미리보기</b> 맨 아래(공개 뒤에는 상품 페이지)에서 <b>답변 달기</b> — 교육생 메뉴 카드 · 조 화면에 「💬 새 질문 ○」 표시', '<b>질문 후 24시간 안에 단 답변만</b> 12/15 답변율에 들어감 · 개인 1인 1페이지 질문은 본인이 답변']))}
     ${sec('me', '🌱', '내 1인 1페이지', '각자 고른 상품으로 혼자 만드는 연습 페이지', step(1, '나로 입장 → 개인 연습', ['H-스토어 · H-펀딩랩 카드에서 <b>등록 시작</b> — 조 상품 등록과 같은 화면', '저장만 하면 <b>나와 강사만</b> 봄'], 'practice')
       + step(2, '빈칸 검사 · 갤러리에 올리기', ['빈칸이 없으면 <b>갤러리에 올리기</b> → 사이트 <b>「개인 상품」 탭</b>에 공개(조별 상품과 따로)', '밖에서 보면 이름 가운데 글자를 가림(홍○동) · 싫으면 언제든 <b>내리기</b>', '<b>링크 복사</b>로 지인에게 보내 응원 받기 — 반 친구는 평가(현대 평가표)까지'], 'gallery'))}
     ${sec('ad', '📣', '광고 만들기', '12/10 · 메타 광고 관리자와 같은 순서', step(1, '조 광고 / 내 광고 고르기', ['교육생 메뉴 → <b>조 광고 만들기</b>(조 비밀번호) 또는 <b>내 광고 만들기</b>(나로 입장)', '캠페인(목표) → 광고 세트(타겟 · 예산 · 일정) → 광고(이미지 · 문구 · 버튼) — 쓰는 대로 피드 미리보기가 함께 보임', '게시하면 <b>H-피드</b>에 뜸 · 광고를 누르면 조 상품(내 광고는 내 1인 1페이지)으로 감', '광고 관리자 맨 위 <b>지인에게 보낼 H-피드 링크</b> → 반 친구 / 지인 숫자가 따로 집계']))}
@@ -1229,7 +1231,7 @@ function vGuide() {
       <tr><td><b>전환율</b></td><td>상세 방문 중 장바구니(펀딩랩은 알림 신청)를 누른 비율</td><td>상세페이지 · 판매 구성</td></tr>
       <tr><td><b>♥ 좋아요</b></td><td>하트를 누른 사람(다시 누르면 취소)</td><td>호감</td></tr>
       <tr><td><b>광고 CTR</b></td><td>광고를 본 사람 중 누른 비율</td><td>광고 이미지 · 문구 · 타겟</td></tr>
-      <tr><td><b>Q&A 답변율</b></td><td>우리 조 상품에 온 질문 중 답변한 비율</td><td>고객 응대</td></tr></tbody></table></div>
+      <tr><td><b>Q&A 답변율</b></td><td>우리 조 상품에 온 질문 중 24시간 안에 답변한 비율</td><td>고객 응대</td></tr></tbody></table></div>
       <p class="cap">※ 모두 한 사람 한 번씩 셈 · 내가 내 페이지를 누른 건 개인 페이지 · 광고에서 빠짐 · 12/15 정량 평가 = 누적 방문 · 썸네일 클릭률 · 장바구니 전환율 · 알림 신청 전환율 · 조 광고 CTR · Q&A 답변율(12/8~12/14)</p>`)}
     ${sec('faq', '❓', '막힐 때', '', `<div class="card tblw"><table><tbody>
       <tr><td><b>본인 번호를 잊었어요</b></td><td>강사에게 — 번호를 지워 주면 다음 입장 때 반 비밀번호와 함께 새로 정함</td></tr>
@@ -1257,7 +1259,7 @@ async function vPeek() {
       : `<div class="empty" style="padding:40px 16px;aspect-ratio:auto">아직 심사 요청한 조가 없어요 — 조가 '저장하기(심사 요청)'를 누르면 여기에 보여요</div>`}
       <p class="cap">※ 참고는 좋지만 문구 · 사진을 그대로 가져가면 안 돼요 — 우리 조 상품 · 고객에 맞게 · 작업본은 공개 전이라 손님에게는 안 보임</p>`;
     $$('[data-peek]').forEach(a => a.onclick = async e => { e.preventDefault(); const [t, si] = a.dataset.peek.split('|');
-      try { const r = await api('peekItem', { token: tok, team: t, site: si }); pvOpen({ ...(r.draft || {}), alarms: 0 }, t, si); } catch (err) { toast(err.message); } });
+      try { const r = await api('peekItem', { token: tok, team: t, site: si }); pvOpen({ ...(r.draft || {}), alarms: 0 }, t, si, true); } catch (err) { toast(err.message); } });
   } catch (e) { if (/입장/.test(e.message)) { logout(['p', 't']); return loginPage('#/peek'); } view.innerHTML = mgrBar() + errBox(e); }
 }
 
@@ -1324,7 +1326,7 @@ async function vPresAdmin() {
   const pc = x => (x * 100).toFixed(1) + '%';
   const rows = R.rows.slice();
   const rk = {}; rows.slice().sort((a, b) => b.total - a.total).forEach((x, i, arr) => { rk[x.team] = 1 + arr.filter(y => y.total > x.total).length; });
-  const QK = [['visit', '누적 방문', x => x.raw.visit + '회'], ['qna', 'Q&A 답변율', x => x.raw.qn ? pc(x.raw.qa / x.raw.qn) + ` (${x.raw.qa}/${x.raw.qn})` : '—'], ['thumb', '썸네일 클릭률', x => R.lv ? pc(x.raw.lc / R.lv) : '—'], ['cartRate', '장바구니 전환율', x => x.raw.sv ? pc(x.raw.cart / x.raw.sv) : '—'], ['alarmRate', '알림 신청 전환율', x => x.raw.fv ? pc(x.raw.alarm / x.raw.fv) : '—'], ['ctr', '조 광고 CTR', x => x.raw.imp ? pc(x.raw.click / x.raw.imp) : '—']];
+  const QK = [['visit', '누적 방문', x => x.raw.visit + '회'], ['qna', 'Q&A 24시간 답변율', x => x.raw.qn ? pc(x.raw.qa / x.raw.qn) + ` (${x.raw.qa}/${x.raw.qn})` : '—'], ['thumb', '썸네일 클릭률', x => R.lv ? pc(x.raw.lc / R.lv) : '—'], ['cartRate', '장바구니 전환율', x => x.raw.sv ? pc(x.raw.cart / x.raw.sv) : '—'], ['alarmRate', '알림 신청 전환율', x => x.raw.fv ? pc(x.raw.alarm / x.raw.fv) : '—'], ['ctr', '조 광고 CTR', x => x.raw.imp ? pc(x.raw.click / x.raw.imp) : '—']];
   view.innerHTML = `${adminBar('pres')}<div class="lhead"><div><h1 style="font-size:22px">발표 평가 관리</h1><div class="meta">최종 = 사이트 정량 50 + 교육생 평균 25 + 강사 25 · 정량 기간 ${R.from.slice(5).replace('-', '/')}~${R.to.slice(5).replace('-', '/')}</div></div><button class="btn btn-line sm" id="prf" style="width:auto">새로고침</button></div>
     <div class="card" style="padding:16px;margin-bottom:14px"><b>지금 평가 열기</b> <span class="meta">— 발표가 끝나면 그 조를 열고, 평가가 다 모이면 닫기 · 한 번에 한 조만 열림</span>
       <div class="popen">${C.TEAMS.map(t => `<button class="btn ${R.open === t.t ? 'btn-fund' : 'btn-line'}" data-open="${R.open === t.t ? '' : t.t}">${t.t}조 ${R.open === t.t ? '· 닫기' : '열기'}</button>`).join('')}</div>
