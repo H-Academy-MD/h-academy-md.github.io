@@ -532,7 +532,7 @@ function loginPage(next) {
 // 교육생 메뉴 — 누가(조 / 나) 무엇을 · 언제 하는지 한 화면에
 function vMy() {
   const me = auth.p ? JSON.parse(ss.get('me') || '{}') : null;
-  const card = (href, ic, t, d, when, id) => `<a class="card mycard" href="${href}"><span class="mi">${ic}</span><span class="mt"><b>${t}</b><small>${d}</small></span>${id ? `<span class="qbadge" id="${id}" hidden></span>` : ''}<span class="mw">${when}</span></a>`;
+  const card = (href, ic, t, d, when, id) => `<a class="card mycard" href="${href}"><span class="mi">${ic}</span><span class="mt"><b>${t}</b><small>${d}</small>${id ? `<span class="qbadge" id="${id}" hidden></span>` : ''}</span><span class="mw">${when}</span></a>`;
   view.innerHTML = `${mgrBar()}<div class="lhead"><div><h1 style="font-size:22px">교육생 메뉴</h1><div class="meta">할 일을 고르면 그 일에 맞는 입장 화면이 나와요</div></div></div>
     <a class="card mycard gcall" href="#/guide"><span class="mi">📖</span><span class="mt"><b>처음이면 사용 설명서부터</b><small>입장 · 등록 · 임시저장 · 미리보기 · 공개 · 숫자 보는 법</small></span><span class="mw">보기 →</span></a>
     <div class="mygrp"><h2>👥 조로 하는 일 <small>조 비밀번호${auth.t ? ` · ${esc(myTeam())}조로 입장 중` : ''}</small></h2>
