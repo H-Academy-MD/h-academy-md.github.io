@@ -21,6 +21,7 @@ const SHEETS = {
   cart: ['장바구니', ['시각', '조', '옵션', '수량', '추가상품', '채널']],
   like: ['좋아요', ['시각', '조', '사이트', '누가', '채널']],
   lview: ['목록방문', ['시각', '사이트', '채널']],
+  qna: ['Q&A', ['ID', '질문 시각', '페이지(조 · 개인)', '사이트', '질문한 사람', '비밀글', '질문', '답변', '답변 시각', '답변한 사람', '지움']],
   lclick: ['썸네일클릭', ['시각', '조', '사이트', '채널']],
   pres: ['발표평가', ['시각', '발표 조', '평가자', 'P 문제 인식', 'S 실현 가능성', 'S 성장 전략', 'D 향후 발전방안', '질의응답', '합계(25)', '한 줄 의견']],
   log: ['기록', ['시각', '종류', '조', '내용']],
@@ -98,6 +99,12 @@ function route_(p) {
   if (a === 'submit') { canTeam_(p.token, ts_(p.team, p.site)); return save_(p.team, site_(p.site), p.data, true); }
   // 강사 — 개인 페이지 내리기만(올리기 · 고치기는 교육생 본인만)
   if (a === 'adminPersonOff') { need_(p.token, 'a'); const team = team_(p.team), name = pname_(p.name), site = site_(p.site); const i = personRow_(team, name); if (!i) throw new Error('없는 교육생입니다'); sh_('person').getRange(i, site === 'store' ? 8 : 9).setValue(''); add_('log', [now_(), '강사가 개인 갤러리 내림', team, name + ' ' + site]); return { ok: true }; }
+  // 상품 Q&A — 우리 반 안에서만(묻기 · 보기) · 답변은 그 조(개인 페이지는 본인) · 강사는 지우기
+  if (a === 'qnaList') return qnaList_(p.token, qTarget_(p), site_(p.site));
+  if (a === 'qnaAsk') return qnaAsk_(p.token, qTarget_(p), site_(p.site), p.text, !!p.secret);
+  if (a === 'qnaAnswer') return qnaAnswer_(p.token, String(p.id || ''), p.text);
+  if (a === 'qnaDel') { need_(p.token, 'a'); return qnaSet_(String(p.id || ''), 11, 'Y'); }
+  if (a === 'qnaMine') { const k = tok_(p.token); if (k.indexOf('t:') !== 0) return { ok: true, store: 0, fund: 0 }; const t = k.slice(2); const o = { ok: true, store: 0, fund: 0 }; qRows_().forEach(r => { if (!r.del && !r.answer && baseTeamS_(r.target) === t) o[r.site]++; }); return o; }
   // 반 친구 작업 보기 — 심사 요청한 조 작업본만 · 반 입장권(조 · 개인 · 강사)으로 보기만
   if (a === 'peek') { viewer_(p.token); return { ok: true, items: peekList_() }; }
   if (a === 'peekItem') { viewer_(p.token); return peekItem_(ts_(p.team, p.site), site_(p.site)); }
@@ -337,7 +344,7 @@ function adStatsAll_() {
   const m = {}; const day = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd'); const brought = {};
   sh_('adlog').getDataRange().getValues().slice(1).forEach(r => {
     const id = String(r[1]); const o = m[id] = m[id] || { imp: 0, click: 0, conv: 0, fimp: 0, fclick: 0, fconv: 0, today: 0 }; const k = String(r[2]); const f = String(r[3]).indexOf('f:') === 0;
-    if (k === 'imp') { o.imp++; if (f) o.fimp++; if (String(r[0]).slice(0, 10) === day) o.today++; } else if (k === 'click') { o.click++; if (f) o.fclick++; } else if (k === 'conv') { o.conv++; if (f) o.fconv++; }
+    if (k === 'imp') { o.imp++; if (f) o.fimp++; if (day_(r[0]) === day) o.today++; } else if (k === 'click') { o.click++; if (f) o.fclick++; } else if (k === 'conv') { o.conv++; if (f) o.fconv++; }
     if (f && r[4]) { const b = String(r[4]); (brought[b] = brought[b] || {})[String(r[3])] = 1; }
   });
   Object.values(m).forEach(o => { o.cost = Math.round(o.imp * AD_CPM / 1000); });
@@ -400,7 +407,7 @@ function adEvent_(viewer, id, kind, by) {
     const day = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
     const v = sh_('adlog').getDataRange().getValues();
     // 노출은 한 사람 · 하루 한 번, 클릭 · 전환은 한 사람 한 번
-    for (let j = 1; j < v.length; j++) if (String(v[j][1]) === String(id) && String(v[j][2]) === kind && String(v[j][3]) === viewer && (kind !== 'imp' || String(v[j][0]).slice(0, 10) === day)) return { ok: true, dup: true };
+    for (let j = 1; j < v.length; j++) if (String(v[j][1]) === String(id) && String(v[j][2]) === kind && String(v[j][3]) === viewer && (kind !== 'imp' || day_(v[j][0]) === day)) return { ok: true, dup: true };
     add_('adlog', [now_(), String(id), kind, viewer, viewer.indexOf('f:') === 0 ? clip_(by, 30) : '']);
     return { ok: true };
   } finally { lock.releaseLock(); }
@@ -450,6 +457,41 @@ function sh_(k) {
   if (!sh) { sh = ss.insertSheet(SHEETS[k][0]); sh.appendRow(SHEETS[k][1]); sh.setFrozenRows(1); sh.getRange(1, 1, 1, SHEETS[k][1].length).setFontWeight('bold'); }
   return sh;
 }
+/* ---------- 상품 Q&A ---------- */
+function baseTeamS_(t) { return String(t).indexOf('p:') === 0 ? '' : String(t).replace(/[ab]$/, ''); }
+function qTarget_(p) { if (p.pid) { const w = gWho_({ pid: p.pid }); return 'p:' + w.team + '|' + w.name; } return team_(p.team); }
+function qRows_() { return sh_('qna').getDataRange().getValues().slice(1).map((r, i) => ({ row: i + 2, id: String(r[0]), at: r[1], target: String(r[2]), site: r[3], who: String(r[4]), secret: r[5] === 'Y', q: String(r[6]), answer: String(r[7] || ''), aat: r[8], aby: String(r[9] || ''), del: r[10] === 'Y' })); }
+function qOwner_(token, target) { // 이 페이지에 답할 수 있나
+  const k = tok_(token); if (k === 'a') return true;
+  if (target.indexOf('p:') === 0) return k === target;
+  return k.indexOf('t:') === 0 && baseTeamS_(target) === k.slice(2);
+}
+function qSelf_(viewer, target) { // 우리 조 · 내 페이지에는 질문 안 함
+  if (target.indexOf('p:') === 0) return viewer === target.slice(2);
+  const t = baseTeamS_(target); return viewer === t + '조' || viewer.split('|')[0] === t;
+}
+const fmtT_ = v => v instanceof Date ? Utilities.formatDate(v, 'Asia/Seoul', 'M/d HH:mm') : String(v || '').slice(5, 16);
+function qnaList_(token, target, site) {
+  const viewer = viewer_(token); const own = qOwner_(token, target);
+  const L = qRows_().filter(r => r.target === target && r.site === site && !r.del).map(r => { const can = !r.secret || own || r.who === viewer; return { id: r.id, at: fmtT_(r.at), who: r.who, secret: r.secret, q: can ? r.q : '', answer: can ? r.answer : (r.answer ? '·' : ''), aat: fmtT_(r.aat), mine: r.who === viewer, hidden: !can }; }).reverse();
+  return { ok: true, items: L, canAnswer: own, canAsk: !qSelf_(viewer, target) && viewer !== '강사', admin: tok_(token) === 'a' };
+}
+function qnaAsk_(token, target, site, text, secret) {
+  const viewer = viewer_(token); if (viewer === '강사') throw new Error('강사는 지우기만 할 수 있어요');
+  if (qSelf_(viewer, target)) throw new Error('우리 조 · 내 페이지에는 질문하지 않아요 — 답변을 달아 주세요');
+  text = clip_(String(text || '').trim(), 300); if (text.length < 2) throw new Error('질문을 써 주세요');
+  const id = Utilities.getUuid().slice(0, 8);
+  add_('qna', [id, now_(), target, site, viewer, secret ? 'Y' : '', text, '', '', '', '']);
+  return { ok: true, id: id };
+}
+function qnaAnswer_(token, id, text) {
+  const r = qRows_().find(x => x.id === id && !x.del); if (!r) throw new Error('없는 질문입니다');
+  if (!qOwner_(token, r.target)) throw new Error('답변은 그 조(개인 페이지는 본인)만 달 수 있어요');
+  text = clip_(String(text || '').trim(), 500); if (text.length < 2) throw new Error('답변을 써 주세요');
+  sh_('qna').getRange(r.row, 8, 1, 3).setValues([[text, r.answer ? (r.aat || now_()) : now_(), viewer_(token)]]);
+  return { ok: true };
+}
+function qnaSet_(id, col, v) { const r = qRows_().find(x => x.id === id); if (!r) throw new Error('없는 질문입니다'); sh_('qna').getRange(r.row, col).setValue(v); return { ok: true }; }
 function peekList_() {
   return rows_().slice(1).filter(r => r[2] === '심사 요청' && r[3]).map(r => { const d = parse_(r[3]) || {}; return { team: String(r[0]), site: r[1], title: d.name || d.title || '', thumb: d.thumb || '', updated: r[6] instanceof Date ? Utilities.formatDate(r[6], 'Asia/Seoul', 'M/d HH:mm') : String(r[6] || '').slice(5, 16) }; });
 }
@@ -589,7 +631,7 @@ function stats_() {
  * 최종 = 사이트 정량 50(지표 5개 × 10 · 9개 조 순위 점수 — 방문 · 썸네일 클릭률 · 장바구니 전환율 · 알림 신청 전환율 · 광고 CTR) + 교육생 평균 25 + 강사 25
  * 발표 · 평가 항목 = PSSD(P 문제 인식 · S 실현 가능성 · S 성장 전략 · D 향후 발전방안) + 질의응답 · 각 1~5점(합계 25)
  */
-const PRES_FROM = '2026-12-08', PRES_TO = '2026-12-14', PRES_PT = 10; // 정량 지표 5개 × 10점 = 50
+const PRES_FROM = '2026-12-08', PRES_TO = '2026-12-14', PRES_PT = 50 / 6; // 정량 지표 6개(방문 · 썸네일 클릭률 · 장바구니 전환율 · 알림 신청 전환율 · 광고 CTR · Q&A 답변율) × 8.3점 = 50
 function presWho_(token) {
   const k = tok_(token);
   if (k === 'a') return { id: '강사', team: '', inst: true };
@@ -615,7 +657,8 @@ function presScore_(w, team, scores, memo) {
   } finally { lock.releaseLock(); }
 }
 function presAdmin_() {
-  const inRange = t => { const d = String(t).slice(0, 10); return d >= PRES_FROM && d <= PRES_TO; };
+  // 시트가 시각 글자를 날짜 값으로 바꿔 저장하므로 날짜면 한국 시간 yyyy-MM-dd로 맞춰 비교
+  const inRange = t => { const d = t instanceof Date ? Utilities.formatDate(t, 'Asia/Seoul', 'yyyy-MM-dd') : String(t).slice(0, 10); return d >= PRES_FROM && d <= PRES_TO; };
   const base = t => String(t).replace(/[ab]$/, '');
   const q = {}; MAIN.forEach(t => { q[t] = { visit: 0, sv: 0, fv: 0, cart: 0, alarm: 0, imp: 0, click: 0, lc: 0 }; }); let lv = 0;
   const bump = (t, k) => { t = base(t); if (q[t]) q[t][k]++; };
@@ -626,7 +669,8 @@ function presAdmin_() {
   sh_('lclick').getDataRange().getValues().slice(1).forEach(r => { if (inRange(r[0])) bump(r[1], 'lc'); });
   const owner = {}; adRows_().forEach(r => { owner[String(r[0])] = String(r[2]); });
   sh_('adlog').getDataRange().getValues().slice(1).forEach(r => { if (!inRange(r[0])) return; const o = owner[String(r[1])]; if (!o || o.indexOf('|') >= 0) return; if (r[2] === 'imp') bump(o, 'imp'); else if (r[2] === 'click') bump(o, 'click'); });
-  const metric = { visit: t => q[t].visit, thumb: t => lv ? q[t].lc / lv : 0, cartRate: t => q[t].sv ? q[t].cart / q[t].sv : 0, alarmRate: t => q[t].fv ? q[t].alarm / q[t].fv : 0, ctr: t => q[t].imp ? q[t].click / q[t].imp : 0 };
+  const qa = {}; MAIN.forEach(t => { qa[t] = { n: 0, a: 0 }; }); qRows_().forEach(r => { const t = baseTeamS_(r.target); if (r.del || !qa[t] || !inRange(r.at)) return; qa[t].n++; if (r.answer) qa[t].a++; }); MAIN.forEach(t => { q[t].qn = qa[t].n; q[t].qa = qa[t].a; });
+  const metric = { qna: t => q[t].qn ? q[t].qa / q[t].qn : 0, visit: t => q[t].visit, thumb: t => lv ? q[t].lc / lv : 0, cartRate: t => q[t].sv ? q[t].cart / q[t].sv : 0, alarmRate: t => q[t].fv ? q[t].alarm / q[t].fv : 0, ctr: t => q[t].imp ? q[t].click / q[t].imp : 0 };
   const pts = {}; MAIN.forEach(t => { pts[t] = {}; });
   Object.keys(metric).forEach(k => { MAIN.forEach(t => { const v = metric[k](t); const rank = 1 + MAIN.filter(u => metric[k](u) > v).length; pts[t][k] = { v: v, rank: rank, pt: v > 0 ? Math.round(PRES_PT * (MAIN.length - rank + 1) / MAIN.length * 10) / 10 : 0 }; }); });
   const ev = sh_('pres').getDataRange().getValues().slice(1);
@@ -653,6 +697,8 @@ function setCfg_(k, val) { const sh = sh_('set'); const v = sh.getDataRange().ge
 function add_(k, row) { sh_(k).appendRow(row); }
 function count_(k, team) { return sh_(k).getDataRange().getValues().slice(1).filter(r => String(r[1]) === team).length; }
 function parse_(s) { if (!s) return null; try { return JSON.parse(s); } catch (e) { return null; } }
+// 시트 시각 → 'yyyy-MM-dd'(시트가 글자를 날짜 값으로 바꿔도 맞게)
+function day_(v) { return v instanceof Date ? Utilities.formatDate(v, 'Asia/Seoul', 'yyyy-MM-dd') : String(v || '').slice(0, 10); }
 function now_() { return Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm:ss'); }
 function clip_(s, n) { return String(s || '').replace(/[\r\n\t]/g, ' ').slice(0, n); }
 function team_(t) { t = String(t || ''); if (TEAMS.indexOf(t) < 0) throw new Error('조 번호가 맞지 않습니다'); return t; }
