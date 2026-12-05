@@ -452,3 +452,6 @@ tr.adtop td{border-top:2px solid var(--line)}
 .mycard .mt .qbadge{align-self:flex-start;margin-top:4px}
 @media (max-width:520px){.mycard{flex-wrap:wrap;row-gap:6px}.mycard .mt{flex:1 1 calc(100% - 60px)}.mycard .mw{margin-left:46px}}
 @media (max-width:760px){.adwrap{grid-template-columns:minmax(0,1fr)!important}}
+
+/* H-마켓 첫 화면 왼쪽 위 이름 */
+.hmbar{margin-bottom:0}.logo.mk b{color:#2B5EA7}
