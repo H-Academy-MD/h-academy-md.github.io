@@ -696,8 +696,8 @@ function stats_() {
  * 발표 · 평가 항목 = PSSD(P 문제 인식 · S 실현 가능성 · S 성장 전략 · D 향후 발전방안) + 질의응답 · 각 1~5점(합계 25)
  */
 const PRES_FROM = '2026-12-08', PRES_TO = '2026-12-14', PRES_PT = 50 / 6;
-// 정량 50점 가중치(12/5 사용자 확정) — 유입 15(광고 CTR 7.5 · 썸네일 7.5) · 방문 5(광고 · 썸네일과 겹쳐 낮춤) · 전환 20(장바구니 10 · 알림 10) · 소통 10(조: 답변율 10 / 개인: 답변율 5 · 질문 수 5)
-const PW_T = { visit: 5, thumb: 7.5, cartRate: 10, alarmRate: 10, ctr: 7.5, qna: 10 };
+// 정량 50점 가중치(12/5 사용자 확정 · 조별 · 개별 같음) — 유입 15(광고 CTR 7.5 · 썸네일 7.5) · 방문 5(광고 · 썸네일과 겹쳐 낮춤) · 전환 20(장바구니 10 · 알림 10) · 소통 10(Q&A 답변율 5 · Q&A 질문 수 5)
+const PW_T = { visit: 5, thumb: 7.5, cartRate: 10, alarmRate: 10, ctr: 7.5, qna: 5, ask: 5 }; // 조 Q&A 질문 수 = 조원 1인당 평균(12/5 사용자 "개별 지표와 같게")
 const PW_P = { visit: 5, thumb: 7.5, cartRate: 10, alarmRate: 10, ctr: 7.5, qna: 5, ask: 5 }; // 정량 지표 6개(방문 · 썸네일 클릭률 · 장바구니 전환율 · 알림 신청 전환율 · 광고 CTR · Q&A 답변율) × 8.3점 = 50
 function presWho_(token) {
   const k = tok_(token);
@@ -759,7 +759,11 @@ function presAdmin_() {
   sh_('adlog').getDataRange().getValues().slice(1).forEach(r => { if (!inRange(r[0])) return; const o = owner[String(r[1])]; if (!o || o.indexOf('|') >= 0) return; if (r[2] === 'imp') bump(o, 'imp'); else if (r[2] === 'click') bump(o, 'click'); });
   const qa = {}; MAIN.forEach(t => { qa[t] = { n: 0, a: 0 }; }); qRows_().forEach(r => { const t = baseTeamS_(r.target); if (r.del || !qa[t] || !inRange(r.at)) return; qa[t].n++; if (r.answer && in24_(r.at, r.aat)) qa[t].a++; });
   MAIN.forEach(t => { q[t].qn = qa[t].n; q[t].qa = qa[t].a; }); // 답변율 = 질문 후 24시간 안에 단 답변만
-  const metric = { qna: t => q[t].qn ? q[t].qa / q[t].qn : 0, visit: t => q[t].visit, thumb: t => lv ? q[t].lc / lv : 0, cartRate: t => q[t].sv ? q[t].cart / q[t].sv : 0, alarmRate: t => q[t].fv ? q[t].alarm / q[t].fv : 0, ctr: t => q[t].imp ? q[t].click / q[t].imp : 0 };
+  // 질문 수 = 조원이 나로 입장해 질문한 서로 다른 상품 수의 1인당 평균(12/14까지 · 지금부터 셈 · 조원 수 = '개인' 탭에 등록된 사람)
+  const mem = {}; MAIN.forEach(t => { mem[t] = 0; q[t].ask = 0; }); const ppl = {}; sh_('person').getDataRange().getValues().slice(1).forEach(r => { const t = base(r[0]); if (mem[t] === undefined) return; mem[t]++; ppl[String(r[0]) + '|' + String(r[1])] = t; });
+  const ask = {}; qRows_().forEach(r => { if (r.del || !ppl[r.who] || day_(r.at) > PRES_TO) return; (ask[r.who] = ask[r.who] || {})[r.target + '/' + r.site] = 1; });
+  Object.keys(ask).forEach(k => { q[ppl[k]].ask += Object.keys(ask[k]).length; }); MAIN.forEach(t => { q[t].mem = mem[t]; q[t].askSum = q[t].ask; q[t].ask = mem[t] ? Math.round(q[t].ask / mem[t] * 10) / 10 : 0; });
+  const metric = { ask: t => q[t].ask, qna: t => q[t].qn ? q[t].qa / q[t].qn : 0, visit: t => q[t].visit, thumb: t => lv ? q[t].lc / lv : 0, cartRate: t => q[t].sv ? q[t].cart / q[t].sv : 0, alarmRate: t => q[t].fv ? q[t].alarm / q[t].fv : 0, ctr: t => q[t].imp ? q[t].click / q[t].imp : 0 };
   const pts = {}; MAIN.forEach(t => { pts[t] = {}; });
   Object.keys(metric).forEach(k => { MAIN.forEach(t => { const v = metric[k](t); const rank = 1 + MAIN.filter(u => metric[k](u) > v).length; pts[t][k] = { v: v, rank: rank, pt: v > 0 ? Math.round(PW_T[k] * (MAIN.length - rank + 1) / MAIN.length * 10) / 10 : 0 }; }); });
   const ev = sh_('pres').getDataRange().getValues().slice(1);
