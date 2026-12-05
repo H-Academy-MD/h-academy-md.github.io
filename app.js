@@ -1273,9 +1273,9 @@ function vGuide() {
       <tr><td><b>광고 CTR</b></td><td>광고를 본 사람 중 누른 비율</td><td>광고 이미지 · 문구 · 타겟</td></tr>
       <tr><td><b>Q&A 답변율</b></td><td>우리 상품에 온 질문 중 24시간 안에 답변한 비율</td><td>고객 응대</td></tr><tr><td><b>Q&A 질문 수</b></td><td>내가 질문한 서로 다른 상품 수(조는 조원 1인당 평균)</td><td>다른 상품에 대한 관심</td></tr></tbody></table></div>
       <p class="cap">※ 모두 한 사람 한 번씩 셈 · 내가 내 페이지를 누른 건 개인 페이지 · 광고에서 빠짐 · ♥ 빼고 7개가 정량 지표 — 순위대로 배점까지(1위 = 배점 전부 · 기록이 0이면 0점) · 대표 상품만 셈(추가 상품 빠짐)</p>
-      <div class="card tblw"><table><thead><tr><th>정량 50 배점</th><th class="r">조별</th><th class="r">개별</th></tr></thead><tbody>
-      <tr><td>광고 CTR</td><td class="r">7.5</td><td class="r">7.5</td></tr><tr><td>썸네일 클릭률</td><td class="r">7.5</td><td class="r">7.5</td></tr><tr><td>상세 방문 <small class="meta">— 광고 · 썸네일과 겹쳐 낮춤</small></td><td class="r">5</td><td class="r">5</td></tr>
-      <tr><td>장바구니 전환율</td><td class="r">10</td><td class="r">10</td></tr><tr><td>알림 신청 전환율</td><td class="r">10</td><td class="r">10</td></tr><tr><td>Q&A 답변율</td><td class="r">5</td><td class="r">5</td></tr><tr><td>Q&A 질문 수 <small class="meta">— 질문한 서로 다른 상품 수 · 조는 조원 1인당 평균</small></td><td class="r">5</td><td class="r">5</td></tr></tbody></table></div>
+      <div class="card tblw"><table><thead><tr><th>정량 50 배점 <small class="meta">— 조별 · 개별 같음</small></th><th class="r">배점</th></tr></thead><tbody>
+      <tr><td>광고 CTR</td><td class="r">7.5</td></tr><tr><td>썸네일 클릭률</td><td class="r">7.5</td></tr><tr><td>상세 방문 <small class="meta">— 광고 · 썸네일과 겹쳐 낮춤</small></td><td class="r">5</td></tr>
+      <tr><td>장바구니 전환율</td><td class="r">10</td></tr><tr><td>알림 신청 전환율</td><td class="r">10</td></tr><tr><td>Q&A 답변율</td><td class="r">5</td></tr><tr><td>Q&A 질문 수 <small class="meta">— 질문한 서로 다른 상품 수 · 조는 조원 1인당 평균</small></td><td class="r">5</td></tr></tbody></table></div>
       <div class="card tblw" style="margin-top:12px"><table><thead><tr><th>심사</th><th>정량 50</th><th>정성 50</th></tr></thead><tbody>
       <tr><td><b>조별 심사</b><br><small class="meta">12/15</small></td><td>조 상품 · 조 광고 · 조원 질문<br><small class="meta">12/8~12/14 · 9개 조 순위</small></td><td>발표 평가 — 교육생 25 + 강사 25</td></tr>
       <tr><td><b>개별 심사</b><br><small class="meta">12/16</small></td><td>내 대표 상품 · 내 광고 · 내 질문<br><small class="meta">12/8~12/15 · 반 전체 순위</small></td><td>반 친구 상세페이지 평가 평균<br><small class="meta">상품 이해도 · USP 25 · 기획력 · 흐름 10 · 콘텐츠 · 메시지 5 · 가독성 5 · 구매전환 · 완성도 5</small></td></tr></tbody></table></div>`)}
