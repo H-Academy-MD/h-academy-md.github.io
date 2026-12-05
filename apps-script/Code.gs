@@ -47,6 +47,7 @@ function setup() {
     ['DRIVE_FOLDER_ID', '', 'setup 이 자동으로 채움 — 상세 이미지 저장 폴더'],
     ['STORE_OPEN', 'Y', 'H-스토어 등록 열기(Y/N)'],
     ['FUND_OPEN', 'Y', 'H-펀딩랩 등록 열기(Y/N)'],
+    ['DISCORD_WEBHOOK', '', '(선택) 디스코드 웹훅 주소 — 넣으면 새 Q&A 질문을 그 채널에 알림 (여기에 직접 입력 · 공개 코드에 넣지 않음)'],
   ].concat(MAIN.map(t => ['TEAM_PW_' + t, '', t + '조 비밀번호 — 조 등록 입장 (조마다 다르게 · 여기에 직접 입력)']));
   const have = set.getDataRange().getValues().map(r => r[0]);
   want.forEach(r => { if (have.indexOf(r[0]) < 0) set.appendRow(r); });
@@ -482,6 +483,7 @@ function qnaAsk_(token, target, site, text, secret) {
   text = clip_(String(text || '').trim(), 300); if (text.length < 2) throw new Error('질문을 써 주세요');
   const id = Utilities.getUuid().slice(0, 8);
   add_('qna', [id, now_(), target, site, viewer, secret ? 'Y' : '', text, '', '', '', '']);
+  qnaNotify_(target, site, secret ? '' : text);
   return { ok: true, id: id };
 }
 function qnaAnswer_(token, id, text) {
@@ -493,6 +495,18 @@ function qnaAnswer_(token, id, text) {
 }
 function tms_(v) { if (v instanceof Date) return v.getTime(); const t = Date.parse(String(v || '').replace(' ', 'T') + '+09:00'); return isNaN(t) ? 0 : t; }
 function in24_(q, a) { const x = tms_(q), y = tms_(a); return x > 0 && y > 0 && y - x <= 24 * 3600 * 1000; }
+// 디스코드 알림 — 설정 탭 DISCORD_WEBHOOK이 있을 때만 · 실패해도 질문 저장은 그대로 · 질문한 사람 이름은 안 보냄 · 비밀글은 내용도 안 보냄
+function qnaNotify_(target, site, text) {
+  const url = String(cfg_('DISCORD_WEBHOOK') || '').trim(); if (!/^https:\/\/(discord|discordapp)\.com\/api\/webhooks\//.test(url)) return;
+  const where = target.indexOf('p:') === 0 ? target.slice(2).replace('|', '조 ') + ' 개인 페이지' : target.replace(/^(\d+)([ab]?)$/, (m, t, x) => t + '조' + (x ? ' 추가 상품' : '')) + ' ' + (site === 'store' ? 'H-스토어 상품' : 'H-펀딩랩 프로젝트');
+  const msg = '💬 **' + where + '**에 새 질문이 왔어요' + (text ? '\n> ' + text.slice(0, 80).replace(/\n/g, ' ') + (text.length > 80 ? '…' : '') : ' (🔒 비밀글)') + '\n24시간 안에 답변해 주세요 — 교육생 메뉴 → 💬 새 질문';
+  try { UrlFetchApp.fetch(url, { method: 'post', contentType: 'application/json', payload: JSON.stringify({ content: msg, allowed_mentions: { parse: [] } }), muteHttpExceptions: true }); } catch (e) {}
+}
+// 디스코드 알림 시험 — Apps Script 편집기에서 이 함수를 골라 '실행'(처음 한 번 외부 연결 권한을 허용)
+function testDiscord() {
+  if (!String(cfg_('DISCORD_WEBHOOK') || '').trim()) throw new Error('설정 탭 DISCORD_WEBHOOK 칸에 웹훅 주소를 먼저 넣어 주세요');
+  qnaNotify_('0', 'store', '시험 알림입니다 — 이 글이 보이면 연결 완료');
+}
 function qnaSet_(id, col, v) { const r = qRows_().find(x => x.id === id); if (!r) throw new Error('없는 질문입니다'); sh_('qna').getRange(r.row, col).setValue(v); return { ok: true }; }
 function peekList_() {
   return rows_().slice(1).filter(r => r[2] === '심사 요청' && r[3]).map(r => { const d = parse_(r[3]) || {}; return { team: String(r[0]), site: r[1], title: d.name || d.title || '', thumb: d.thumb || '', updated: r[6] instanceof Date ? Utilities.formatDate(r[6], 'Asia/Seoul', 'M/d HH:mm') : String(r[6] || '').slice(5, 16) }; });
