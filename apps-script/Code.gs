@@ -241,7 +241,7 @@ function peers_(team, site) {
   }
   return out;
 }
-function personsAll_() { const v = sh_('person').getDataRange().getValues(); const st = personStatsAll_(); return v.slice(1).map(r => { const k = String(r[0]) + '|' + String(r[1]); return { team: String(r[0]), name: String(r[1]), store: !!r[3], fund: !!r[4], updated: r[5] ? String(r[5]) : '', gStore: !!r[7], gFund: !!r[8], stats: st[k] || { store: { lv: st._glv.store }, fund: { lv: st._glv.fund } } }; }); }
+function personsAll_() { const v = sh_('person').getDataRange().getValues(); const st = personStatsAll_(); const qa = qAsked_(); return v.slice(1).map(r => { const k = String(r[0]) + '|' + String(r[1]); return { asked: qa[k] || { n: 0, pages: 0 }, team: String(r[0]), name: String(r[1]), store: !!r[3], fund: !!r[4], updated: r[5] ? String(r[5]) : '', gStore: !!r[7], gFund: !!r[8], stats: st[k] || { store: { lv: st._glv.store }, fund: { lv: st._glv.fund } } }; }); }
 function personPublish_(me, site, on) {
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
@@ -480,7 +480,7 @@ function qnaList_(token, target, site) {
 function qnaAsk_(token, target, site, text, secret) {
   const viewer = viewer_(token); if (viewer === '강사') throw new Error('강사는 지우기만 할 수 있어요');
   if (qSelf_(viewer, target)) throw new Error('우리 조 · 내 페이지에는 질문하지 않아요 — 답변을 달아 주세요');
-  text = clip_(String(text || '').trim(), 300); if (text.length < 2) throw new Error('질문을 써 주세요');
+  text = clip_(String(text || '').trim(), 300); if (text.replace(/\s/g, '').length < 8) throw new Error('질문을 조금 더 구체적으로 써 주세요(8글자 이상)');
   const id = Utilities.getUuid().slice(0, 8);
   add_('qna', [id, now_(), target, site, viewer, secret ? 'Y' : '', text, '', '', '', '']);
   qnaNotify_(target, site, secret ? '' : text);
@@ -507,6 +507,8 @@ function testDiscord() {
   if (!String(cfg_('DISCORD_WEBHOOK') || '').trim()) throw new Error('설정 탭 DISCORD_WEBHOOK 칸에 웹훅 주소를 먼저 넣어 주세요');
   qnaNotify_('0', 'store', '시험 알림입니다 — 이 글이 보이면 연결 완료');
 }
+// 교육생별 질문 수 — 나로 입장해서 남긴 질문 · 지운 질문 빼고 · pages = 서로 다른 상품(페이지) 수(한 상품에 몰아 쓴 질문은 1로)
+function qAsked_() { const m = {}; qRows_().forEach(r => { if (r.del || r.who.indexOf('|') < 0) return; const o = m[r.who] = m[r.who] || { n: 0, set: {} }; o.n++; o.set[r.target + '/' + r.site] = 1; }); Object.keys(m).forEach(k => { m[k] = { n: m[k].n, pages: Object.keys(m[k].set).length }; }); return m; }
 function qnaSet_(id, col, v) { const r = qRows_().find(x => x.id === id); if (!r) throw new Error('없는 질문입니다'); sh_('qna').getRange(r.row, col).setValue(v); return { ok: true }; }
 function peekList_() {
   return rows_().slice(1).filter(r => r[2] === '심사 요청' && r[3]).map(r => { const d = parse_(r[3]) || {}; return { team: String(r[0]), site: r[1], title: d.name || d.title || '', thumb: d.thumb || '', updated: r[6] instanceof Date ? Utilities.formatDate(r[6], 'Asia/Seoul', 'M/d HH:mm') : String(r[6] || '').slice(5, 16) }; });
