@@ -608,7 +608,9 @@ async function vGallery(site) {
 function dPq(L) { const f = { ask: x => (x.asked || {}).pages || 0, visit: x => (x.stats.store.visit || 0) + (x.stats.fund.visit || 0), thumb: x => { const lv = (x.stats.store.lv || 0) + (x.stats.fund.lv || 0); return lv ? ((x.stats.store.click || 0) + (x.stats.fund.click || 0)) / lv : 0; }, cartRate: x => x.stats.store.visit ? (x.stats.store.cart || 0) / x.stats.store.visit : 0, alarmRate: x => x.stats.fund.visit ? (x.stats.fund.alarm || 0) / x.stats.fund.visit : 0, ctr: () => 0, qna: () => 0 };
   L.forEach(x => { x.pq = { pts: {}, quant: 0 }; }); Object.keys(f).forEach(m => L.forEach(x => { const v = f[m](x), rank = 1 + L.filter(u => f[m](u) > v).length, pt = v > 0 ? Math.round(PW_P[m] * (L.length - rank + 1) / L.length * 10) / 10 : 0; x.pq.pts[m] = { v, rank, pt }; x.pq.quant += pt; })); L.forEach(x => { x.pq.quant = Math.round(x.pq.quant * 10) / 10; }); return L; }
 const PW_T = { visit: 5, thumb: 7.5, cartRate: 10, alarmRate: 10, ctr: 7.5, qna: 5, ask: 5 }, PW_P = { visit: 5, thumb: 7.5, cartRate: 10, alarmRate: 10, ctr: 7.5, qna: 5, ask: 5 }; // 정량 50점 가중치 — 서버와 같게
-const SCORE_ITEMS = [['상품 이해도 · USP', 25], ['기획력 · 흐름(고객 고민 → 문제 → 솔루션 → 근거 → 설득)', 10], ['콘텐츠 · 메시지', 5], ['가독성', 5], ['구매전환 · 완성도', 5]];
+// 개별 심사 정성 5항목 — 12/1 일경험 상세페이지 평가표(배점 절반) · 정의 = 16일차 교안 '개별 심사 — 정성 평가 항목과 기준' 장과 같은 문장
+const SCORE_ITEMS = [['상품 이해도·USP', 25, '제품의 핵심 특징과 차별점을 정확히 이해했나 / 무엇을 소구 포인트로 잡았나'], ['기획력·흐름', 10, '고객 고민 → 문제 제기 → 솔루션 → 근거 → 구매 설득 흐름이 자연스럽나 / 구간마다 역할이 분명한가'], ['콘텐츠·메시지', 5, '정보의 순서가 맞나 / 메인·서브 카피가 바로 읽히나 / 제품 특징을 쉽게 풀었나'], ['가독성', 5, '이미지·그래픽이 내용을 잘 보여 주나 / 레이아웃이 읽기 쉽나'], ['구매전환·완성도', 5, '실제 상세페이지로 쓰면 사고 싶어지나 / 전체가 하나의 완성된 페이지로 보이나']];
+const SCORE_DIR = '디자인 완성도보다 — 상품의 장점과 차별점을 고객 관점에서 얼마나 설득력 있게 전달했나';
 async function vGalItem(site, a, b) {
   loading();
   const st = site === 'store'; const bar = st ? storeBar() : fundBar();
@@ -623,7 +625,8 @@ async function vGalItem(site, a, b) {
     const scoreBox = () => r.self ? `<div class="hint">내 페이지입니다 — 방문 ${r.stats.visit} · ♥ ${r.stats.like || 0} · ${st ? '장바구니 ' + r.stats.cart : '알림 신청 ' + r.stats.alarm} · 평가 ${r.stats.n ? r.stats.avg + '점(' + r.stats.n + '명)' : '아직 없음'} · <a href="#/practice/${site}${r.extra ? '/x' + r.extra : ''}">고치러 가기 →</a></div>`
       : !r.inClass ? cheerBox(site, `예비 MD ${team}조 ${name}${ga(name)} 혼자 기획한 첫 ${st ? '상품이에요.' : '프로젝트예요.'}`) + (r.stats.n ? `<p class="cap" style="text-align:center">반 친구 평가 평균 ${r.stats.avg}점(${r.stats.n}명 · 상세페이지 심사 50점)</p>` : '')
       : r.extra ? cheerBox(site, `반 친구 ${team}조 ${name}의 추가 상품이에요.`) + '<p class="cap" style="text-align:center">※ 반 친구 평가(상세페이지 심사)는 대표 상품에만 남겨요</p>' : cheerBox(site, `반 친구 ${team}조 ${name}의 1인 1페이지예요.`) + `<form class="card" id="scf" style="display:flex;flex-direction:column;gap:10px;padding:18px"><b style="font-size:16px">평가 — 상세페이지 심사 50점 <span class="meta" style="font-weight:500">(${r.mine ? '내가 준 점수 · 고칠 수 있음' : '반 친구만 · 외부에는 평균만 보임'})</span></b>
-        ${SCORE_ITEMS.map((x, k) => `<div class="f" style="margin:0"><label for="sc${k}">${esc(x[0])} <small class="meta">(0~${x[1]})</small></label><input id="sc${k}" type="number" min="0" max="${x[1]}" step="1" inputmode="numeric" value="${r.mine ? r.mine.scores[k] : ''}" required></div>`).join('')}
+        <div class="hint" style="margin:0">🎯 <b>평가 방향</b> — ${esc(SCORE_DIR)}</div>
+        ${SCORE_ITEMS.map((x, k) => `<div class="f" style="margin:0"><label for="sc${k}">${esc(x[0])} <small class="meta">(0~${x[1]})</small></label><input id="sc${k}" type="number" min="0" max="${x[1]}" step="1" inputmode="numeric" value="${r.mine ? r.mine.scores[k] : ''}" required aria-describedby="scd${k}"><div class="help" id="scd${k}">${esc(x[2])}</div></div>`).join('')}
         <div class="f" style="margin:0"><label for="scm">한 줄 의견 <small class="meta">(받는 사람에게만 이름 없이 보임)</small></label><input id="scm" maxlength="120" value="${esc(r.mine ? r.mine.memo : '')}" placeholder="예: 첫 화면 문장이 고객 고민부터 시작해서 좋음 · 증명 사진이 약함"></div>
         <div class="bar"><span class="meta" id="sct">합계 —</span><button class="btn ${st ? 'btn-store' : 'btn-fund'}" type="submit" style="width:auto">${r.mine ? '점수 고치기' : '평가 남기기'}</button></div></form>`;
     const draw = () => {
@@ -1282,7 +1285,9 @@ function vGuide() {
       <tr><td><b>합계</b></td><td><b>정량 50점</b></td><td class="r"><b>50</b></td></tr></tbody></table></div>
       <div class="card tblw" style="margin-top:12px"><table><thead><tr><th>심사</th><th>정량 50</th><th>정성 50</th></tr></thead><tbody>
       <tr><td><b>조별 심사</b><br><small class="meta">12/15</small></td><td>조 상품 · 조 광고 · 조원 질문<br><small class="meta">12/8~12/14 · 9개 조 순위</small></td><td>발표 평가 — 교육생 25 + 강사 25</td></tr>
-      <tr><td><b>개별 심사</b><br><small class="meta">12/16</small></td><td>내 대표 상품 · 내 광고 · 내 질문<br><small class="meta">12/8~12/15 · 반 전체 순위</small></td><td>반 친구 상세페이지 평가 평균<br><small class="meta">상품 이해도 · USP 25 · 기획력 · 흐름 10 · 콘텐츠 · 메시지 5 · 가독성 5 · 구매전환 · 완성도 5</small></td></tr></tbody></table></div>`)}
+      <tr><td><b>개별 심사</b><br><small class="meta">12/16</small></td><td>내 대표 상품 · 내 광고 · 내 질문<br><small class="meta">12/8~12/15 · 반 전체 순위</small></td><td>반 친구 상세페이지 평가 평균<br><small class="meta">상품 이해도·USP(25) / 기획력·흐름(10) / 콘텐츠·메시지(5) / 가독성(5) / 구매전환·완성도(5)</small></td></tr></tbody></table></div>
+      <div class="card tblw" style="margin-top:12px"><table><thead><tr><th>개별 심사 정성 50 — 항목</th><th class="r">배점</th><th>이렇게 봐요</th></tr></thead><tbody>${SCORE_ITEMS.map(x => `<tr><td><b>${esc(x[0])}</b></td><td class="r">${x[1]}</td><td style="white-space:normal">${esc(x[2])}</td></tr>`).join('')}</tbody></table></div>
+      <p class="cap">🎯 평가 방향 — ${esc(SCORE_DIR)} · 12/1 일경험 상세페이지 평가표와 같은 항목(배점은 절반)</p>`)}
     ${sec('faq', '❓', '막힐 때', '', `<div class="card tblw"><table><tbody>
       <tr><td><b>본인 번호를 잊었어요</b></td><td>강사에게 — 번호를 지워 주면 다음 입장 때 반 비밀번호와 함께 새로 정함</td></tr>
       <tr><td><b>「저장 안 됨」이 떠요</b></td><td>임시저장(저장)을 누르기 전 — 창을 닫기 전에 꼭 저장</td></tr>
