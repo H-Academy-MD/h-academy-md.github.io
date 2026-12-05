@@ -241,7 +241,7 @@ function peers_(team, site) {
   }
   return out;
 }
-function personsAll_() { const v = sh_('person').getDataRange().getValues(); const st = personStatsAll_(); const qa = qAsked_(); return v.slice(1).map(r => { const k = String(r[0]) + '|' + String(r[1]); return { asked: qa[k] || { n: 0, pages: 0 }, team: String(r[0]), name: String(r[1]), store: !!r[3], fund: !!r[4], updated: r[5] ? String(r[5]) : '', gStore: !!r[7], gFund: !!r[8], stats: st[k] || { store: { lv: st._glv.store }, fund: { lv: st._glv.fund } } }; }); }
+function personsAll_() { const v = sh_('person').getDataRange().getValues(); const st = personStatsAll_(); const qa = qAsked_(); return v.slice(1).map(r => { const k = String(r[0]) + '|' + String(r[1]); return { asked: qa[k] || { n: 0, pages: 0 }, team: String(r[0]), name: String(r[1]), store: !!r[3], fund: !!r[4], updated: r[5] ? fmtT_(r[5]) : '', gStore: !!r[7], gFund: !!r[8], stats: st[k] || { store: { lv: st._glv.store }, fund: { lv: st._glv.fund } } }; }); }
 function personPublish_(me, site, on) {
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
@@ -471,7 +471,7 @@ function qSelf_(viewer, target) { // 우리 조 · 내 페이지에는 질문 �
   if (target.indexOf('p:') === 0) return viewer === target.slice(2);
   const t = baseTeamS_(target); return viewer === t + '조' || viewer.split('|')[0] === t;
 }
-const fmtT_ = v => v instanceof Date ? Utilities.formatDate(v, 'Asia/Seoul', 'M/d HH:mm') : String(v || '').slice(5, 16);
+function fmtT_(v) { return v instanceof Date ? Utilities.formatDate(v, 'Asia/Seoul', 'M/d HH:mm') : String(v || '').slice(5, 16); }
 function qnaList_(token, target, site) {
   const viewer = viewer_(token); const own = qOwner_(token, target);
   const L = qRows_().filter(r => r.target === target && r.site === site && !r.del).map(r => { const can = !r.secret || own || r.who === viewer; return { id: r.id, at: fmtT_(r.at), who: r.who, secret: r.secret, q: can ? r.q : '', answer: can ? r.answer : (r.answer ? '·' : ''), aat: fmtT_(r.aat), mine: r.who === viewer, hidden: !can }; }).reverse();
