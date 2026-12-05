@@ -450,5 +450,5 @@ tr.adtop td{border-top:2px solid var(--line)}
 .qbadge{flex:none;font-size:12px;font-weight:700;color:#fff;background:var(--fund);border-radius:999px;padding:3px 9px;white-space:nowrap}
 .exth{width:44px;height:44px;object-fit:cover;border-radius:8px;display:block}
 .mycard .mt .qbadge{align-self:flex-start;margin-top:4px}
-@media (max-width:520px){.mycard{flex-wrap:wrap}.mycard .mw{margin-left:46px}}
+@media (max-width:520px){.mycard{flex-wrap:wrap;row-gap:6px}.mycard .mt{flex:1 1 calc(100% - 60px)}.mycard .mw{margin-left:46px}}
 @media (max-width:760px){.adwrap{grid-template-columns:minmax(0,1fr)!important}}
