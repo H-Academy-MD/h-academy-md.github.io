@@ -98,6 +98,9 @@ function route_(p) {
   if (a === 'submit') { canTeam_(p.token, ts_(p.team, p.site)); return save_(p.team, site_(p.site), p.data, true); }
   // 강사 — 개인 페이지 내리기만(올리기 · 고치기는 교육생 본인만)
   if (a === 'adminPersonOff') { need_(p.token, 'a'); const team = team_(p.team), name = pname_(p.name), site = site_(p.site); const i = personRow_(team, name); if (!i) throw new Error('없는 교육생입니다'); sh_('person').getRange(i, site === 'store' ? 8 : 9).setValue(''); add_('log', [now_(), '강사가 개인 갤러리 내림', team, name + ' ' + site]); return { ok: true }; }
+  // 반 친구 작업 보기 — 심사 요청한 조 작업본만 · 반 입장권(조 · 개인 · 강사)으로 보기만
+  if (a === 'peek') { viewer_(p.token); return { ok: true, items: peekList_() }; }
+  if (a === 'peekItem') { viewer_(p.token); return peekItem_(ts_(p.team, p.site), site_(p.site)); }
   if (a === 'peers') { need_(p.token, 'a'); return { ok: true, peers: peers_(team_(p.team), p.site ? site_(p.site) : '') }; } // 강사만 — 개인 연습본(저장본) 보기
   if (a === 'upload') { const k = tok_(p.token); if (k.indexOf('p:') === 0) return upload_(k.slice(2).replace('|', '_'), p.name, p.mime, p.b64); canTeam_(p.token, team_(p.team)); return upload_(p.team + '조', p.name, p.mime, p.b64); }
   // 개인 연습 (조 + 이름 + 본인 번호 4자리 · 처음 만들 때만 반 비밀번호) — 저장본은 본인 · 강사만, 갤러리에 올리면 공개
@@ -446,6 +449,14 @@ function sh_(k) {
   const ss = SpreadsheetApp.getActive(); let sh = ss.getSheetByName(SHEETS[k][0]);
   if (!sh) { sh = ss.insertSheet(SHEETS[k][0]); sh.appendRow(SHEETS[k][1]); sh.setFrozenRows(1); sh.getRange(1, 1, 1, SHEETS[k][1].length).setFontWeight('bold'); }
   return sh;
+}
+function peekList_() {
+  return rows_().slice(1).filter(r => r[2] === '심사 요청' && r[3]).map(r => { const d = parse_(r[3]) || {}; return { team: String(r[0]), site: r[1], title: d.name || d.title || '', thumb: d.thumb || '', updated: r[6] instanceof Date ? Utilities.formatDate(r[6], 'Asia/Seoul', 'M/d HH:mm') : String(r[6] || '').slice(5, 16) }; });
+}
+function peekItem_(team, site) {
+  const r = rows_().slice(1).find(x => String(x[0]) === team && x[1] === site);
+  if (!r || r[2] !== '심사 요청' || !r[3]) throw new Error('지금은 볼 수 없는 작업본입니다 — 심사 요청한 작업본만 보여요');
+  return { ok: true, team: team, site: site, draft: parse_(r[3]) };
 }
 function rows_() { return sh_('item').getDataRange().getValues(); }
 function rowIdx_(team, site) {

@@ -112,6 +112,8 @@ function demoApi(a, p) {
       case 'adEvent': { const vw = dany(); const ad = (d.ads || []).find(a => a.id === p.id); if (!ad) throw new Error('없는 광고입니다'); if (ad.owner === vw || ad.owner + '조' === vw) return { self: true }; d.adlog = d.adlog || []; if (p.kind !== 'imp' && d.adlog.some(x => x.id === p.id && x.kind === p.kind && x.by === vw)) return { dup: true }; d.adlog.push({ id: p.id, kind: p.kind, by: vw, ref: vw.startsWith('f:') ? p.by : '' }); break; }
       case 'peers': return { peers: Object.values(d.persons || {}).filter(r => r.team === p.team).map(r => ({ team: r.team, name: r.name, store: !!r.store, fund: !!r.fund, updated: r.updated, draft: p.site ? r[p.site] : undefined })) };
       case 'load': return { row: { team: p.team, site: p.site, ...row } };
+      case 'peek': if (!p.token) throw new Error('반 친구 작업 보기는 입장한 교육생만 볼 수 있어요'); return { items: Object.entries(d.items).filter(([k, r]) => r.status === '심사 요청' && r.draft).map(([k, r]) => { const [t, si] = k.split('|'); return { team: t, site: si, title: r.draft.name || r.draft.title || '', thumb: r.draft.thumb || '', updated: '' }; }) };
+      case 'peekItem': { if (!p.token) throw new Error('반 친구 작업 보기는 입장한 교육생만 볼 수 있어요'); const r = d.items[p.team + '|' + p.site]; if (!r || r.status !== '심사 요청' || !r.draft) throw new Error('지금은 볼 수 없는 작업본입니다 — 심사 요청한 작업본만 보여요'); return { team: p.team, site: p.site, draft: r.draft }; }
       case 'mine': return { mine: { store: (d.items[p.team + '|store'] || {}).status || '작성 전', fund: (d.items[p.team + '|fund'] || {}).status || '작성 전', noteStore: (d.items[p.team + '|store'] || {}).note, noteFund: (d.items[p.team + '|fund'] || {}).note, stats: stats()[p.team] || {}, extras: p.team === 'ex' ? [] : ['a', 'b'].map(x => { const r = d.items[p.team + x + '|store'] || {}; return { id: p.team + x, status: r.status || '작성 전', note: r.note || '', name: (r.draft || {}).name || '', stats: stats()[p.team + x] || {} }; }) } };
       case 'save': case 'submit': row.draft = p.data; row.status = a === 'submit' ? '심사 요청' : (row.status === '공개' ? '공개(수정 중)' : row.status === '심사 요청' ? '심사 요청' : '작성 중'); d.items[key] = row; return { status: row.status };
       case 'upload': return { url: 'data:' + p.mime + ';base64,' + p.b64 };
@@ -452,7 +454,7 @@ function gate(kind, next) {
 const myTeam = () => ss.get('team') || '';
 const teamOpts = (sel, withEx, bare) => `<option value="">조를 고르세요</option>${withEx ? `<option value="ex" ${sel === 'ex' ? 'selected' : ''}>예시 — 하루온 키친</option>` : ''}${C.TEAMS.map(t => `<option value="${t.t}" ${sel === t.t ? 'selected' : ''}>${t.t}조${bare ? '' : ' — ' + esc(t.n)}</option>`).join('')}`; // bare = 조 번호만(개인 연습 — 각자 고른 상품이라 조 상품명은 헷갈림)
 // 입장 — 가려는 곳에 맞는 칸 하나만: 't' 조 비밀번호(조 등록 · 조 광고) / 'p' 조 + 이름 + 본인 번호(개인 연습 · 내 광고 · 발표 평가)
-const LOGIN_FOR = { '#/manage': ['t', '조 상품 등록'], '#/practice': ['p', '개인 연습(1인 1페이지)'], '#/pres': ['p', '12/15 발표 평가'], '#/ads/team': ['t', '조 광고 만들기'], '#/ads/me': ['p', '내 광고 만들기'] };
+const LOGIN_FOR = { '#/peek': ['p', '다른 조 작업 보기'], '#/manage': ['t', '조 상품 등록'], '#/practice': ['p', '개인 연습(1인 1페이지)'], '#/pres': ['p', '12/15 발표 평가'], '#/ads/team': ['t', '조 광고 만들기'], '#/ads/me': ['p', '내 광고 만들기'] };
 function loginPage(next) {
   next = next || location.hash || '#/my';
   const key = Object.keys(LOGIN_FOR).find(k => next.startsWith(k)); const [kind, what] = key ? LOGIN_FOR[key] : ['', ''];
@@ -493,6 +495,7 @@ function vMy() {
       ${card('#/ads/team', '📣', '조 광고 만들기', 'H-광고 관리자에서 조 광고를 만들어 H-피드에 게재', '12/10')}</div>
     <div class="mygrp"><h2>🙋 나 혼자 하는 일 <small>조 · 이름 · 본인 번호${me ? ` · ${esc(me.team)}조 ${esc(me.name)}으로 입장 중` : ''}</small></h2>
       ${card('#/practice', '🌱', '내 1인 1페이지', '각자 고른 상품으로 등록 연습 → 올리면 사이트 개인 상품 칸에 공개', '지금부터')}
+      ${card('#/peek', '👀', '다른 조 작업 보기', '심사 요청한 조 작업본을 미리보기로 — 보기만 · 반 안에서만(조로 입장해도 볼 수 있음)', '지금부터')}
       ${card('#/ads/me', '📱', '내 광고 만들기', '내 1인 1페이지로 광고를 만들어 지인에게 공유', '12/10~')}
       ${card('#/pres', '🎤', '조 발표 평가', '다른 조 발표를 PSSD 5항목으로 평가 · 우리 조는 빼고', '12/15')}</div>
     <p class="cap" style="text-align:center">사이트 구경은 <a href="#/">메인</a>(H-스토어 · H-펀딩랩 · H-피드) · <a href="#/admin">강사 입장</a>${auth.t || auth.p ? ' · <a href="#" id="myout">모두 나가기</a>' : ''}</p>`;
@@ -596,7 +599,7 @@ async function vManage() {
     const { mine } = await api('mine', { token: tokT(), team: tm });
     const s = mine.stats || {}; const pc = (a, b) => b ? (a / b * 100).toFixed(1) + '%' : '—';
     const base = location.origin + location.pathname;
-    box.innerHTML = `<div class="hint" style="margin-bottom:12px">📝 <b>지금부터 미리 등록해 보세요</b> — 임시저장하고 <b>미리보기</b>로 실제 화면처럼 보면서 고치기 · 다 되면 '저장하기(심사 요청)' → 강사가 공개(12/8 · 12/9) · 공개 뒤에도 고칠 수 있어요</div><div class="mgr">
+    box.innerHTML = `<div class="hint" style="margin-bottom:12px">📝 <b>지금부터 미리 등록해 보세요</b> — 임시저장하고 <b>미리보기</b>로 실제 화면처럼 보면서 고치기 · 다 되면 '저장하기(심사 요청)' → 강사가 공개(12/8 · 12/9) · 공개 뒤에도 고칠 수 있어요 · 심사 요청한 작업본은 반 친구들도 '다른 조 작업 보기'에서 볼 수 있어요</div><div class="mgr">
       <a class="mbtn" href="#/manage/store"><b>H-스토어 상품 등록</b><span>스마트스토어 상품 등록과 같은 순서 · 미리 등록 가능 · 공개 12/8</span><span class="pill ${pill(mine.store)}" style="width:max-content">${esc(mine.store)}</span></a>
       <a class="mbtn" href="#/manage/fund"><b>H-펀딩랩 프로젝트 만들기</b><span>와디즈 프로젝트 만들기와 같은 메뉴 · 미리 등록 가능 · 공개 12/9</span><span class="pill ${pill(mine.fund)}" style="width:max-content">${esc(mine.fund)}</span></a>
       <a class="mbtn adm" href="#/admin"><b>관리자 메뉴</b><span>강사 전용 · 심사 · 공개 · 집계</span></a></div>
@@ -1179,7 +1182,7 @@ function vGuide() {
       + step(3, '🙋 나로 입장 — 조 · 이름 · 본인 번호', ['<b>처음</b>: 조 · 이름을 쓰고 본인 번호(숫자 4자리)를 <b>내가 정함</b> + 반 비밀번호', '<b>다음부터</b>: 조 · 이름 · 본인 번호만', '본인 번호는 꼭 기억하기 — 잊으면 강사에게(다시 정할 수 있게 지워 줌)'], 'login_me'))}
     ${sec('team', '🛍️', '조 상품 등록', 'H-스토어 = 스마트스토어 · H-펀딩랩 = 와디즈와 같은 메뉴 · 순서', step(1, '우리 조 화면에서 고르기', ['<b>H-스토어 상품 등록</b> / <b>H-펀딩랩 프로젝트 만들기</b> 중 하나를 누름', '오른쪽 위 표시: 작성 전 → 작성 중 → 심사 요청 → 공개'], 'manage')
       + step(2, '실제 등록 화면처럼 칸 채우기', ['카테고리 → 상품명 → 판매가 → 옵션 → 이미지 → 상세설명 … 실제와 같은 순서', '칸마다 회색 안내 글 · 빨간 경고(검색 품질)를 보며 고치기 — 경고가 있어도 저장은 됨', '<b>옵션</b>: 패션처럼 색상 × 사이즈면 옵션 구성타입 <b>조합형</b> → 옵션명 · 값(쉼표) 쓰고 「옵션목록으로 적용」', '<b>이미지</b>: 대표이미지 1장(글자 없이 · 스토어 1:1 · 펀딩랩 16:9) · 추가이미지 9장까지 · 상세는 <b>구간마다 그 구간 사진 1~6장 + 글</b>(가로 860 · 한 장 세로 2,000px까지)'], 'studio')
-      + step(3, '임시저장 → 미리보기 → 고치기', ['수시로 <b>임시저장</b>(펀딩랩은 저장) — 사이트에는 아직 안 보임', '<b>미리보기</b>로 손님이 볼 화면을 확인하고 고치기를 반복', '다 되면 <b>저장하기(심사 요청)</b> → 강사가 확인 후 <b>공개</b>'], 'studio_bottom')
+      + step(3, '임시저장 → 미리보기 → 고치기', ['수시로 <b>임시저장</b>(펀딩랩은 저장) — 사이트에는 아직 안 보임', '<b>미리보기</b>로 손님이 볼 화면을 확인하고 고치기를 반복', '다 되면 <b>저장하기(심사 요청)</b> → 강사가 확인 후 <b>공개</b>', '심사 요청한 작업본은 반 친구들도 교육생 메뉴 <b>👀 다른 조 작업 보기</b>에서 볼 수 있어요(보기만 · 반 안에서만) — 다른 조 것도 참고하되 그대로 베끼지 않기'], 'studio_bottom')
       + step(4, '공개 뒤에도 고칠 수 있어요', ['고쳐서 저장하면 상태가 「공개(수정 중)」 — 사이트에는 <b>지난 공개본이 그대로</b>', '다시 심사 요청 → 강사가 공개하면 고친 내용으로 바뀜 · 장바구니 · 알림 숫자는 그대로 이어짐', '강사가 「고칠 곳」을 적어 돌려보내면 우리 조 화면에 한 줄로 보여요']))}
     ${sec('me', '🌱', '내 1인 1페이지', '각자 고른 상품으로 혼자 만드는 연습 페이지', step(1, '나로 입장 → 개인 연습', ['H-스토어 · H-펀딩랩 카드에서 <b>등록 시작</b> — 조 상품 등록과 같은 화면', '저장만 하면 <b>나와 강사만</b> 봄'], 'practice')
       + step(2, '빈칸 검사 · 갤러리에 올리기', ['빈칸이 없으면 <b>갤러리에 올리기</b> → 사이트 <b>「개인 상품」 탭</b>에 공개(조별 상품과 따로)', '밖에서 보면 이름 가운데 글자를 가림(홍○동) · 싫으면 언제든 <b>내리기</b>', '<b>링크 복사</b>로 지인에게 보내 응원 받기 — 반 친구는 평가(현대 평가표)까지'], 'gallery'))}
@@ -1201,6 +1204,25 @@ function vGuide() {
       <tr><td><b>개인 페이지를 숨기고 싶어요</b></td><td>개인 연습 → 「내리기」 — 바로 나만 보는 상태로</td></tr></tbody></table></div>`)}
     <p class="cap" style="text-align:center;margin-top:20px">수업 연습용 가상 사이트 — 실제 판매 · 결제 · 배송 없음 · <a href="#/my">교육생 메뉴로 →</a></p>`;
   $$('[data-to]').forEach(b => b.onclick = () => { const el = document.getElementById(b.dataset.to); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+}
+
+/* ===== 다른 조 작업 보기 (#/peek) — 심사 요청한 조 작업본만 · 반 입장권으로 보기만 ===== */
+async function vPeek() {
+  const tok = auth.p || auth.t || auth.a;
+  if (!tok) return loginPage('#/peek');
+  loading();
+  try {
+    const { items } = await api('peek', { token: tok });
+    const L = items.slice().sort((a, b) => order(a.team) - order(b.team) || (a.site === 'store' ? -1 : 1));
+    view.innerHTML = `${mgrBar()}<div class="lhead"><div><h1 style="font-size:22px">👀 다른 조 작업 보기</h1><div class="meta">조가 '저장하기(심사 요청)'를 누른 작업본만 보여요 · 보기만 가능 · 우리 반 안에서만 · 공개 전 작업본이라 바뀔 수 있어요</div></div></div>
+      ${L.length ? `<div class="grid3 g-st">${L.map(x => `<a class="card pcard" href="#" data-peek="${esc(x.team)}|${x.site}">
+        ${safeUrl(x.thumb) ? `<div class="thumb st" style="padding:0">${img(x.thumb, x.title, 'cover')}</div>` : ph(x.team)}
+        <div class="in"><span class="pill ${x.site === 'store' ? 'p-store' : 'p-fund'}" style="width:max-content">${esc(teamLabel(x.team))} · ${x.site === 'store' ? 'H-스토어' : 'H-펀딩랩'}</span><h3>${esc(x.title || '(이름 없음)')}</h3>${x.updated ? `<div class="meta">${esc(x.updated)} 저장</div>` : ''}</div></a>`).join('')}</div>`
+      : `<div class="empty" style="padding:40px 16px;aspect-ratio:auto">아직 심사 요청한 조가 없어요 — 조가 '저장하기(심사 요청)'를 누르면 여기에 보여요</div>`}
+      <p class="cap">※ 참고는 좋지만 문구 · 사진을 그대로 가져가면 안 돼요 — 우리 조 상품 · 고객에 맞게 · 작업본은 공개 전이라 손님에게는 안 보임</p>`;
+    $$('[data-peek]').forEach(a => a.onclick = async e => { e.preventDefault(); const [t, si] = a.dataset.peek.split('|');
+      try { const r = await api('peekItem', { token: tok, team: t, site: si }); pvOpen({ ...(r.draft || {}), alarms: 0 }, t, si); } catch (err) { toast(err.message); } });
+  } catch (e) { if (/입장/.test(e.message)) { logout(['p', 't']); return loginPage('#/peek'); } view.innerHTML = mgrBar() + errBox(e); }
 }
 
 /* ===== 12/15 조 발표 평가 (§40) — PSSD 5항목 · 각 1~5점 · 강사가 연 조만 · 우리 조는 못 함 ===== */
@@ -1298,6 +1320,7 @@ function route() {
   if (h[0] === 'practice') return h[1] === 'store' || h[1] === 'fund' ? vStudio(h[1], '', true) : vPractice();
   if (h[0] === 'my') return vMy();
   if (h[0] === 'guide') return vGuide();
+  if (h[0] === 'peek') return vPeek();
   if (h[0] === 'pres') return h[1] === 'admin' ? vPresAdmin() : vPres();
   if (h[0] === 'feed') return vFeed();
   if (h[0] === 'lp' && h[1]) return vLanding(h[1]);
