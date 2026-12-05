@@ -610,7 +610,7 @@ function dPq(L) { const f = { ask: x => (x.asked || {}).pages || 0, visit: x => 
 const PW_T = { visit: 5, thumb: 7.5, cartRate: 10, alarmRate: 10, ctr: 7.5, qna: 5, ask: 5 }, PW_P = { visit: 5, thumb: 7.5, cartRate: 10, alarmRate: 10, ctr: 7.5, qna: 5, ask: 5 }; // 정량 50점 가중치 — 서버와 같게
 // 개별 심사 정성 5항목 — 12/1 일경험 상세페이지 평가표(배점 절반) · 정의 = 16일차 교안 '개별 심사 — 정성 평가 항목과 기준' 장과 같은 문장
 const SCORE_ITEMS = [['상품 이해도·USP', 25, '제품의 핵심 특징과 차별점을 정확히 이해했나 / 무엇을 소구 포인트로 잡았나'], ['기획력·흐름', 10, '고객 고민 → 문제 제기 → 솔루션 → 근거 → 구매 설득 흐름이 자연스럽나 / 구간마다 역할이 분명한가'], ['콘텐츠·메시지', 5, '정보의 순서가 맞나 / 메인·서브 카피가 바로 읽히나 / 제품 특징을 쉽게 풀었나'], ['가독성', 5, '이미지·그래픽이 내용을 잘 보여 주나 / 레이아웃이 읽기 쉽나'], ['구매전환·완성도', 5, '사고 싶어지나 / 전체가 하나의 완성된 페이지로 보이나']];
-const SCORE_DIR = '디자인 완성도보다 — 상품의 장점과 차별점을 고객 관점에서 얼마나 설득력 있게 전달했나';
+const SCORE_DIR = '디자인보다, 장점과 차별점을 고객 관점에서 설득력 있게 전달했나';
 async function vGalItem(site, a, b) {
   loading();
   const st = site === 'store'; const bar = st ? storeBar() : fundBar();
