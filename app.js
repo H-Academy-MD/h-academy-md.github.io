@@ -37,7 +37,7 @@ const EX_STORE = {
   thumb: 'img/ex/thumb_ex2.jpg?v=2', extra: ['img/ex/x1.jpg?v=2', 'img/ex/x2.jpg?v=2', 'img/ex/x3.jpg?v=2', 'img/ex/x4.jpg?v=2'],
   // 1~5구간은 두 사이트 공통, 안심 · 행동유도는 H-스토어용(s6 · s7)과 H-펀딩랩용(d6 · d7)을 따로
   // 예시 사진은 글자 없이 · 문장은 사진 아래 글로 — 12/2부터 안내 기준: 핵심 문장(헤드카피)은 사진에 넣어도 되고 같은 내용을 글로도, 가격 · 구성 · 조건은 글로(실제 와디즈 · 스토어 관행 + 와디즈 가이드 절충) · 1~5구간은 두 사이트 공통, 안심 · 행동유도만 사이트별
-  detail: SEC7.map((s, i) => ({ sec: s[0], url: 'img/ex/' + (i < 5 ? 'p' + (i + 1) : 'q' + (i + 1)) + '.jpg?v=2', alt: TXT7[i], video: i === 3 ? 'img/ex/leak.mp4?v=2' : '' })),
+  detail: SEC7.map((s, i) => ({ sec: s[0], url: 'img/ex/' + (i < 5 ? 'p' + (i + 1) : 'q' + (i + 1)) + '.jpg?v=3', alt: TXT7[i], video: i === 3 ? 'img/ex/leak.mp4?v=2' : '' })),
   maker: '상품상세 참조', attr: '500ml · 스테인리스 · 4색', kc: 'KC인증 없음', origin: '상품상세 참조', cond: '신상품', adultBuy: '가능', noticeGroup: '주방용품', notice: '상품상세 참조',
   bundle: '가능', shipFee: '무료', island: '설정안함', retFee: 3000, exFee: 6000, asInfo: '상품상세 참조', addonName: '텀블러 세척솔', addonPrice: 2900, review: '텍스트 리뷰 500원', tags: '출근길텀블러, 커플선물, 겨울텀블러', sellerCode: '하루온 키친 · 공급가 12,600', display: '전시중',
 };
@@ -45,7 +45,7 @@ const EX_FUND = {
   consult: '사용 안 함',
   adAgree: true, introType: '소개 사진', introPics: ['img/ex/p1w.jpg?v=2'], openStory: '프로젝트 스토리 가져옴', type: '펀딩', projIntro: '- 맞벌이 부부가 하나씩 들고 나가도록 텀블러 2개를 한 세트로 처음 공개합니다.\n- 커피 두 잔을 들고 나가다 하나를 흘린 아침에서 시작했습니다.', agree: ['자사몰이나 다른 채널에서 한 번도 판매된 적 없는 리워드예요.', '배송이 완료되고 7일까지 와디즈에서만 리워드를 판매해요.'], goal: 7350000, bizType: '개인', shipType: '배송 있음', adult: '해당 없음',
   title: '하루온 텀블러 2개 세트 — 둘이 쓰는 세트', thumb: 'img/ex/thumb_fx.jpg?v=2', intro: '아침에 담은 커피, 점심까지', cat: '홈 · 리빙', catShort: '리빙', tags: '텀블러, 보온텀블러, 커플텀블러',
-  story: SEC7.map((s, i) => ({ sec: s[0], url: 'img/ex/p' + (i + 1) + '.jpg?v=2', alt: i < 5 ? TXT7[i] : TXT7F[i - 5], video: i === 3 ? 'img/ex/leak.mp4?v=2' : '' })),
+  story: SEC7.map((s, i) => ({ sec: s[0], url: 'img/ex/p' + (i + 1) + '.jpg?v=3', alt: i < 5 ? TXT7[i] : TXT7F[i - 5], video: i === 3 ? 'img/ex/leak.mp4?v=2' : '' })),
   rewards: [
     { name: '둘이 쓰는 2개 세트 · 첫 판매 가격', badge: '슈퍼얼리버드', price: 53900, disc: 5900, desc: '텀블러 2개 · 색상 각각 선택 · 먼저 신청한 고객만', limit: 30, opt: '세트 구성' },
     { name: '텀블러 1개', badge: '', price: 29900, disc: 0, desc: '색상 4종 중 선택', limit: 90, opt: '단일 옵션' },
