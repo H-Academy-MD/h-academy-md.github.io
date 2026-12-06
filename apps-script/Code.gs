@@ -132,7 +132,7 @@ function route_(p) {
   if (a === 'gReact') { const w = gWho_(p); return galleryReact_(viewerAny_(p.token, p.anon), w.x ? 'store:' + w.x : site_(p.site), w.team, w.name, p.kind); }
   if (a === 'gScore') { const w = gWho_(p); if (w.x) throw new Error('평가는 대표 상품에만 남겨요'); return galleryScore_(viewer_(p.token), site_(p.site), w.team, w.name, p.scores, p.memo); }
   // 광고 연습(메타 시뮬레이션) — 실제 집행 없음 · 우리 반 피드에서만
-  if (a === 'adMine') { const ow = adOwner_(p.token, p.owner); return { ok: true, ads: adMine_(ow), brought: adBrought_(ow), owner: ow }; }
+  if (a === 'adMine') { const ow = adOwner_(p.token, p.owner); return { ok: true, ads: adMine_(ow), brought: adBrought_(ow), owner: ow, budget: adBudget_(ow), today: today_() }; }
   if (a === 'adSave') return adSave_(adOwner_(p.token, p.owner), p.ad);
   // 피드는 지인도 봄(입장 없이 · 브라우저 표시로 중복 막음) — 개인 광고는 그 사람 갤러리 페이지로(광고 성과 집계용 랜딩)
   if (a === 'adFeed') return { ok: true, ads: adFeed_(viewerAny_(p.token, p.anon), p.persona || {}) };
@@ -367,6 +367,25 @@ function galleryReact_(viewer, site, team, name, kind) {
  * 가상 단가(가정): 노출 1회 = 10원(CPM 10,000원) — 비용 · CPM · CPA는 이 가정으로 계산, CTR · CVR은 실제 반응
  */
 const AD_MAX = 5, AD_CPM = 10000;
+// 총예산(12/6 사용자 확정) — 조 광고 조당 10만 원 · 개인 대표 상품 광고 인당 10만 원 · 개인 추가 상품 광고 따로 10만 원(가상)
+// 광고마다 일일 예산 · 시작 · 종료를 정하고, 계획 합계(이미 쓴 돈 + 남은 날 × 일일 예산)가 총예산을 넘으면 저장 안 됨 · 쓴 돈이 총예산에 닿으면 그 묶음 광고 모두 멈춤
+const AD_TOTAL = 100000, AD_DAY_MIN = 1000, AD_DAY_MAX = 100000;
+function today_() { return Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd'); }
+function dayN_(a, b) { return Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 86400000) + 1; } // a~b 날 수(둘 다 포함)
+// 광고 한 개가 총예산에서 차지하는 돈 — 중지 · 끝난 광고는 쓴 돈, 진행 중이면 오늘 전까지 쓴 돈 + (오늘 또는 시작일 ~ 종료일) × 일일 예산
+function adPlan_(a, st, day) {
+  const o = st[a.id] || AD_ZERO; const cost = Math.round(o.imp * AD_CPM / 1000), before = Math.round((o.imp - o.today) * AD_CPM / 1000);
+  if (!a.on || !a.end || a.end < day) return cost;
+  const from = a.start && a.start > day ? a.start : day;
+  return before + a.budget * Math.max(0, dayN_(from, a.end));
+}
+// 주인별 예산 현황 — main = 대표(조 · 개인 대표 상품), extra = 개인 추가 상품
+function adBudget_(owner, st, exceptId) {
+  st = st || adStatsAll_(); const day = today_(); const b = { main: { total: AD_TOTAL, spent: 0, plan: 0 }, extra: { total: AD_TOTAL, spent: 0, plan: 0 } };
+  adRows_().forEach(r => { if (String(r[2]) !== owner) return; const a = adObj_(r); const k = a.x ? 'extra' : 'main'; const o = st[a.id] || AD_ZERO;
+    b[k].spent += Math.round(o.imp * AD_CPM / 1000); if (a.id !== exceptId) b[k].plan += adPlan_(a, st, day); });
+  return b;
+}
 // 광고 주인 — 개인 입장권이면 '3|홍길동'(갤러리 페이지로 연결), 조 입장권이면 '3'(조 상품 페이지로 연결)
 function adOwner_(token, want) {
   const k = tok_(token);
@@ -394,7 +413,7 @@ function adStatsAll_() {
   return m;
 }
 const AD_ZERO = { imp: 0, click: 0, conv: 0, fimp: 0, fclick: 0, fconv: 0, cost: 0, today: 0 };
-function adMine_(owner) { const st = adStatsAll_(); return adRows_().filter(r => String(r[2]) === owner).map(r => { const a = adObj_(r); a.stats = st[a.id] || AD_ZERO; return a; }); }
+function adMine_(owner) { const st = adStatsAll_(); const day = today_(); return adRows_().filter(r => String(r[2]) === owner).map(r => { const a = adObj_(r); a.stats = st[a.id] || AD_ZERO; a.plan = adPlan_(a, st, day); a.before = Math.round((a.stats.imp - (a.stats.today || 0)) * AD_CPM / 1000); return a; }); }
 function adAll_() { const st = adStatsAll_(); return adRows_().map(r => { const a = adObj_(r); a.stats = st[a.id] || AD_ZERO; a.brought = (st._brought || {})[a.owner] || 0; return a; }); }
 function adBrought_(owner) { return (adStatsAll_()._brought || {})[owner] || 0; }
 const AD_GOALS = ['인지도', '트래픽', '판매'];
@@ -408,11 +427,19 @@ function adSave_(owner, ad) {
   const ints = (ad.interests || []).map(x => clip_(x, 12)).slice(0, 5);
   const xn = owner.indexOf('|') > 0 ? Math.max(0, Math.min(EX_MAX, Math.round(+ad.x || 0))) : 0; // 개인만 — 추가 상품으로 보내는 광고
   const ex = { x: xn, campaign: clip_(ad.campaign, 40), adset: clip_(ad.adset, 40), adname: clip_(ad.adname, 40), desc: clip_(ad.desc, 60), start: /^\d{4}-\d{2}-\d{2}$/.test(ad.start || '') ? ad.start : '', end: /^\d{4}-\d{2}-\d{2}$/.test(ad.end || '') ? ad.end : '', placement: ad.placement === '수동' ? '수동' : 'Advantage+' };
-  const row = [ad.id || '', '', owner, xn ? 'store' : site, AD_GOALS.indexOf(ad.goal) >= 0 ? ad.goal : '판매', fmt, img, text, title, clip_(ad.cta, 12) || '더 알아보기', aMin + '-' + aMax, ['여성', '남성'].indexOf(ad.gender) >= 0 ? ad.gender : '전체', ints.join(','), Math.max(1000, Math.min(1000000, Math.round(+ad.budget || 10000))), ad.on === false ? '중지' : '진행', now_(), JSON.stringify(ex)];
+  const row = [ad.id || '', '', owner, xn ? 'store' : site, AD_GOALS.indexOf(ad.goal) >= 0 ? ad.goal : '판매', fmt, img, text, title, clip_(ad.cta, 12) || '더 알아보기', aMin + '-' + aMax, ['여성', '남성'].indexOf(ad.gender) >= 0 ? ad.gender : '전체', ints.join(','), Math.max(AD_DAY_MIN, Math.min(AD_DAY_MAX, Math.round(+ad.budget || 10000))), ad.on === false ? '중지' : '진행', now_(), JSON.stringify(ex)];
   // 웹사이트 URL(랜딩) 확인 — 개인은 그 사이트 갤러리에 올려 둔 페이지, 조는 강사가 공개한 조 상품
   if (owner.indexOf('|') > 0 && xn) { const [t, n] = owner.split('|'); const er = exRow_(t, n, xn); if (!er || !er.v[4]) throw new Error('먼저 추가 상품 ' + xn + '번을 개인 갤러리에 올려 주세요(광고를 누르면 그 페이지로 감)'); }
   else if (owner.indexOf('|') > 0) { const [t, n] = owner.split('|'); const i = personRow_(t, n); if (!i || !sh_('person').getRange(i, site === 'store' ? 8 : 9).getValue()) throw new Error('먼저 내 ' + (site === 'store' ? 'H-스토어' : 'H-펀딩랩') + ' 페이지를 개인 갤러리에 올려 주세요(광고를 누르면 그 페이지로 감)'); }
   else if (!rowOf_(owner, site).pub) throw new Error('우리 조 ' + (site === 'store' ? 'H-스토어' : 'H-펀딩랩') + ' 상품이 아직 공개 전입니다(광고를 누르면 그 페이지로 감)');
+  // 일정 · 예산 계획 — 시작 · 종료 날짜 필수 · 계획 합계가 총예산 안
+  if (!ex.start || !ex.end) throw new Error('시작 날짜와 종료 날짜를 모두 정해 주세요(총예산 안에서 나눠 쓰는 계획이 필요해요)');
+  if (ex.end < ex.start) throw new Error('종료 날짜가 시작 날짜보다 앞입니다');
+  if (row[14] === '진행') {
+    const st0 = adStatsAll_(); const bg = adBudget_(owner, st0, String(row[0] || ''))[xn ? 'extra' : 'main'];
+    const me = adPlan_({ id: String(row[0] || ''), on: true, start: ex.start, end: ex.end, budget: row[13] }, st0, today_());
+    if (bg.plan + me > AD_TOTAL) throw new Error('예산 계획이 총예산을 넘어요 — 이 광고 ' + me.toLocaleString() + '원 + 다른 광고 ' + bg.plan.toLocaleString() + '원 > ' + AD_TOTAL.toLocaleString() + '원 · 일일 예산이나 기간을 줄이거나, 다른 광고를 줄이거나 중지하세요(이 광고에 쓸 수 있는 돈 ' + Math.max(0, AD_TOTAL - bg.plan).toLocaleString() + '원)');
+  }
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     const sh = sh_('ad'); const v = sh.getDataRange().getValues();
@@ -430,11 +457,13 @@ const AGE_BANDS = { '18~24': [18, 24], '25~34': [25, 34], '35~44': [35, 44], '45
 function adFeed_(viewer, persona) {
   const st = adStatsAll_(); const out = []; const day = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
   const band = AGE_BANDS[persona.age];
+  const used = {}; adRows_().forEach(r => { const a = adObj_(r); const k = a.owner + (a.x ? '#x' : ''); used[k] = (used[k] || 0) + Math.round(((st[a.id] || AD_ZERO).imp) * AD_CPM / 1000); });
   adRows_().forEach(r => {
-    const a = adObj_(r); if (!a.on) return;
+    const a = adObj_(r); if (!a.on) return; a.budget = Math.min(a.budget, AD_DAY_MAX); // 12/6 전에 크게 넣은 일일 예산도 10만 원까지만
     if ((a.start && day < a.start) || (a.end && day > a.end)) return;
     const x = st[a.id] || { today: 0 };
     if (x.today * AD_CPM / 1000 >= a.budget) return; // 오늘 예산 다 씀
+    if ((used[a.owner + (a.x ? '#x' : '')] || 0) >= AD_TOTAL) return; // 총예산 다 씀
     if (band && (band[1] < a.ageMin || band[0] > a.ageMax)) return;
     if (a.gender !== '전체' && persona.gender && persona.gender !== a.gender) return;
     if (a.interests.length && persona.interest && a.interests.indexOf(persona.interest) < 0) return;

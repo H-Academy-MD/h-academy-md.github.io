@@ -455,3 +455,4 @@ tr.adtop td{border-top:2px solid var(--line)}
 
 /* H-마켓 첫 화면 왼쪽 위 이름 */
 .hmbar{margin-bottom:0}.logo.mk b{color:#2B5EA7}
+.bgrow{margin-top:8px}.bgbar{height:8px;background:var(--line,#DDE1E7);border-radius:4px;overflow:hidden;display:flex;margin-top:4px}.bgbar i{display:block;height:100%;background:#2B5EA7}.bgbar i.pl{background:#9DB8E0}
