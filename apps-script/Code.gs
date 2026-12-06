@@ -370,20 +370,25 @@ const AD_MAX = 5, AD_CPM = 10000;
 // 총예산(12/6 사용자 확정) — 조 광고 조당 10만 원 · 개인 대표 상품 광고 인당 10만 원 · 개인 추가 상품 광고 따로 10만 원(가상)
 // 광고마다 일일 예산 · 시작 · 종료를 정하고, 계획 합계(이미 쓴 돈 + 남은 날 × 일일 예산)가 총예산을 넘으면 저장 안 됨 · 쓴 돈이 총예산에 닿으면 그 묶음 광고 모두 멈춤
 const AD_TOTAL = 100000, AD_DAY_MIN = 1000, AD_DAY_MAX = 100000;
+// 총예산은 평가 기간 안에서만 셈(12/6 사용자) — 조 12/8~12/14 · 개인 12/8~12/15 · 그 전 · 뒤(~12/31)는 일일 예산만 있고 총예산 제한 없음
+const AD_FROM = '2026-12-08', AD_LAST = '2026-12-31';
+function adWin_(owner) { return [AD_FROM, String(owner).indexOf('|') > 0 ? '2026-12-15' : '2026-12-14']; }
+function adWinSum_(o, w, beforeDay) { let n = 0; Object.keys(o.d || {}).forEach(k => { if (k >= w[0] && k <= w[1] && (!beforeDay || k < beforeDay)) n += o.d[k]; }); return Math.round(n * AD_CPM / 1000); }
 function today_() { return Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd'); }
 function dayN_(a, b) { return Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 86400000) + 1; } // a~b 날 수(둘 다 포함)
 // 광고 한 개가 총예산에서 차지하는 돈 — 중지 · 끝난 광고는 쓴 돈, 진행 중이면 오늘 전까지 쓴 돈 + (오늘 또는 시작일 ~ 종료일) × 일일 예산
 function adPlan_(a, st, day) {
-  const o = st[a.id] || AD_ZERO; const cost = Math.round(o.imp * AD_CPM / 1000), before = Math.round((o.imp - o.today) * AD_CPM / 1000);
+  const o = st[a.id] || AD_ZERO; const w = adWin_(a.owner); const cost = adWinSum_(o, w), before = adWinSum_(o, w, day);
   if (!a.on || !a.end || a.end < day) return cost;
-  const from = a.start && a.start > day ? a.start : day;
-  return before + a.budget * Math.max(0, dayN_(from, a.end));
+  const from = [day, a.start || day, w[0]].sort().pop(), to = a.end < w[1] ? a.end : w[1];
+  return before + Math.min(a.budget, AD_DAY_MAX) * (from <= to ? dayN_(from, to) : 0);
 }
 // 주인별 예산 현황 — main = 대표(조 · 개인 대표 상품), extra = 개인 추가 상품
 function adBudget_(owner, st, exceptId) {
   st = st || adStatsAll_(); const day = today_(); const b = { main: { total: AD_TOTAL, spent: 0, plan: 0 }, extra: { total: AD_TOTAL, spent: 0, plan: 0 } };
+  const w = adWin_(owner); b.from = w[0]; b.to = w[1];
   adRows_().forEach(r => { if (String(r[2]) !== owner) return; const a = adObj_(r); const k = a.x ? 'extra' : 'main'; const o = st[a.id] || AD_ZERO;
-    b[k].spent += Math.round(o.imp * AD_CPM / 1000); if (a.id !== exceptId) b[k].plan += adPlan_(a, st, day); });
+    b[k].spent += adWinSum_(o, w); if (a.id !== exceptId) b[k].plan += adPlan_(a, st, day); });
   return b;
 }
 // 광고 주인 — 개인 입장권이면 '3|홍길동'(갤러리 페이지로 연결), 조 입장권이면 '3'(조 상품 페이지로 연결)
@@ -405,7 +410,7 @@ function adStatsAll_() {
   const m = {}; const day = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd'); const brought = {};
   sh_('adlog').getDataRange().getValues().slice(1).forEach(r => {
     const id = String(r[1]); const o = m[id] = m[id] || { imp: 0, click: 0, conv: 0, fimp: 0, fclick: 0, fconv: 0, today: 0 }; const k = String(r[2]); const f = String(r[3]).indexOf('f:') === 0;
-    if (k === 'imp') { o.imp++; if (f) o.fimp++; if (day_(r[0]) === day) o.today++; } else if (k === 'click') { o.click++; if (f) o.fclick++; } else if (k === 'conv') { o.conv++; if (f) o.fconv++; }
+    if (k === 'imp') { o.imp++; if (f) o.fimp++; const dd = day_(r[0]); o.d = o.d || {}; o.d[dd] = (o.d[dd] || 0) + 1; if (dd === day) o.today++; } else if (k === 'click') { o.click++; if (f) o.fclick++; } else if (k === 'conv') { o.conv++; if (f) o.fconv++; }
     if (f && r[4]) { const b = String(r[4]); (brought[b] = brought[b] || {})[String(r[3])] = 1; }
   });
   Object.values(m).forEach(o => { o.cost = Math.round(o.imp * AD_CPM / 1000); });
@@ -413,7 +418,7 @@ function adStatsAll_() {
   return m;
 }
 const AD_ZERO = { imp: 0, click: 0, conv: 0, fimp: 0, fclick: 0, fconv: 0, cost: 0, today: 0 };
-function adMine_(owner) { const st = adStatsAll_(); const day = today_(); return adRows_().filter(r => String(r[2]) === owner).map(r => { const a = adObj_(r); a.stats = st[a.id] || AD_ZERO; a.plan = adPlan_(a, st, day); a.before = Math.round((a.stats.imp - (a.stats.today || 0)) * AD_CPM / 1000); return a; }); }
+function adMine_(owner) { const st = adStatsAll_(); const day = today_(); return adRows_().filter(r => String(r[2]) === owner).map(r => { const a = adObj_(r); a.stats = st[a.id] || AD_ZERO; a.plan = adPlan_(a, st, day); a.before = adWinSum_(a.stats, adWin_(a.owner), day); delete a.stats.d; return a; }); }
 function adAll_() { const st = adStatsAll_(); return adRows_().map(r => { const a = adObj_(r); a.stats = st[a.id] || AD_ZERO; a.brought = (st._brought || {})[a.owner] || 0; return a; }); }
 function adBrought_(owner) { return (adStatsAll_()._brought || {})[owner] || 0; }
 const AD_GOALS = ['인지도', '트래픽', '판매'];
@@ -435,9 +440,10 @@ function adSave_(owner, ad) {
   // 일정 · 예산 계획 — 시작 · 종료 날짜 필수 · 계획 합계가 총예산 안
   if (!ex.start || !ex.end) throw new Error('시작 날짜와 종료 날짜를 모두 정해 주세요(총예산 안에서 나눠 쓰는 계획이 필요해요)');
   if (ex.end < ex.start) throw new Error('종료 날짜가 시작 날짜보다 앞입니다');
+  if (ex.end > AD_LAST) throw new Error('종료 날짜는 12/31까지입니다');
   if (row[14] === '진행') {
     const st0 = adStatsAll_(); const bg = adBudget_(owner, st0, String(row[0] || ''))[xn ? 'extra' : 'main'];
-    const me = adPlan_({ id: String(row[0] || ''), on: true, start: ex.start, end: ex.end, budget: row[13] }, st0, today_());
+    const me = adPlan_({ id: String(row[0] || ''), owner: owner, on: true, start: ex.start, end: ex.end, budget: row[13] }, st0, today_());
     if (bg.plan + me > AD_TOTAL) throw new Error('예산 계획이 총예산을 넘어요 — 이 광고 ' + me.toLocaleString() + '원 + 다른 광고 ' + bg.plan.toLocaleString() + '원 > ' + AD_TOTAL.toLocaleString() + '원 · 일일 예산이나 기간을 줄이거나, 다른 광고를 줄이거나 중지하세요(이 광고에 쓸 수 있는 돈 ' + Math.max(0, AD_TOTAL - bg.plan).toLocaleString() + '원)');
   }
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
@@ -457,13 +463,13 @@ const AGE_BANDS = { '18~24': [18, 24], '25~34': [25, 34], '35~44': [35, 44], '45
 function adFeed_(viewer, persona) {
   const st = adStatsAll_(); const out = []; const day = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
   const band = AGE_BANDS[persona.age];
-  const used = {}; adRows_().forEach(r => { const a = adObj_(r); const k = a.owner + (a.x ? '#x' : ''); used[k] = (used[k] || 0) + Math.round(((st[a.id] || AD_ZERO).imp) * AD_CPM / 1000); });
+  const used = {}; adRows_().forEach(r => { const a = adObj_(r); const k = a.owner + (a.x ? '#x' : ''); used[k] = (used[k] || 0) + adWinSum_(st[a.id] || AD_ZERO, adWin_(a.owner)); });
   adRows_().forEach(r => {
     const a = adObj_(r); if (!a.on) return; a.budget = Math.min(a.budget, AD_DAY_MAX); // 12/6 전에 크게 넣은 일일 예산도 10만 원까지만
     if ((a.start && day < a.start) || (a.end && day > a.end)) return;
     const x = st[a.id] || { today: 0 };
     if (x.today * AD_CPM / 1000 >= a.budget) return; // 오늘 예산 다 씀
-    if ((used[a.owner + (a.x ? '#x' : '')] || 0) >= AD_TOTAL) return; // 총예산 다 씀
+    { const w = adWin_(a.owner); if (day >= w[0] && day <= w[1] && (used[a.owner + (a.x ? '#x' : '')] || 0) >= AD_TOTAL) return; } // 평가 기간 총예산 다 씀
     if (band && (band[1] < a.ageMin || band[0] > a.ageMax)) return;
     if (a.gender !== '전체' && persona.gender && persona.gender !== a.gender) return;
     if (a.interests.length && persona.interest && a.interests.indexOf(persona.interest) < 0) return;
