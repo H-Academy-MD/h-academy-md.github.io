@@ -640,6 +640,7 @@ async function vGalItem(site, a, b) {
     const draw = () => {
       view.innerHTML = bar + `<div class="pbanner"><span class="pill p-me">🌱 개인 실습</span><a href="#/gallery/${site}">← 개인 ${st ? '상품' : '프로젝트'} 목록</a><div class="pb1"><b>${esc(team)}조 ${esc(name)}</b>${ga(name)} 혼자 기획한 ${r.extra ? '추가 상품이에요' : '1인 1페이지예요'} ✨</div><div class="pb2">마음에 들면 ${st ? '🛒 장바구니로' : '🔔 알림 신청으로'} 응원해 주세요! · 조별 ${st ? '상품과' : '프로젝트와'} 별개 · 실제 판매 없음</div></div>`
         + (st ? storeDetail(item, team, false, true) : fundDetail(item, team))
+        + relBlock(item.rel)
         + `<div class="sec qnaBox" id="qna"></div><div class="sec">${scoreBox()}</div>`
         + `<div class="fixbar" id="fixbar" aria-hidden="true"><div class="wrap">${st ? storeBtns(item) : fundBtns(team, item)}</div></div>`;
       bindItem(site, team, item, draw); watchFix(); qnaMount({ pid, site });
@@ -971,8 +972,40 @@ function missing(secs) {
   return miss;
 }
 
+// 함께 보면 좋은 상품(넛징) — 개인 페이지 아래에 우리 조 상품 · 내 다른 상품을 카드로 연결 · 공개된 페이지만 · 4개까지 · 고를 때의 이름 · 사진을 그대로 저장
+let relCand = null;
+async function relMount(site, xk, meI) {
+  const box = $('#relBox'); if (!box) return;
+  const rel = draft.rel || { msg: '', items: [] };
+  const paint = () => {
+    const on = new Set((rel.items || []).map(x => x.href));
+    box.innerHTML = `<h2 style="font-size:18px;margin:0">🔗 함께 보면 좋은 상품 <small class="meta" style="font-weight:500">선택 · 내 페이지 맨 아래 카드로 노출됨</small></h2>
+      <div class="f" style="margin:10px 0 0"><label for="relMsg">권하는 문구</label><input id="relMsg" maxlength="40" value="${esc(rel.msg || '')}" placeholder="예: 산책 갈 때 이것도 함께 챙기세요 👀"></div>
+      ${relCand === null ? '<p class="meta">불러오는 중…</p>' : !relCand.length ? '<p class="meta">아직 고를 수 있는 상품이 없어요 — 우리 조 상품(강사 공개 뒤)이나 내 다른 상품을 갤러리에 올리면 여기에 나와요</p>'
+        : `<div class="relpick">${relCand.map((c, i) => `<label class="relc${on.has(c.href) ? ' on' : ''}"><input type="checkbox" data-ri="${i}" ${on.has(c.href) ? 'checked' : ''}>${c.thumb ? img(c.thumb, c.title) : '<span class="relph"></span>'}<span class="rt"><small>${esc(c.tag)}</small>${esc(c.title)}</span></label>`).join('')}</div>`}
+      <p class="cap" style="margin:6px 0 0">4개까지 · 공개된 페이지만 고를 수 있음 · 저장하고 갤러리에 다시 올려야 공개 페이지에 반영</p>`;
+    $('#relMsg').oninput = e => { rel.msg = e.target.value; draft.rel = rel; dirty(true); };
+    $$('#relBox [data-ri]').forEach(cb => cb.onchange = () => { const c = relCand[+cb.dataset.ri]; rel.items = (rel.items || []).filter(x => x.href !== c.href);
+      if (cb.checked) { if (rel.items.length >= 4) { cb.checked = false; toast('4개까지 고를 수 있어요'); return; } rel.items.push({ href: c.href, title: c.title, thumb: c.thumb, tag: c.tag }); }
+      draft.rel = rel; dirty(true); paint(); });
+  };
+  paint();
+  if (relCand === null) {
+    try {
+      const [ts, tf, gs, gf] = await Promise.all([api('list', { site: 'store' }), api('list', { site: 'fund' }), api('gList', { token: auth.p, site: 'store' }), api('gList', { token: auth.p, site: 'fund' })]);
+      const c = [];
+      [[ts, 'store'], [tf, 'fund']].forEach(([r, si]) => (r.items || []).filter(x => baseTeam(x.team) === meI.team).forEach(x => c.push({ href: '#/' + si + '/' + x.team, title: x.title || '', thumb: x.thumb || '', tag: '우리 조 · ' + (si === 'store' ? 'H-스토어' : 'H-펀딩랩') + (x.team !== meI.team ? ' 추가' : '') })));
+      [[gs, 'store'], [gf, 'fund']].forEach(([r, si]) => (r.items || []).filter(x => x.team === meI.team && x.name === meI.name).forEach(x => {
+        const isX = /x\d+$/.test(x.pid); if (si === site && (xk ? x.pid.endsWith(xk) : !isX)) return; // 지금 이 페이지는 빼기
+        c.push({ href: '#/gallery/' + si + '/' + x.pid, title: x.title || '', thumb: x.thumb || '', tag: '내 상품 · ' + (si === 'store' ? 'H-스토어' : 'H-펀딩랩') + (isX ? ' 추가' : '') }); }));
+      relCand = c;
+    } catch (e) { relCand = []; }
+    if ($('#relBox')) paint();
+  }
+}
+const relBlock = rel => !rel || !(rel.items || []).length ? '' : `<div class="sec relbox"><h2>${esc(rel.msg || '이것도 함께 보세요 👀')}</h2><div class="relrow">${rel.items.map(x => `<a class="card relcard" href="${esc(/^#\//.test(x.href) ? x.href : '#/')}">${x.thumb ? img(x.thumb, x.title) : '<span class="relph"></span>'}<span class="rt"><small>${esc(x.tag || '')}</small>${esc(x.title || '')}</span></a>`).join('')}</div></div>`;
 async function vStudio(site, ext, me) {
-  meMode = !!me;
+  meMode = !!me; relCand = null;
   if (me ? !auth.p : !tokT()) return loginPage();
   const meInfo = me ? JSON.parse(ss.get('me') || '{}') : null;
   const base = me ? meInfo.team : myTeam(); if (!base) { go('#/manage'); return; }
@@ -992,7 +1025,7 @@ async function vStudio(site, ext, me) {
       ${me ? `<div class="hint" style="margin-bottom:10px"><b>개인 연습 · 내가 고른 상품</b> — 저장만 하면 나만 봅니다. 빈칸 검사를 통과해 갤러리에 올리면 H-마켓 '개인 상품' 칸에 공개됩니다(조별 상품과 따로 · 밖에서는 이름 가운데 글자 가림).</div>` : ''}
       <div class="lhead"><div><h1 style="font-size:22px">${ext ? '추가 상품 등록(약식)' : site === 'store' ? '상품 등록' : '프로젝트 만들기'}${me ? ' — 연습' : ''}</h1><div class="meta">${me ? esc(meInfo.name) + ' · ' + esc(meInfo.team) + '조' : esc(teamLabel(tm))} · 상태 <span class="pill ${pill(status)}">${esc(status)}</span> · <span id="saveState">저장됨</span></div></div><div class="bar" style="gap:8px;align-items:center"><a class="back" href="${me ? '#/practice' : '#/manage'}">← ${me ? '개인 연습' : '상품관리'}</a></div></div>
       ${note ? `<div class="hint" style="margin-bottom:12px"><b>강사가 돌려준 고칠 곳</b> — ${esc(note)}</div>` : ''}`;
-    const actions = `<div class="bar" style="margin-top:16px"><button class="btn btn-line" id="pv">미리보기</button><button class="btn btn-line" id="sv">${site === 'store' ? '임시저장' : '저장'}</button><button class="btn ${site === 'store' ? 'btn-store' : 'btn-fund'}" id="sb">${me ? '빈칸 검사 · 갤러리에 올리기' : site === 'store' ? '저장하기(심사 요청)' : '오픈 예약하기(심사 요청)'}</button></div>
+    const actions = (me ? `<div class="card form" id="relBox" style="margin-top:16px"></div>` : '') + `<div class="bar" style="margin-top:16px"><button class="btn btn-line" id="pv">미리보기</button><button class="btn btn-line" id="sv">${site === 'store' ? '임시저장' : '저장'}</button><button class="btn ${site === 'store' ? 'btn-store' : 'btn-fund'}" id="sb">${me ? '빈칸 검사 · 갤러리에 올리기' : site === 'store' ? '저장하기(심사 요청)' : '오픈 예약하기(심사 요청)'}</button></div>
       <p class="cap">※ ${me ? '임시저장(저장)은 나와 강사만 봄 · 빈칸 검사를 통과해 갤러리에 올리면 강사 확인 없이 바로 H-마켓 개인 상품 칸에 공개 · 강사는 문제가 있으면 내릴 수 있음' : ext ? '추가 상품은 약식 — 스마트스토어 메뉴 중 꼭 필요한 칸만 · 11/26 추가 상품 약식 시트를 옮김 · 강사가 확인하고 공개하면 H-스토어 목록에 노출됨(공개 전에는 노출 안 됨)' : '메뉴 이름 · 순서는 ' + (site === 'store' ? '스마트스토어 상품 등록' : '와디즈 프로젝트 만들기') + ' 기준 · 꼬리표 = 판매 구성표에서 옮겨 오는 칸 · 회색 = 연습에서는 입력 안 함 · 강사가 확인하고 공개하면 ' + (site === 'store' ? 'H-스토어' : 'H-펀딩랩') + '에 노출됨'}</p>`;
     const render = () => {
       if (site === 'store') {
@@ -1007,7 +1040,7 @@ async function vStudio(site, ext, me) {
         $$('[data-go]').forEach(b => b.onclick = () => { curSec = b.dataset.go; ui._storyOpen = false; render(); });
         $$('.side a').forEach(a => a.onclick = e => { e.preventDefault(); curSec = a.dataset.sec; ui._storyOpen = false; render(); });
       }
-      bindForm(render); dirty(isDirty);
+      bindForm(render); dirty(isDirty); if (me) relMount(site, ext ? 'x' + exN : '', meInfo);
       $('#sv').onclick = () => doSave(false);
       $('#sb').onclick = () => { const m = missing(secs); if (m.length) { modal(`<div class="m1">아직 비어 있는 칸</div><div style="text-align:left;font-size:14px;line-height:1.7">${m.map(x => '· ' + esc(x)).join('<br>')}</div><button class="btn btn-line" data-close>채우러 가기</button>`); return; } if (me) { modal(`<div class="m1">빈칸 없음</div><div class="m2">실제였다면 심사 요청을 할 수 있는 상태입니다. 갤러리에 올리면 H-마켓 '개인 상품' 칸에 공개되어 반 친구 · 지인이 장바구니 · 알림 신청을, 반 친구는 평가까지 남깁니다.</div><div class="bar" style="justify-content:center"><button class="btn btn-line" data-close>나중에</button><button class="btn ${site === 'store' ? 'btn-store' : 'btn-fund'}" id="pub">저장하고 갤러리에 올리기</button></div>`);
           $('#pub').onclick = async () => { $('#pub').disabled = true; try { let pr; if (ext) { const sr = await api('meExSave', { token: auth.p, n: exN, data: draft }); exN = sr.n; pr = await api('meExPublish', { token: auth.p, n: exN, on: true }); } else { await api('meSave', { token: auth.p, site, data: draft }); pr = await api('mePublish', { token: auth.p, site, on: true }); } dirty(false); closeModal(); toast('🎉 갤러리에 올렸어요 — 개인 상품 칸에 공개됐어요'); go('#/gallery/' + site + '/' + pr.pid); } catch (e) { toast(e.message); $('#pub').disabled = false; } };
