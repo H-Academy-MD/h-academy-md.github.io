@@ -34,18 +34,18 @@ const EX_STORE = {
   cat: '생활/건강 > 주방용품 > 텀블러', catShort: '리빙', name: '하루온 보온 보냉 텀블러 500ml 2개 세트', brand: '하루온 키친',
   preorder: '설정안함', price: 29900, discOn: '설정안함', vat: '과세상품', stock: 300, optUse: '설정함', optType: '단독형', optName: '구성', optDirect: '설정안함',
   options: [{ name: '첫 판매 가격 · 둘이 쓰는 2개 세트 (30세트 한정)', add: 24000, stock: 30 }, { name: '기본 · 텀블러 1개', add: 0, stock: 90 }, { name: '묶음 · 2개 세트', add: 28000, stock: 25 }, { name: '한정 · 블루 2개 세트 + 빨대', add: 28000, stock: 50 }],
-  thumb: 'img/ex/thumb_ex2.jpg', extra: ['img/ex/x1.jpg', 'img/ex/x2.jpg', 'img/ex/x3.jpg', 'img/ex/x4.jpg'],
+  thumb: 'img/ex/thumb_ex2.jpg?v=2', extra: ['img/ex/x1.jpg?v=2', 'img/ex/x2.jpg?v=2', 'img/ex/x3.jpg?v=2', 'img/ex/x4.jpg?v=2'],
   // 1~5구간은 두 사이트 공통, 안심 · 행동유도는 H-스토어용(s6 · s7)과 H-펀딩랩용(d6 · d7)을 따로
   // 예시 사진은 글자 없이 · 문장은 사진 아래 글로 — 12/2부터 안내 기준: 핵심 문장(헤드카피)은 사진에 넣어도 되고 같은 내용을 글로도, 가격 · 구성 · 조건은 글로(실제 와디즈 · 스토어 관행 + 와디즈 가이드 절충) · 1~5구간은 두 사이트 공통, 안심 · 행동유도만 사이트별
-  detail: SEC7.map((s, i) => ({ sec: s[0], url: 'img/ex/' + (i < 5 ? 'p' + (i + 1) : 'q' + (i + 1)) + '.jpg', alt: TXT7[i], video: i === 3 ? 'img/ex/leak.mp4' : '' })),
+  detail: SEC7.map((s, i) => ({ sec: s[0], url: 'img/ex/' + (i < 5 ? 'p' + (i + 1) : 'q' + (i + 1)) + '.jpg?v=2', alt: TXT7[i], video: i === 3 ? 'img/ex/leak.mp4?v=2' : '' })),
   maker: '상품상세 참조', attr: '500ml · 스테인리스 · 4색', kc: 'KC인증 없음', origin: '상품상세 참조', cond: '신상품', adultBuy: '가능', noticeGroup: '주방용품', notice: '상품상세 참조',
   bundle: '가능', shipFee: '무료', island: '설정안함', retFee: 3000, exFee: 6000, asInfo: '상품상세 참조', addonName: '텀블러 세척솔', addonPrice: 2900, review: '텍스트 리뷰 500원', tags: '출근길텀블러, 커플선물, 겨울텀블러', sellerCode: '하루온 키친 · 공급가 12,600', display: '전시중',
 };
 const EX_FUND = {
   consult: '사용 안 함',
-  adAgree: true, introType: '소개 사진', introPics: ['img/ex/p1w.jpg'], openStory: '프로젝트 스토리 가져옴', type: '펀딩', projIntro: '- 맞벌이 부부가 하나씩 들고 나가도록 텀블러 2개를 한 세트로 처음 공개합니다.\n- 커피 두 잔을 들고 나가다 하나를 흘린 아침에서 시작했습니다.', agree: ['자사몰이나 다른 채널에서 한 번도 판매된 적 없는 리워드예요.', '배송이 완료되고 7일까지 와디즈에서만 리워드를 판매해요.'], goal: 7350000, bizType: '개인', shipType: '배송 있음', adult: '해당 없음',
-  title: '하루온 텀블러 2개 세트 — 둘이 쓰는 세트', thumb: 'img/ex/thumb_fx.jpg', intro: '아침에 담은 커피, 점심까지', cat: '홈 · 리빙', catShort: '리빙', tags: '텀블러, 보온텀블러, 커플텀블러',
-  story: SEC7.map((s, i) => ({ sec: s[0], url: 'img/ex/p' + (i + 1) + '.jpg', alt: i < 5 ? TXT7[i] : TXT7F[i - 5], video: i === 3 ? 'img/ex/leak.mp4' : '' })),
+  adAgree: true, introType: '소개 사진', introPics: ['img/ex/p1w.jpg?v=2'], openStory: '프로젝트 스토리 가져옴', type: '펀딩', projIntro: '- 맞벌이 부부가 하나씩 들고 나가도록 텀블러 2개를 한 세트로 처음 공개합니다.\n- 커피 두 잔을 들고 나가다 하나를 흘린 아침에서 시작했습니다.', agree: ['자사몰이나 다른 채널에서 한 번도 판매된 적 없는 리워드예요.', '배송이 완료되고 7일까지 와디즈에서만 리워드를 판매해요.'], goal: 7350000, bizType: '개인', shipType: '배송 있음', adult: '해당 없음',
+  title: '하루온 텀블러 2개 세트 — 둘이 쓰는 세트', thumb: 'img/ex/thumb_fx.jpg?v=2', intro: '아침에 담은 커피, 점심까지', cat: '홈 · 리빙', catShort: '리빙', tags: '텀블러, 보온텀블러, 커플텀블러',
+  story: SEC7.map((s, i) => ({ sec: s[0], url: 'img/ex/p' + (i + 1) + '.jpg?v=2', alt: i < 5 ? TXT7[i] : TXT7F[i - 5], video: i === 3 ? 'img/ex/leak.mp4?v=2' : '' })),
   rewards: [
     { name: '둘이 쓰는 2개 세트 · 첫 판매 가격', badge: '슈퍼얼리버드', price: 53900, disc: 5900, desc: '텀블러 2개 · 색상 각각 선택 · 먼저 신청한 고객만', limit: 30, opt: '세트 구성' },
     { name: '텀블러 1개', badge: '', price: 29900, disc: 0, desc: '색상 4종 중 선택', limit: 90, opt: '단일 옵션' },
@@ -1113,7 +1113,7 @@ const adCard = (a, preview) => `<article class="igpost" data-ad="${esc(a.id || '
   <p class="igtxt"><b>${esc(a.brand || '')}</b> ${esc(a.text || '기본 문구')}</p></article>`;
 // H-피드 — '오늘의 나(고객 역할)'를 고르면 그 타깃 광고만 노출됨 · 지인도 입장 없이
 // 예시 광고(하루온 텀블러) — 늘 피드 맨 뒤에 · 눌러도 집계 없음 · H-스토어 예시 상품으로 연결
-const EX_AD = { id: 'EX', ex: true, site: 'store', fmt: '4:5', img: 'img/ex/ad_ex.jpg', brand: '예시 — 하루온 키친', title: '보온 보냉 텀블러 2개 세트', desc: '첫 판매 가격 · 무료배송', cta: '지금 구매하기', text: '출근길에 담은 커피가 점심까지 따뜻해요. 둘이 하나씩 각자 색으로 들고 나가세요.', land: '#/store/ex', ageMin: 25, ageMax: 44, gender: '전체', interests: ['주방', '홈 · 리빙'] };
+const EX_AD = { id: 'EX', ex: true, site: 'store', fmt: '4:5', img: 'img/ex/ad_ex.jpg?v=2', brand: '예시 — 하루온 키친', title: '보온 보냉 텀블러 2개 세트', desc: '첫 판매 가격 · 무료배송', cta: '지금 구매하기', text: '출근길에 담은 커피가 점심까지 따뜻해요. 둘이 하나씩 각자 색으로 들고 나가세요.', land: '#/store/ex', ageMin: 25, ageMax: 44, gender: '전체', interests: ['주방', '홈 · 리빙'] };
 const exAdFits = P => { const B = { '18~24': [18, 24], '25~34': [25, 34], '35~44': [35, 44], '45~54': [45, 54], '55~64': [55, 64], '65+': [65, 65] }[P.age]; return (!B || !(B[1] < EX_AD.ageMin || B[0] > EX_AD.ageMax)) && (!P.gender || EX_AD.gender === '전체' || EX_AD.gender === P.gender) && (!P.interest || EX_AD.interests.includes(P.interest)); };
 let feedP = {}; // 걸러 보기 조건 — 이 화면에서만(다시 들어오면 늘 '전체'부터)
 async function vFeed() {
