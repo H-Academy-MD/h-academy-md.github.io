@@ -785,7 +785,10 @@ function presAdmin_() {
   const base = t => String(t).replace(/[ab]$/, '');
   const q = {}; MAIN.forEach(t => { q[t] = { visit: 0, sv: 0, fv: 0, cart: 0, alarm: 0, imp: 0, click: 0, lc: 0 }; }); let lv = 0;
   const bump = (t, k) => { t = base(t); if (q[t]) q[t][k]++; };
-  sh_('visit').getDataRange().getValues().slice(1).forEach(r => { if (!inRange(r[0])) return; bump(r[1], 'visit'); bump(r[1], r[2] === 'fund' ? 'fv' : 'sv'); });
+  // 상세 방문 경로(12/7~) — list = H-마켓 목록 카드 · feed = H-피드 광고 · insta · bio = 인스타 · kakao = 카톡 · 지인 · ad = 메타 광고(연습) 링크 · 직접 = 주소 · 즐겨찾기 등
+  const RT = { list: 'list', feed: 'feed', insta: 'insta', bio: 'insta', kakao: 'kakao', ad: 'ad', '직접': 'direct' };
+  MAIN.forEach(t => { q[t].route = { list: 0, feed: 0, insta: 0, kakao: 0, ad: 0, direct: 0, etc: 0 }; });
+  sh_('visit').getDataRange().getValues().slice(1).forEach(r => { if (!inRange(r[0])) return; bump(r[1], 'visit'); bump(r[1], r[2] === 'fund' ? 'fv' : 'sv'); const t = base(r[1]); if (q[t]) q[t].route[RT[String(r[3] || '직접')] || 'etc']++; });
   sh_('cart').getDataRange().getValues().slice(1).forEach(r => { if (inRange(r[0])) bump(r[1], 'cart'); });
   sh_('alarm').getDataRange().getValues().slice(1).forEach(r => { if (inRange(r[0])) bump(r[1], 'alarm'); });
   sh_('lview').getDataRange().getValues().slice(1).forEach(r => { if (inRange(r[0]) && (r[1] === 'store' || r[1] === 'fund')) lv++; });
