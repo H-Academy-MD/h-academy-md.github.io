@@ -866,11 +866,13 @@ const NUMK = ['price', 'stock', 'retFee', 'exFee', 'addonPrice', 'goal', 'disc',
 // 스마트스토어 '검색 품질 체크'처럼 상품명 · 태그를 쓰는 동안 바로 안내(저장은 막지 않음) — 네이버 검색 SEO 가이드 요점
 const SEO_PROMO = ['무료배송', '무배', '할인', '세일', '특가', '최저가', '신상품', '신상', '주문폭주', '이벤트', '증정', '사은품', '당일발송', '품절임박', '1+1', '2+1', '초특가', '대박', '인기', '추천', '베스트'];
 const SEO_TAGX = ['무료배송', '무배', '할인', '세일', '특가', '최저가', '이벤트', '증정', '사은품'];
-const seoOn = k => curSite === 'store' && (k === 'name' || k === 'tags');
+const seoOn = k => curSite === 'store' && (k === 'name' || k === 'tags' || k === 'brand');
 function seoIssues(k, v) {
   v = String(v || '').trim(); if (!v) return [];
   const out = [];
-  if (k === 'name') {
+  if (k === 'brand') { // 12/7 — 브랜드 칸에 조 번호 · 괄호 메모가 들어가면 태그 · 상품명의 브랜드 체크가 빗나감
+    if (/\d+\s*조|\([^)]*\)/.test(v)) out.push(`'${v}' — 브랜드 칸에는 브랜드명만(조 번호 · 괄호 메모는 빼기)`);
+  } else if (k === 'name') {
     const sp = [...new Set(v.match(/[★☆♥♡♣♠◆◇■□●○◎▶◀▲▼△▽※→←↑↓↔~!@#$^*=|\\<>?{}\[\]「」『』【】♬♪—–…]|\p{Extended_Pictographic}/gu) || [])];
     if (sp.length) out.push(`특수문자 ${sp.join(' ')} — 상품명에는 쓰지 않음`);
     const w = v.toLowerCase().split(/[\s,·/()]+/).filter(x => x.length >= 2); const dup = [...new Set(w.filter((x, i) => w.indexOf(x) !== i))];
@@ -886,6 +888,10 @@ function seoIssues(k, v) {
     const br = String(fv('brand') || '').trim(), br1 = br.split(/\s+/)[0] || '';
     const bad = tags.filter(t => br && (t.includes(br.replace(/\s+/g, '')) || (br1.length >= 2 && t.includes(br1))));
     if (bad.length) out.push(`브랜드 '${bad.join("' · '")}' — 태그가 아니라 브랜드 칸에 입력`);
+    // 12/7 — 브랜드 칸과 달라도 잡기: 상품명 맨 앞 단어(브랜드 자리) · 제조사와 같은 태그
+    const nm0 = String(fv('name') || '').trim().split(/\s+/)[0] || '', mk = String(fv('maker') || '').trim().replace(/\s+/g, '');
+    const bad2 = tags.filter(t => !bad.includes(t) && ((nm0.length >= 2 && t === nm0) || (mk.length >= 2 && !/상품상세|참조/.test(mk) && t.replace(/\s+/g, '') === mk)));
+    if (bad2.length) out.push(`'${bad2.join("' · '")}' — 상품명 맨 앞(브랜드 자리) · 제조사와 같은 단어 · 브랜드명이면 태그가 아니라 브랜드 칸에`);
     const px = tags.filter(t => SEO_TAGX.some(x => t.includes(x))); if (px.length) out.push(`'${px.join("' · '")}' — 배송비 · 할인 · 사은품은 각 칸에 입력`);
     const cats = [fv('catShort'), ...String(fv('cat') || '').split('>').map(x => x.trim())].filter(x => x && x.length >= 2);
     const cx = tags.filter(t => cats.includes(t)); if (cx.length) out.push(`카테고리 이름 '${cx.join("' · '")}' — 카테고리 칸에 이미 있음 · 용도 · 사용자 · 시즌 · 감성 단어로`);
@@ -896,7 +902,7 @@ function seoIssues(k, v) {
 const seoHtml = (k, v) => { const m = seoIssues(k, v); return m.length ? `<b>검색 품질 체크</b>${m.map(x => `<span>· ${esc(x)}</span>`).join('')}` : ''; };
 function bindForm(rerender) {
   $$('[data-seo]').forEach(box => { const inp = $('#f_' + box.dataset.seo); if (inp) inp.addEventListener('input', () => { box.innerHTML = seoHtml(box.dataset.seo, inp.value); }); });
-  const br = $('#f_brand'), tg = $('[data-seo="tags"]'); if (br && tg) br.addEventListener('input', () => { tg.innerHTML = seoHtml('tags', $('#f_tags') ? $('#f_tags').value : draft.tags); });
+  const tg = $('[data-seo="tags"]'); if (tg) ['#f_brand', '#f_name', '#f_maker'].forEach(q => { const e = $(q); if (e) e.addEventListener('input', () => { tg.innerHTML = seoHtml('tags', $('#f_tags') ? $('#f_tags').value : draft.tags); }); });
   $$('[data-k]').forEach(el => {
     const k = el.dataset.k;
     const ev = el.type === 'radio' || el.tagName === 'SELECT' ? 'change' : 'input';
