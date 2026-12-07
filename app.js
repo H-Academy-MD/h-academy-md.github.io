@@ -262,7 +262,7 @@ async function vList(site) {
 }
 
 /* ===== 상세 — H-스토어 ===== */
-let cartSel = { opt: -1, qty: 1, add: false, wish: false };
+let cartSel = { opt: -1, qty: 1, add: false, wish: false, lines: [] };
 let galCtx = null; // 연습 갤러리 상세면 { site, team, name, key, self } — 반응을 개인 집계로 보냄
 // 상세 맨 위 사진 — 대표이미지 + 추가이미지를 옆으로 넘겨 봄(휴대폰은 밀기 · PC는 화살표) · 오른쪽 아래 n/전체 (스마트스토어 상세와 같은 방식)
 function gallery(list, name, team, cls = 'st') {
@@ -289,24 +289,33 @@ const comboOf = d => { const N = (d.optNames || []).filter(Boolean); const O = d
 const comboSel = (d, opts) => { const N = comboOf(d); const P = cartSel.parts || []; const P0 = P.slice(0, N.length);
   return N.map((n, j) => { const vals = [...new Set(opts.map(o => o.parts[j]))]; const last = j === N.length - 1;
     return `<div class="f"><label for="optc${j}">${esc(n)} 선택</label><select id="optc${j}" class="optc" data-j="${j}" ${j > 0 && !P0[j - 1] ? 'disabled' : ''}><option value="">${j > 0 && !P0[j - 1] ? '먼저 ' + esc(N[j - 1]) + ' 선택' : '선택하세요'}</option>${vals.map(v => { const o = last ? opts.find(x => x.parts.every((p, q) => q === j ? p === v : p === P0[q])) : null; return `<option value="${esc(v)}" ${P0[j] === v ? 'selected' : ''}>${esc(v)}${o && num(o.add) ? ' (' + (num(o.add) > 0 ? '+' : '') + num(o.add).toLocaleString('ko-KR') + '원)' : ''}</option>`; }).join('')}</select></div>`; }).join(''); };
+// 옵션 여러 개 담기(12/7 — 스마트스토어처럼 옵션을 고를 때마다 선택 줄이 추가됨 · 같은 옵션은 한 번만 · 줄마다 수량 · ×로 삭제)
+function optPick(d, i, draw) { if (i < 0) { draw(); return; } const L = cartSel.lines || (cartSel.lines = []); if (L.some(x => x.i === i)) toast('이미 선택한 옵션이에요 — 아래에서 수량을 바꿔 주세요'); else L.push({ i, q: 1 }); cartSel.opt = -1; cartSel.parts = []; draw(); }
+function bindOpts(root, d, draw) {
+  const o = root.querySelector('#opt'); if (o) o.onchange = e => optPick(d, +e.target.value, draw);
+  root.querySelectorAll('.optc').forEach(el => el.onchange = () => { const j = +el.dataset.j; const P = (cartSel.parts || []).slice(0, j); P[j] = el.value; cartSel.parts = P; const n = (d.optNames || []).filter(Boolean).length; const i = P.length === n && P.every(Boolean) ? (d.options || []).findIndex(x => x.parts.every((p, q) => p === P[q])) : -1; if (i >= 0) optPick(d, i, draw); else draw(); });
+  root.querySelectorAll('[data-lm]').forEach(b => b.onclick = () => { const x = cartSel.lines[+b.dataset.lm]; x.q = Math.max(1, x.q - 1); draw(); });
+  root.querySelectorAll('[data-lp]').forEach(b => b.onclick = () => { const x = cartSel.lines[+b.dataset.lp]; x.q = Math.min(99, x.q + 1); draw(); });
+  root.querySelectorAll('[data-lx]').forEach(b => b.onclick = () => { cartSel.lines.splice(+b.dataset.lx, 1); draw(); });
+  const a = root.querySelector('#addp'); if (a) a.onchange = e => { cartSel.add = e.target.checked; draw(); };
+}
 // 미리보기 창 — 옵션을 고르면 실제처럼 선택 줄 · 옵션가 · 총 금액이 바뀜(장바구니 · 구매는 막힘)
 function pvOpen(d, tm, site, qna) { // qna = 맨 아래 Q&A 붙임(조 작업본 미리보기 · 다른 조 작업 보기 · 강사 보기)
-  cartSel = { opt: -1, qty: 1, add: false, wish: false }; ftab = 'story';
+  cartSel = { opt: -1, qty: 1, add: false, wish: false, lines: [] }; ftab = 'story';
   const m = modal(`<div id="pvBox" style="text-align:left;max-height:75vh;overflow:auto"></div><button class="btn btn-line" data-close>닫기</button>`); m.querySelector('.modal').classList.add('wide');
   const box = m.querySelector('#pvBox');
   const draw = () => { const y = box.scrollTop; box.innerHTML = (site === 'store' ? storeDetail(d, tm, true) : fundDetail(d, tm, true)) + relBlock(d.rel, tm !== 'ex') + (qna ? '<div class="sec qnaBox" id="qna"></div>' : ''); box.scrollTop = y; bindGallery(); if (qna) qnaMount({ team: tm, site }); box.querySelectorAll('.relcard').forEach(a => a.addEventListener('click', () => closeModal()));
     box.querySelectorAll('[data-pt]').forEach(t => t.onclick = e => { e.preventDefault(); ftab = t.dataset.pt; draw(); box.scrollTop = 0; }); // 펀딩랩 탭(스토리 · 리워드 · 정책 · 메이커)
-    const o = box.querySelector('#opt'); if (o) o.onchange = e => { cartSel.opt = +e.target.value; cartSel.qty = 1; draw(); };
-    box.querySelectorAll('.optc').forEach(el => el.onchange = () => { const j = +el.dataset.j; const P = (cartSel.parts || []).slice(0, j); P[j] = el.value; cartSel.parts = P; const n = (d.optNames || []).filter(Boolean).length; cartSel.opt = P.length === n && P.every(Boolean) ? (d.options || []).findIndex(x => x.parts.every((p, q) => p === P[q])) : -1; draw(); }); };
+    bindOpts(box, d, draw); };
   draw();
 }
 function storeDetail(d, team, preview, bare) { // bare = 위 메뉴 · 경로 없이(개인 페이지 · 광고 랜딩은 따로 붙임)
   const opts = d.options || [];
-  const o = opts[cartSel.opt];
+  const LS = (cartSel.lines || []).map((x, k) => ({ k, o: opts[x.i], q: x.q })).filter(x => x.o);
   const dc = d.discOn === '설정함' ? Math.min(num(d.disc), num(d.price)) : 0, P = num(d.price) - dc;
   const md = x => x ? x.slice(5).replace('-', '/') : '';
   const pre = d.preorder === '설정함' ? `예약구매 · 주문기간 ${md(d.preFrom)}~${md(d.preTo)} · ${d.shipStart ? md(d.shipStart) + '~' : ''}${md(d.shipEnd)}까지 발송` : '';
-  const tot = (o ? (P + num(o.add)) * cartSel.qty : 0) + (cartSel.add ? num(d.addonPrice) : 0);
+  const tot = LS.reduce((a, x) => a + (P + num(x.o.add)) * x.q, 0) + (cartSel.add ? num(d.addonPrice) : 0);
   const shipTxt = d.shipFee === '무료' || !d.shipFee ? '무료배송' : '배송비 ' + esc(d.shipFee);
   return `${preview || bare ? '' : storeBar()}${preview || bare ? '' : `<div class="crumb"><a class="back" href="#/">← H-마켓</a> · <a class="back" href="#/store">전체 상품</a></div>`}
   <div class="two">
@@ -319,8 +328,8 @@ function storeDetail(d, team, preview, bare) { // bare = 위 메뉴 · 경로 �
       ${pre ? `<div class="meta"><b>${esc(pre)}</b></div>` : ''}
       <div class="meta">${shipTxt}${d.review ? ' · 리뷰 혜택: ' + esc(d.review) : ''}${num(d.minQty) > 1 ? ' · 최소 ' + num(d.minQty) + '개부터' : ''}</div>
       ${d.gift ? `<div class="meta">사은품 · ${esc(d.gift)}</div>` : ''}
-      ${comboOf(d) ? comboSel(d, opts) : opts.length ? `<div class="f"><label for="opt">${esc(d.optName || '옵션')} 선택</label><select id="opt"><option value="-1">선택하세요</option>${opts.map((x, i) => `<option value="${i}" ${i === cartSel.opt ? 'selected' : ''}>${esc(x.name)} (${num(x.add) ? (num(x.add) > 0 ? '+' : '') + num(x.add).toLocaleString('ko-KR') + '원' : '기본'})</option>`).join('')}</select></div>` : ''}
-      ${o ? `<div class="rw"><div class="t"><span>${esc(o.name)}</span><span class="num">${won((P + num(o.add)) * cartSel.qty)}</span></div><div style="display:flex;justify-content:flex-end"><div class="qty"><button id="qm" aria-label="수량 줄이기">−</button><span class="num">${cartSel.qty}</span><button id="qp" aria-label="수량 늘리기">+</button></div></div></div>` : ''}
+      ${comboOf(d) ? comboSel(d, opts) : opts.length ? `<div class="f"><label for="opt">${esc(d.optName || '옵션')} 선택</label><select id="opt"><option value="-1">선택하세요</option>${opts.map((x, i) => `<option value="${i}">${esc(x.name)} (${num(x.add) ? (num(x.add) > 0 ? '+' : '') + num(x.add).toLocaleString('ko-KR') + '원' : '기본'})</option>`).join('')}</select></div>` : ''}
+      ${LS.map(x => `<div class="rw"><div class="t"><span>${esc(x.o.name)}</span><button class="rwx" data-lx="${x.k}" aria-label="옵션 삭제">×</button></div><div style="display:flex;justify-content:space-between;align-items:center"><div class="qty"><button data-lm="${x.k}" aria-label="수량 줄이기">−</button><span class="num">${x.q}</span><button data-lp="${x.k}" aria-label="수량 늘리기">+</button></div><span class="num"><b>${won((P + num(x.o.add)) * x.q)}</b></span></div></div>`).join('')}
       ${d.addonName ? `<label class="chk"><input type="checkbox" id="addp" ${cartSel.add ? 'checked' : ''}> 추가상품 · ${esc(d.addonName)} (+${won(d.addonPrice)})</label>` : ''}
       ${tot ? `<div class="tot"><span>총 상품 금액</span><span class="num">${won(tot)}</span></div>` : ''}
       ${storeBtns(d, preview)}
@@ -382,7 +391,7 @@ async function vItem(site, team) {
       bindItem(site, team, item, draw);
       watchFix(); if (team !== 'ex') qnaMount({ team, site });
     };
-    cartSel = { opt: -1, qty: 1, add: false, wish: false }; ftab = 'story';
+    cartSel = { opt: -1, qty: 1, add: false, wish: false, lines: [] }; ftab = 'story';
     draw();
   } catch (e) { view.innerHTML = (site === 'store' ? storeBar() : fundBar()) + errBox(e); }
 }
@@ -441,18 +450,14 @@ function bindItem(site, team, d, draw) {
     } catch (e) { d._liked = !on; d.likes = Math.max(0, num(d.likes) + (on ? -1 : 1)); draw(); toast(e.message); }
   });
   if (site === 'store') {
-    const opt = $('#opt'); if (opt) opt.onchange = e => { cartSel.opt = +e.target.value; cartSel.qty = 1; draw(); };
-    $$('.optc').forEach(el => el.onchange = () => { const j = +el.dataset.j; const P = (cartSel.parts || []).slice(0, j); P[j] = el.value; cartSel.parts = P; const O = d.options || []; const n = (d.optNames || []).filter(Boolean).length; cartSel.opt = P.length === n && P.every(Boolean) ? O.findIndex(o => o.parts.every((p, q) => p === P[q])) : -1; cartSel.qty = 1; draw(); });
-    if ($('#qm')) $('#qm').onclick = () => { cartSel.qty = Math.max(1, cartSel.qty - 1); draw(); };
-    if ($('#qp')) $('#qp').onclick = () => { cartSel.qty = Math.min(99, cartSel.qty + 1); draw(); };
-    if ($('#addp')) $('#addp').onchange = e => { cartSel.add = e.target.checked; draw(); };
+    bindOpts(document, d, draw);
     const go = async (btn, buy) => {
-      if ((d.options || []).length && cartSel.opt < 0) { const o = $('#opt') || $$('.optc').find(x => !x.value && !x.disabled) || $('.optc'); o.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => o.focus(), 350); toast('옵션을 먼저 골라 주세요'); return; }
-      const o = (d.options || [])[cartSel.opt];
+      if ((d.options || []).length && !(cartSel.lines || []).length) { const o = $('#opt') || $$('.optc').find(x => !x.value && !x.disabled) || $('.optc'); o.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => o.focus(), 350); toast('옵션을 먼저 골라 주세요'); return; }
+      const LS = (cartSel.lines || []).map(x => ({ o: (d.options || [])[x.i], q: x.q })).filter(x => x.o); const o = LS.length ? { name: LS.map(x => x.o.name + (x.q > 1 ? ' ×' + x.q : '')).join(' / ') } : null; const qtyAll = LS.reduce((a2, x) => a2 + x.q, 0) || cartSel.qty;
       btn.disabled = true;
       try {
         if (galCtx) { if (galCtx.self) { toast('내 페이지예요 😊 응원은 다른 사람이 눌러야 쌓여요'); return; } await (galCtx.lp ? api('lpReact', { ...feedArgs(), id: galCtx.lp, kind: 'cart' }) : api('gReact', { ...feedArgs(), site: 'store', pid: galCtx.pid, kind: 'cart' })); }
-        else if (!ss.get('ct_' + team)) { await api('cart', { team, option: o ? o.name : '', qty: cartSel.qty, addon: cartSel.add ? d.addonName : '', ch: CH }); ss.set('ct_' + team, 1); }
+        else if (!ss.get('ct_' + team)) { await api('cart', { team, option: o ? o.name : '', qty: qtyAll, addon: cartSel.add ? d.addonName : '', ch: CH }); ss.set('ct_' + team, 1); }
         adConv();
         modal(buy ? thanks('🛍️ 구매하기를 눌렀어요!', '실제 결제는 없고, 장바구니 수에 함께 쌓여요.', 'store')
           : thanks('🛒 장바구니에 담았어요!', '교육용 실습이라 실제 구매 · 배송은 없어요.', 'store'));
@@ -674,7 +679,7 @@ async function vGalItem(site, a, b) {
           catch (err) { toast(err.message); btn.disabled = false; } };
       }
     };
-    cartSel = { opt: -1, qty: 1, add: false, wish: false }; ftab = 'story';
+    cartSel = { opt: -1, qty: 1, add: false, wish: false, lines: [] }; ftab = 'story';
     draw();
   } catch (e) { view.innerHTML = bar + errBox(e) + `<p class="cap"><a href="#/gallery/${site}">← 개인 ${st ? '상품' : '프로젝트'} 목록</a></p>`; }
 }
@@ -1234,7 +1239,7 @@ async function vLanding(id) {
         + `<div class="fixbar" id="fixbar" aria-hidden="true"><div class="wrap">${site === 'store' ? storeBtns(item) : fundBtns(team, item)}</div></div>`;
       bindItem(site, team, item, draw); watchFix();
     };
-    cartSel = { opt: -1, qty: 1, add: false, wish: false }; ftab = 'story';
+    cartSel = { opt: -1, qty: 1, add: false, wish: false, lines: [] }; ftab = 'story';
     draw();
   } catch (e) { view.innerHTML = feedBar() + errBox(e); }
 }
