@@ -116,7 +116,10 @@ function demoApi(a, p) {
       case 'presState': { const t = String(p.token || ''); const id = t === 'demo-a' ? '강사' : t.startsWith('demo-p') ? t.slice(6) : (() => { throw new Error('개인 연습 입장(조 · 이름 · 본인 번호)으로 들어와 주세요'); })(); const v = (d.pres || []).filter(x => x.by === id); const m = v.find(x => x.team === d.presOpen); return { open: d.presOpen || '', myTeam: id === '강사' ? '' : id.split('|')[0], inst: id === '강사', done: v.map(x => x.team), mine: m ? { scores: m.scores, memo: m.memo } : null }; }
       case 'presScore': { const t = String(p.token || ''); const id = t === 'demo-a' ? '강사' : t.slice(6); if ((d.presOpen || '') !== p.team) throw new Error('지금은 이 조 평가 시간이 아닙니다 — 강사가 닫았거나 다른 조로 바뀜'); if (id.split('|')[0] === p.team) throw new Error('우리 조 발표는 평가하지 않습니다'); const sc = (p.scores || []).map(Number); if (sc.length !== 5 || sc.some(x => !(x >= 1 && x <= 5))) throw new Error('다섯 항목 모두 1~5점을 골라 주세요'); const total = sc.reduce((a2, b2) => a2 + b2, 0); d.pres = (d.pres || []).filter(x => !(x.team === p.team && x.by === id)); d.pres.push({ team: p.team, by: id, scores: sc, total, memo: String(p.memo || '').slice(0, 120) }); demoDB.save(d); return { total }; }
       case 'presOpen': d.presOpen = String(p.team || ''); demoDB.save(d); return { open: d.presOpen };
-      case 'rankClass': { const P0 = demoApi('presAdmin', {}), A0 = demoApi('adminList', {}); return { from: '2026-12-08', to: '2026-12-14', pqTo: '2026-12-15', at: '', teams: P0.rows.map(r => ({ team: r.team, quant: r.quant, pts: r.pts })), persons: (A0.persons || []).map(x => ({ team: x.team, name: x.name, quant: x.pq ? x.pq.quant : 0, pts: x.pq ? x.pq.pts : {} })) }; }
+      case 'rankClass': { const P0 = demoApi('presAdmin', {}), A0 = demoApi('adminList', {}); const rk0 = L => { L.forEach(x => { x.r = 1 + L.filter(y => y.quant > x.quant).length; }); return L; };
+        const F = { from: '2026-12-08', to: '2026-12-14', pqTo: '2026-12-15', at: '', teams: rk0(P0.rows.map(r => ({ id: r.team, team: r.team, quant: r.quant, pts: r.pts }))), persons: rk0((A0.persons || []).map(x => ({ id: x.team + '|' + x.name, team: x.team, name: x.name, quant: x.pq ? x.pq.quant : 0, pts: x.pq ? x.pq.pts : {} }))) };
+        const vw = String(p.token || ''); const mk = vw.startsWith('demo-p') ? vw.slice(6) : '', mtm = mk ? mk.split('|')[0] : vw.startsWith('demo-t') ? vw.slice(6) : '';
+        return rankShape_(F, mtm, mk, d.rankPrev || null, ss.get('demoToday') || new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10)); }
       case 'presAdmin': { const M = C.TEAMS.map(x => x.t); const q = {}; M.forEach(t => { q[t] = { visit: d.visit.filter(r => baseTeam(r.team) === t).length, sv: d.visit.filter(r => baseTeam(r.team) === t && r.site === 'store').length, fv: d.visit.filter(r => baseTeam(r.team) === t && r.site === 'fund').length, cart: d.cart.filter(r => baseTeam(r.team) === t).length, alarm: d.alarm.filter(r => baseTeam(r.team) === t).length, imp: 0, click: 0, lc: (d.lclick || []).filter(r => baseTeam(r.team) === t).length }; }); const lvA = (d.lview || []).filter(r => r.site === 'store' || r.site === 'fund').length; M.forEach(t => { const Q = (d.qna || []).filter(r => !r.del && String(r.target).replace(/[ab]$/, '') === t && !String(r.target).startsWith('p:')); q[t].qn = Q.length; q[t].qa = Q.filter(r => r.answer).length; const RT = { list: 'list', feed: 'feed', insta: 'insta', bio: 'insta', kakao: 'kakao', ad: 'ad', rel: 'rel', '직접': 'direct' }; q[t].route = { list: 0, feed: 0, insta: 0, kakao: 0, ad: 0, rel: 0, direct: 0, etc: 0 }; q[t].mem = Object.values(d.persons || {}).filter(x => baseTeam(x.team) === t).length; d.visit.filter(r => baseTeam(r.team) === t).forEach(r => { q[t].route[RT[r.ch || '직접'] || 'etc']++; }); }); const met = { ask: t => q[t].ask || 0, qna: t => q[t].qn ? q[t].qa / q[t].qn : 0, visit: t => q[t].mem ? Math.round(q[t].visit / q[t].mem * 10) / 10 : 0, thumb: t => lvA ? q[t].lc / lvA : 0, cartRate: t => q[t].sv ? q[t].cart / q[t].sv : 0, alarmRate: t => q[t].fv ? q[t].alarm / q[t].fv : 0, ctr: t => q[t].imp ? q[t].click / q[t].imp : 0 }; const E = d.pres || []; return { open: d.presOpen || '', from: '2026-12-08', to: '2026-12-14', lv: lvA, rows: M.map(t => { const pts = {}; Object.keys(met).forEach(k => { const v = met[k](t); const rank = 1 + M.filter(u => met[k](u) > v).length; pts[k] = { v, rank, pt: v > 0 ? Math.round(PW_T[k] * (M.length - rank + 1) / M.length * 10) / 10 : 0 }; }); const S = E.filter(x => x.team === t && x.by !== '강사'); const I = E.find(x => x.team === t && x.by === '강사'); const r1 = x => Math.round(x * 10) / 10; const quant = r1(Object.values(pts).reduce((a2, x) => a2 + x.pt, 0)); const stu = S.length ? r1(S.reduce((a2, x) => a2 + x.total, 0) / S.length) : 0; const inst = I ? I.total : 0; return { team: t, raw: q[t], pts, quant, n: S.length, items: [0, 1, 2, 3, 4].map(k => S.length ? r1(S.reduce((a2, x) => a2 + x.scores[k], 0) / S.length) : 0), stu, inst, instItems: I ? I.scores : null, memos: S.concat(I ? [I] : []).filter(x => x.memo).map(x => x.memo), total: r1(quant + stu + inst) }; }) }; }
       case 'adMine': { const ow = downer(p.token, p.owner); const st = adst(); const day = kstDay(); const ads = (d.ads || []).filter(a => a.owner === ow).map(a => { const s0 = st[a.id] || {}; const cost = (s0.imp || 0) * 10; return { ...a, stats: s0, before: cost, plan: adPlanOf(a, cost, cost, day) }; }); const bg = { main: { total: AD_TOTAL, spent: 0, plan: 0 }, extra: { total: AD_TOTAL, spent: 0, plan: 0 } }; ads.forEach(a => { const k = +a.x ? 'extra' : 'main'; bg[k].spent += (a.stats.imp || 0) * 10; bg[k].plan += a.plan; }); return { owner: ow, brought: new Set((d.adlog || []).filter(x => x.ref === ow).map(x => x.by)).size, ads, budget: bg, today: day }; }
       case 'adSave': { const ow = downer(p.token, p.owner); const x = p.ad || {}; if (!x.img) throw new Error('광고 이미지를 올려 주세요'); if (!String(x.text || '').trim()) throw new Error('메인 문구를 써 주세요'); if (!String(x.title || '').trim()) throw new Error('제목을 써 주세요'); d.ads = d.ads || []; if (!x.start || !x.end) throw new Error('시작 날짜와 종료 날짜를 모두 정해 주세요(총예산 안에서 나눠 쓰는 계획이 필요해요)'); if (x.end < x.start) throw new Error('종료 날짜가 시작 날짜보다 앞입니다'); if (x.end > '2026-12-31') throw new Error('종료 날짜는 12/31까지입니다'); x.budget = Math.max(1000, Math.min(100000, Math.round(+x.budget || 10000))); { const st = adst(); const day = kstDay(); const xk = ow.includes('|') ? +x.x || 0 : 0; const others = d.ads.filter(a => a.owner === ow && a.id !== x.id && !!(+a.x || 0) === !!xk).reduce((t, a) => { const c = ((st[a.id] || {}).imp || 0) * 10; return t + adPlanOf(a, c, c, day); }, 0); const old = x.id ? d.ads.find(a => a.id === x.id) : null; const oc = old ? ((st[old.id] || {}).imp || 0) * 10 : 0; const me = x.on === false ? oc : adPlanOf({ ...x, owner: ow, on: true }, oc, oc, day); if (others + me > AD_TOTAL) throw new Error('예산 계획이 총예산을 넘어요 — 이 광고 ' + me.toLocaleString() + '원 + 다른 광고 ' + others.toLocaleString() + '원 > ' + AD_TOTAL.toLocaleString() + '원 · 일일 예산이나 기간을 줄이거나, 다른 광고를 줄이거나 중지하세요(이 광고에 쓸 수 있는 돈 ' + Math.max(0, AD_TOTAL - others).toLocaleString() + '원)'); } if (x.id) { const i = d.ads.findIndex(a => a.id === x.id && a.owner === ow); if (i < 0) throw new Error('없는 광고입니다'); d.ads[i] = { ...d.ads[i], ...x, owner: ow }; } else { const xn = ow.includes('|') ? +x.x || 0 : 0; x.x = xn; if (xn) { x.site = 'store'; const r0 = (d.persons || {})[ow]; const e0 = ((r0 || {}).extras || []).find(z => z.n === xn); if (!e0 || !e0.gal) throw new Error('먼저 추가 상품 ' + xn + '번을 개인 갤러리에 올려 주세요'); } if (d.ads.filter(a => a.owner === ow && !!(+a.x || 0) === !!xn).length >= 5) throw new Error((xn ? '추가 상품 광고는 ' : '대표 상품 광고는 ') + '5개까지 만듭니다'); d.ads.push({ ...x, id: 'AD' + Date.now().toString(36).toUpperCase(), owner: ow, on: true }); } break; }
@@ -552,7 +555,7 @@ function vMy() {
       ${card('#/ads/team', '📣', '조 광고 만들기', 'H-광고 관리자에서 조 광고를 만들어 H-피드에 게재', '12/10')}</div>
     <div class="mygrp"><h2>🙋 나 혼자 하는 일 <small>조 · 이름 · 본인 번호${me ? ` · ${esc(me.team)}조 ${esc(me.name)}으로 입장 중` : ''}</small></h2>
       ${card('#/practice', '🌱', '내 1인 1페이지', '각자 고른 상품으로 등록 연습 → 올리면 H-마켓 개인 상품 칸에 공개', '지금부터', 'qbP')}
-      ${card('#/rank', '🏆', '정량 순위', '조 · 개인 정량 50점 순위 — 7개 지표별 순위까지 · 5분마다 갱신(조로 입장해도 볼 수 있음)', '12/8~')}
+      ${card('#/rank', '🏆', '정량 순위', '조 순위 · 지표별 1위 · 오늘의 상승왕 · 명예의 전당 · 내 순위(점수는 가리고 순위만)', '12/8~')}
       ${card('#/peek', '👀', '다른 조 작업 보기', '심사 요청한 조 작업본을 미리보기로 — 보기만 · 반 안에서만(조로 입장해도 볼 수 있음)', '지금부터')}
       ${card('#/ads/me', '📱', '내 광고 만들기', '내 1인 1페이지로 광고를 만들어 지인에게 공유', '12/10~')}
       ${card('#/pres', '🎤', '조 발표 평가', '다른 조 발표를 PSSD 5항목으로 평가 · 우리 조는 빼고', '12/15')}</div>
@@ -1395,29 +1398,62 @@ function vGuide() {
   $$('[data-to]').forEach(b => b.onclick = () => { const el = document.getElementById(b.dataset.to); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
 }
 
+// 정량 순위 → 교육생에게 보낼 모양(12/7 확정) — 점수 · 수치는 빼고 순위만 · 지표별 1위 · 오늘의 상승왕 · 다음 순위까지 가장 차이 나는 지표 · 개인은 명예의 전당(지표별 TOP 3) + 내 순위(나만) · 막판 블라인드(조 12/13~ · 개인 12/14~)
+function rankShape_(F, myTeam, myKey, prev, today) {
+  const K = ['ctr', 'thumb', 'visit', 'cartRate', 'alarmRate', 'qna', 'ask'];
+  const BT = today >= '2026-12-13', BP = today >= '2026-12-14';
+  const rk = (x, k) => (x.pts[k] && x.pts[k].v > 0) ? x.pts[k].rank : null;
+  const ranks = x => { const o = {}; K.forEach(k => { o[k] = rk(x, k); }); return o; };
+  const gap = (L, x) => { if (!x) return null; const up = L.filter(y => y.r < x.r).sort((a, b) => b.r - a.r)[0]; if (!up) return { top: true }; let best = null, d = 0; K.forEach(k => { const g = ((up.pts[k] || {}).pt || 0) - ((x.pts[k] || {}).pt || 0); if (g > d) { d = g; best = k; } }); return best ? { to: up.r, k: best } : null; };
+  const rise = (L, m) => { if (!m) return []; const R = L.map(x => ({ x: x, d: (m[x.id] || x.r) - x.r })).filter(o => o.d > 0); const mx = R.reduce((a, o) => Math.max(a, o.d), 0); return mx ? R.filter(o => o.d === mx) : []; };
+  const T = F.teams.slice().sort((a, b) => a.r - b.r), P = F.persons;
+  const mt = myTeam ? T.find(x => x.team === myTeam) : null, mp = myKey ? P.find(x => x.id === myKey) : null;
+  const hall = {}; K.forEach(k => { hall[k] = P.filter(x => rk(x, k) && rk(x, k) <= 3).sort((a, b) => rk(a, k) - rk(b, k)).slice(0, 5).map(x => ({ team: x.team, name: x.name, rank: rk(x, k) })); });
+  return { ok: true, at: F.at, from: F.from, to: F.to, pqTo: F.pqTo, blindT: BT, blindP: BP, myTeam: myTeam || '',
+    teams: BT ? null : T.map(x => ({ team: x.team, r: x.r, ranks: ranks(x) })),
+    teamGap: BT || !mt ? null : gap(T, mt), teamRise: BT ? [] : rise(T, prev && prev.t).map(o => ({ team: o.x.team, d: o.d })),
+    hall: BP ? null : hall, nP: P.length,
+    me: BP || !mp ? null : { r: mp.r, ranks: ranks(mp), gap: gap(P, mp), rise: prev && prev.p && prev.p[mp.id] ? prev.p[mp.id] - mp.r : null },
+    personRise: BP ? [] : rise(P, prev && prev.p).map(o => ({ team: o.x.team, name: o.x.name, d: o.d })) };
+}
 /* ===== 정량 순위 (#/rank) — 12/8~ 조(12/8~12/14) · 개인(12/8~12/15) 정량 50점 · 7개 지표별 순위 · 반 안에서만 · 5분마다 갱신 ===== */
-const RK = [['ctr', '광고 CTR', 'r'], ['thumb', '썸네일 클릭률', 'r'], ['visit', '상세 방문', 'v'], ['cartRate', '장바구니 전환율', 'r'], ['alarmRate', '알림 신청 전환율', 'r'], ['qna', 'Q&A 답변율', 'r'], ['ask', 'Q&A 질문 수', 'a']];
+const RK = [['ctr', '광고 CTR'], ['thumb', '썸네일 클릭률'], ['visit', '상세 방문'], ['cartRate', '장바구니 전환율'], ['alarmRate', '알림 신청 전환율'], ['qna', 'Q&A 답변율'], ['ask', 'Q&A 질문 수']];
+const rkName = k => (RK.find(x => x[0] === k) || [k, k])[1];
 async function vRank() {
   const tok = auth.p || auth.t || auth.a;
   if (!tok) return loginPage('#/rank');
   loading();
   try {
     const R = await api('rankClass', { token: tok });
-    const me = JSON.parse(ss.get('me') || '{}'), myT = me.team || auth.team || '';
     const md = x => x ? x.slice(5).replace('-', '/') : '';
-    const fmt = (k, v, team) => { const t = (RK.find(x => x[0] === k) || [])[2]; if (!(v > 0)) return '—'; return t === 'r' ? (v * 100).toFixed(1) + '%' : t === 'v' ? (team ? '1인 ' : '') + Math.round(v * 10) / 10 + '회' : (team ? '평균 ' : '') + Math.round(v * 10) / 10 + '개'; };
-    const rk = L => L.map(x => ({ ...x, r: 1 + L.filter(y => y.quant > x.quant).length })).sort((a, b) => a.r - b.r || order(a.team) - order(b.team) || String(a.name || '').localeCompare(String(b.name || ''), 'ko'));
-    const cell = (x, k, team) => { const o = (x.pts || {})[k] || {}; return o.v > 0 ? `<td class="r"><b>${o.rank}위</b><div class="meta">${fmt(k, o.v, team)} · ${o.pt}점</div></td>` : '<td class="r meta">—</td>'; };
-    const head = (first) => `<thead><tr><th>순위</th>${first}<th class="r">정량 합계</th>${RK.map(([k, lb]) => `<th class="r">${lb}<div class="meta">${PW_T[k]}점</div></th>`).join('')}</tr></thead>`;
-    const T = rk(R.teams || []), P = rk(R.persons || []);
     const tn = t => (C.TEAMS.find(x => x.t === t) || {}).n || '';
-    view.innerHTML = `${mgrBar()}<div class="lhead"><div><h1 style="font-size:22px">🏆 정량 순위</h1><div class="meta">정량 50점 — 7개 지표마다 순위대로 점수(배점 × (전체 수 − 순위 + 1) ÷ 전체 수 · 0이면 0점) · 우리 반 안에서만 · 5분마다 갱신${R.at ? ' · ' + esc(R.at.slice(5, 16)) + ' 기준' : ''}</div></div></div>
-      <div class="sec"><h2>조 순위 <small class="meta" style="font-weight:500">${md(R.from)}~${md(R.to)} · 12/15 조별 심사 정량 50</small></h2>
-        <div class="tblw"><table class="rank">${head('<th>조</th>')}<tbody>${T.map(x => `<tr class="${baseTeam(x.team) === baseTeam(myT) ? 'mine' : ''}"><td><b>${x.r}</b></td><td><b>${esc(x.team)}조</b> <span class="meta">${esc(tn(x.team))}</span></td><td class="r"><b class="num">${x.quant}</b><span class="meta"> / 50</span></td>${RK.map(([k]) => cell(x, k, true)).join('')}</tr>`).join('')}</tbody></table></div>
-        <p class="cap">※ 상세 방문은 1인당(조 방문 ÷ 조원 수) · Q&A 질문 수는 조원 평균 · 광고 CTR은 조 광고</p></div>
-      <div class="sec"><h2>개인 순위 <small class="meta" style="font-weight:500">${md(R.from)}~${md(R.pqTo)} · 12/16 개별 심사 정량 50 · 대표 상품 기준</small></h2>
-        <div class="tblw"><table class="rank">${head('<th>조</th><th>이름</th>')}<tbody>${P.map(x => `<tr class="${me.team === x.team && me.name === x.name ? 'mine' : ''}"><td><b>${x.r}</b></td><td>${esc(x.team)}조</td><td><b>${esc(x.name)}</b></td><td class="r"><b class="num">${x.quant}</b><span class="meta"> / 50</span></td>${RK.map(([k]) => cell(x, k, false)).join('')}</tr>`).join('')}</tbody></table></div>
-        <p class="cap">※ 광고 CTR은 내 대표 상품 광고 · 상세 방문의 연계 카드 방문은 조 크기로 보정 · 정성 50(반 친구 평가)은 12/16에 더해요</p></div>`;
+    const rc = v => v ? (v === 1 ? '<b class="crown">👑 1위</b>' : `<b>${v}위</b>`) : '<span class="meta">—</span>';
+    const blind = when => `<div class="card blindc">🙈 <b>블라인드 기간</b> — 마지막 이틀은 순위를 가려요 · <b>${when}</b> 발표 날 공개 · 끝까지 뒤집힐 수 있어요</div>`;
+    const gapTxt = (g, who) => !g ? '' : g.top ? `${who} <b>1위</b> — 지키려면 모든 지표를 고르게` : `<b>${g.to}위</b>까지 가장 차이 나는 지표 → <b>${rkName(g.k)}</b> · 여기를 올리면 가장 빨리 올라가요`;
+    let teamSec;
+    if (R.blindT) teamSec = blind('12/15');
+    else {
+      const T = R.teams || [], crowns = RK.map(([k, lb]) => { const w = T.filter(x => x.ranks[k] === 1); return w.length ? `<span class="chip">👑 ${lb} <b>${w.map(x => x.team + '조').join(' · ')}</b></span>` : ''; }).join('');
+      const my = T.find(x => x.team === R.myTeam);
+      teamSec = `${crowns ? `<div class="chips">${crowns}</div>` : ''}
+        <div class="rkrow">${my ? `<div class="card rkme"><div class="meta">우리 조</div><div class="big">${my.r}위 <small class="meta">/ ${T.length}개 조</small></div><div>${gapTxt(R.teamGap, '지금')}</div></div>` : ''}
+        <div class="card rkme"><div class="meta">🚀 오늘의 상승왕 <small>(어제보다 가장 많이 오른 조)</small></div>${R.teamRise.length ? R.teamRise.map(x => `<div class="big">${esc(x.team)}조 <small style="color:#1a7f37">▲${x.d}</small></div>`).join('') : '<div class="meta" style="margin-top:6px">하루치 기록이 쌓이면 내일부터 보여요</div>'}</div></div>
+        <div class="tblw"><table class="rank"><thead><tr><th>순위</th><th>조</th>${RK.map(([k, lb]) => `<th class="r">${lb}</th>`).join('')}</tr></thead><tbody>${T.map(x => `<tr class="${x.team === R.myTeam ? 'mine' : ''}"><td><b>${x.r}</b></td><td><b>${esc(x.team)}조</b> <span class="meta">${esc(tn(x.team))}</span></td>${RK.map(([k]) => `<td class="r">${rc(x.ranks[k])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+        <p class="cap">※ 점수는 가리고 순위만 · 상세 방문은 1인당 · Q&A 질문 수는 조원 평균 · 광고 CTR은 조 광고 · 12/13~12/14는 블라인드</p>`;
+    }
+    let perSec;
+    if (R.blindP) perSec = blind('12/16');
+    else {
+      const me = R.me;
+      perSec = `<div class="rkrow">${me ? `<div class="card rkme"><div class="meta">내 순위 <small>(나만 보여요)</small></div><div class="big">${me.r}위 <small class="meta">/ ${R.nP}명</small>${me.rise > 0 ? ` <small style="color:#1a7f37">▲${me.rise}</small>` : ''}</div><div>${gapTxt(me.gap, '지금')}</div><div class="chips" style="margin-top:8px">${RK.map(([k, lb]) => me.ranks[k] ? `<span class="chip">${lb} ${me.ranks[k] === 1 ? '👑 ' : ''}<b>${me.ranks[k]}위</b></span>` : '').join('') || '<span class="meta">아직 쌓인 기록이 없어요</span>'}</div></div>` : `<div class="card rkme"><div class="meta">내 순위</div><div class="meta" style="margin-top:6px">개인(조 · 이름 · 본인 번호)으로 입장하면 내 순위가 보여요</div></div>`}
+        <div class="card rkme"><div class="meta">🚀 오늘의 상승왕 <small>(어제보다 가장 많이 오른 사람)</small></div>${R.personRise.length ? R.personRise.slice(0, 3).map(x => `<div class="big">${esc(x.team)}조 ${esc(x.name)} <small style="color:#1a7f37">▲${x.d}</small></div>`).join('') : '<div class="meta" style="margin-top:6px">하루치 기록이 쌓이면 내일부터 보여요</div>'}</div></div>
+        <h3 style="margin:18px 0 8px">🏛️ 명예의 전당 <small class="meta" style="font-weight:500">지표별 TOP 3</small></h3>
+        <div class="hall">${RK.map(([k, lb]) => { const L = (R.hall || {})[k] || []; return `<div class="card"><div class="meta"><b>${lb}</b></div>${L.length ? L.map(x => `<div class="hrow ${R.me && R.myTeam === x.team && false ? 'mine' : ''}">${x.rank === 1 ? '🥇' : x.rank === 2 ? '🥈' : '🥉'} ${esc(x.team)}조 ${esc(x.name)}</div>`).join('') : '<div class="meta" style="margin-top:6px">아직 없음 — 첫 주인공이 되어 보세요</div>'}</div>`; }).join('')}</div>
+        <p class="cap">※ 대표 상품 기준 · 점수는 가리고 순위만 · 반 전체 개인 순위는 공개하지 않아요 · 12/14~12/15는 블라인드 · 정성 50(반 친구 평가)은 12/16에 더해요</p>`;
+    }
+    view.innerHTML = `${mgrBar()}<div class="lhead"><div><h1 style="font-size:22px">🏆 정량 순위</h1><div class="meta">정량 50점 지표 7개의 순위 · 점수는 가리고 순위만 · 우리 반 안에서만 · 5분마다 갱신${R.at ? ' · ' + esc(R.at.slice(5, 16)) + ' 기준' : ''}</div></div></div>
+      <div class="sec"><h2>조 순위 <small class="meta" style="font-weight:500">${md(R.from)}~${md(R.to)} · 12/15 조별 심사</small></h2>${teamSec}</div>
+      <div class="sec"><h2>개인 순위 <small class="meta" style="font-weight:500">${md(R.from)}~${md(R.pqTo)} · 12/16 개별 심사</small></h2>${perSec}</div>`;
   } catch (e) { if (/입장/.test(e.message)) { logout(['p', 't']); return loginPage('#/rank'); } view.innerHTML = mgrBar() + errBox(e); }
 }
 /* ===== 다른 조 작업 보기 (#/peek) — 심사 요청한 조 작업본만 · 반 입장권으로 보기만 ===== */

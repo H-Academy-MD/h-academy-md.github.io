@@ -145,7 +145,7 @@ function route_(p) {
   if (a === 'presScore') return presScore_(presWho_(p.token), team_(p.team), p.scores, p.memo);
   if (a === 'presOpen') { need_(p.token, 'a'); const t = String(p.team || ''); if (t && MAIN.indexOf(t) < 0) throw new Error('조를 골라 주세요'); setCfg_('PRES_OPEN', t); add_('log', [now_(), t ? '발표 평가 열기' : '발표 평가 닫기', t, '']); return { ok: true, open: t }; }
   if (a === 'presAdmin') { need_(p.token, 'a'); return presAdmin_(); }
-  if (a === 'rankClass') { viewer_(p.token); return rankClass_(); } // 12/8~ 정량 순위(교육생 화면 · 반 안에서만) — 정량 지표 순위만, 발표 평가 점수는 빼고
+  if (a === 'rankClass') { viewer_(p.token); return rankClass_(p.token); } // 12/8~ 정량 순위(교육생 화면 · 반 안에서만) — 정량 지표 순위만, 발표 평가 점수는 빼고
   // 강사 (강사 비밀번호)
   if (a === 'adminLogin') return login_(p.pw, 'ADMIN_PW', 'a');
   if (a === 'adminList') { need_(p.token, 'a'); return { ok: true, rows: adminRows_(), stats: stats_(), persons: personsAll_(), ads: adAll_() }; }
@@ -783,14 +783,41 @@ function personQuant_() {
   ppl.forEach(k => { out[k].quant = Math.round(out[k].quant * 10) / 10; });
   return out;
 }
-function rankClass_() { // 5분 캐시 — 여럿이 한꺼번에 열어도 시트를 한 번만 읽음
-  const C = CacheService.getScriptCache(), hit = C.get('rankClass'); if (hit) return JSON.parse(hit);
+function rankFull_() { // 5분 캐시 — 여럿이 한꺼번에 열어도 시트를 한 번만 읽음 · 계산할 때마다 오늘 순위를 저장(다음 날 '오늘의 상승왕' 비교용)
+  const C = CacheService.getScriptCache(), hit = C.get('rankFull'); if (hit) return JSON.parse(hit);
   const P = presAdmin_(), pq = personQuant_();
-  const out = { ok: true, from: PRES_FROM, to: PRES_TO, pqTo: PQ_TO, at: now_(),
-    teams: P.rows.map(r => ({ team: r.team, quant: r.quant, pts: r.pts })),
-    persons: Object.keys(pq).map(k => { const i = k.indexOf('|'); return { team: k.slice(0, i), name: k.slice(i + 1), quant: pq[k].quant, pts: pq[k].pts }; }) };
-  try { C.put('rankClass', JSON.stringify(out), 300); } catch (e) {}
-  return out;
+  const rk = L => { L.forEach(x => { x.r = 1 + L.filter(y => y.quant > x.quant).length; }); return L; };
+  const today = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
+  const F = { from: PRES_FROM, to: PRES_TO, pqTo: PQ_TO, at: now_(), day: today,
+    teams: rk(P.rows.map(r => ({ id: r.team, team: r.team, quant: r.quant, pts: r.pts }))),
+    persons: rk(Object.keys(pq).map(k => { const i = k.indexOf('|'); return { id: k, team: k.slice(0, i), name: k.slice(i + 1), quant: pq[k].quant, pts: pq[k].pts }; })) };
+  try { const t = {}, pp = {}; F.teams.forEach(x => { t[x.id] = x.r; }); F.persons.forEach(x => { pp[x.id] = x.r; }); PropertiesService.getScriptProperties().setProperty('rankSnap_' + today, JSON.stringify({ t: t, p: pp })); } catch (e) {}
+  try { C.put('rankFull', JSON.stringify(F), 300); } catch (e) {}
+  return F;
+}
+function rankClass_(token) {
+  const k = tok_(token), myTeam = k.indexOf('t:') === 0 ? k.slice(2) : k.indexOf('p:') === 0 ? k.slice(2).split('|')[0] : '', myKey = k.indexOf('p:') === 0 ? k.slice(2) : '';
+  const F = rankFull_(); const y = new Date(); y.setDate(y.getDate() - 1); const yd = Utilities.formatDate(y, 'Asia/Seoul', 'yyyy-MM-dd');
+  let prev = null; try { prev = JSON.parse(PropertiesService.getScriptProperties().getProperty('rankSnap_' + yd) || 'null'); } catch (e) {}
+  return rankShape_(F, myTeam.replace(/[ab]$/, ''), myKey, prev, F.day);
+}
+// 정량 순위 → 교육생에게 보낼 모양(12/7 확정) — 점수 · 수치는 빼고 순위만 · 지표별 1위 · 오늘의 상승왕 · 다음 순위까지 가장 차이 나는 지표 · 개인은 명예의 전당(지표별 TOP 3) + 내 순위(나만) · 막판 블라인드(조 12/13~ · 개인 12/14~)
+function rankShape_(F, myTeam, myKey, prev, today) {
+  const K = ['ctr', 'thumb', 'visit', 'cartRate', 'alarmRate', 'qna', 'ask'];
+  const BT = today >= '2026-12-13', BP = today >= '2026-12-14';
+  const rk = (x, k) => (x.pts[k] && x.pts[k].v > 0) ? x.pts[k].rank : null;
+  const ranks = x => { const o = {}; K.forEach(k => { o[k] = rk(x, k); }); return o; };
+  const gap = (L, x) => { if (!x) return null; const up = L.filter(y => y.r < x.r).sort((a, b) => b.r - a.r)[0]; if (!up) return { top: true }; let best = null, d = 0; K.forEach(k => { const g = ((up.pts[k] || {}).pt || 0) - ((x.pts[k] || {}).pt || 0); if (g > d) { d = g; best = k; } }); return best ? { to: up.r, k: best } : null; };
+  const rise = (L, m) => { if (!m) return []; const R = L.map(x => ({ x: x, d: (m[x.id] || x.r) - x.r })).filter(o => o.d > 0); const mx = R.reduce((a, o) => Math.max(a, o.d), 0); return mx ? R.filter(o => o.d === mx) : []; };
+  const T = F.teams.slice().sort((a, b) => a.r - b.r), P = F.persons;
+  const mt = myTeam ? T.find(x => x.team === myTeam) : null, mp = myKey ? P.find(x => x.id === myKey) : null;
+  const hall = {}; K.forEach(k => { hall[k] = P.filter(x => rk(x, k) && rk(x, k) <= 3).sort((a, b) => rk(a, k) - rk(b, k)).slice(0, 5).map(x => ({ team: x.team, name: x.name, rank: rk(x, k) })); });
+  return { ok: true, at: F.at, from: F.from, to: F.to, pqTo: F.pqTo, blindT: BT, blindP: BP, myTeam: myTeam || '',
+    teams: BT ? null : T.map(x => ({ team: x.team, r: x.r, ranks: ranks(x) })),
+    teamGap: BT || !mt ? null : gap(T, mt), teamRise: BT ? [] : rise(T, prev && prev.t).map(o => ({ team: o.x.team, d: o.d })),
+    hall: BP ? null : hall, nP: P.length,
+    me: BP || !mp ? null : { r: mp.r, ranks: ranks(mp), gap: gap(P, mp), rise: prev && prev.p && prev.p[mp.id] ? prev.p[mp.id] - mp.r : null },
+    personRise: BP ? [] : rise(P, prev && prev.p).map(o => ({ team: o.x.team, name: o.x.name, d: o.d })) };
 }
 function presAdmin_() {
   // 시트가 시각 글자를 날짜 값으로 바꿔 저장하므로 날짜면 한국 시간 yyyy-MM-dd로 맞춰 비교
