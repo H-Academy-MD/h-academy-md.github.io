@@ -300,11 +300,12 @@ function bindOpts(root, d, draw) {
   const a = root.querySelector('#addp'); if (a) a.onchange = e => { cartSel.add = e.target.checked; draw(); };
 }
 // 미리보기 창 — 옵션을 고르면 실제처럼 선택 줄 · 옵션가 · 총 금액이 바뀜(장바구니 · 구매는 막힘)
-function pvOpen(d, tm, site, qna) { // qna = 맨 아래 Q&A 붙임(조 작업본 미리보기 · 다른 조 작업 보기 · 강사 보기)
+function pvOpen(d, tm, site, qna, seo) { // seo = 맨 위에 검색 품질 체크(강사 보기) // qna = 맨 아래 Q&A 붙임(조 작업본 미리보기 · 다른 조 작업 보기 · 강사 보기)
   cartSel = { opt: -1, qty: 1, add: false, wish: false, lines: [] }; ftab = 'story';
   const m = modal(`<div id="pvBox" style="text-align:left;max-height:75vh;overflow:auto"></div><button class="btn btn-line" data-close>닫기</button>`); m.querySelector('.modal').classList.add('wide');
   const box = m.querySelector('#pvBox');
-  const draw = () => { const y = box.scrollTop; box.innerHTML = (site === 'store' ? storeDetail(d, tm, true) : fundDetail(d, tm, true)) + (site === 'fund' && ftab !== 'story' ? '' : relBlock(d.rel, tm !== 'ex')) + (qna ? '<div class="sec qnaBox" id="qna"></div>' : ''); box.scrollTop = y; bindGallery(); if (qna) qnaMount({ team: tm, site }); box.querySelectorAll('.relcard').forEach(a => a.addEventListener('click', () => closeModal()));
+  const seoTop = (() => { if (!seo || site !== 'store') return ''; const L = [['상품명', 'name'], ['브랜드', 'brand'], ['검색 태그', 'tags']].flatMap(([lb, k]) => seoIssues(k, d[k], d).map(m => `<span>· <b>${lb}</b> ${esc(m)}</span>`)); return L.length ? `<div class="seo" style="margin:0 0 14px"><b>검색 품질 체크</b>${L.join('')}</div>` : ''; })();
+  const draw = () => { const y = box.scrollTop; box.innerHTML = seoTop + (site === 'store' ? storeDetail(d, tm, true) : fundDetail(d, tm, true)) + (site === 'fund' && ftab !== 'story' ? '' : relBlock(d.rel, tm !== 'ex')) + (qna ? '<div class="sec qnaBox" id="qna"></div>' : ''); box.scrollTop = y; bindGallery(); if (qna) qnaMount({ team: tm, site }); box.querySelectorAll('.relcard').forEach(a => a.addEventListener('click', () => closeModal()));
     box.querySelectorAll('[data-pt]').forEach(t => t.onclick = e => { e.preventDefault(); ftab = t.dataset.pt; draw(); box.scrollTop = 0; }); // 펀딩랩 탭(스토리 · 리워드 · 정책 · 메이커)
     bindOpts(box, d, draw); };
   draw();
@@ -867,7 +868,7 @@ const NUMK = ['price', 'stock', 'retFee', 'exFee', 'addonPrice', 'goal', 'disc',
 const SEO_PROMO = ['무료배송', '무배', '할인', '세일', '특가', '최저가', '신상품', '신상', '주문폭주', '이벤트', '증정', '사은품', '당일발송', '품절임박', '1+1', '2+1', '초특가', '대박', '인기', '추천', '베스트'];
 const SEO_TAGX = ['무료배송', '무배', '할인', '세일', '특가', '최저가', '이벤트', '증정', '사은품'];
 const seoOn = k => curSite === 'store' && (k === 'name' || k === 'tags' || k === 'brand');
-function seoIssues(k, v) {
+function seoIssues(k, v, src) { // src = 작성본 객체(강사 미리보기) — 없으면 등록 화면 입력 칸
   v = String(v || '').trim(); if (!v) return [];
   const out = [];
   if (k === 'brand') { // 12/7 — 브랜드 칸에 조 번호 · 괄호 메모가 들어가면 태그 · 상품명의 브랜드 체크가 빗나감
@@ -884,7 +885,7 @@ function seoIssues(k, v) {
   } else {
     const tags = v.split(/[,#\n]+/).map(x => x.trim()).filter(Boolean);
     if (tags.length > 10) out.push(`태그 ${tags.length}개 — 최대 10개`);
-    const fv = k2 => { const e = $('#f_' + k2); return e ? e.value : draft[k2]; };
+    const fv = k2 => { if (src) return src[k2]; const e = $('#f_' + k2); return e ? e.value : draft[k2]; };
     const br = String(fv('brand') || '').trim(), br1 = br.split(/\s+/)[0] || '';
     const bad = tags.filter(t => br && (t.includes(br.replace(/\s+/g, '')) || (br1.length >= 2 && t.includes(br1))));
     if (bad.length) out.push(`브랜드 '${bad.join("' · '")}' — 태그가 아니라 브랜드 칸에 입력`);
@@ -1150,7 +1151,7 @@ async function vAdmin(tab = 'review') {
       modal(`<div class="m1">${esc(t)}조 ${esc(n)}의 ${si === 'store' ? 'H-스토어' : 'H-펀딩랩'} 개인 페이지를 내릴까요?</div><div class="m2">H-마켓 '개인 상품' 칸에서 바로 사라져요 · 저장본은 그대로 남아 교육생이 고쳐서 다시 올릴 수 있어요</div><div class="bar" style="justify-content:center;gap:8px"><button class="btn btn-line" data-close style="width:auto">취소</button><button class="btn btn-store" id="moffGo" style="width:auto">내리기</button></div>`);
       $('#moffGo').onclick = async () => { try { await api('adminPersonOff', { token: auth.a, team: t, name: n, site: si }); closeModal(); toast('내렸어요 — 교육생에게 고칠 점을 알려 주세요'); vAdmin(tab); } catch (e) { toast(e.message); } }; });
     $$('[data-mpv]').forEach(b => b.onclick = async () => { const [t, n, s] = b.dataset.mpv.split('|'); try { const { peers } = await api('peers', { token: auth.a, team: t, site: s }); const x = peers.find(y => y.name === n); const d = { ...((x && x.draft) || {}), alarms: 0 }; modal(`<div class="m2" style="margin-bottom:8px">개인 연습 · ${esc(t)}조 ${esc(n)} · 비공개</div><div style="text-align:left;max-height:75vh;overflow:auto">${s === 'store' ? storeDetail(d, t, true) : fundDetail(d, t, true)}</div><button class="btn btn-line" data-close>닫기</button>`).querySelector('.modal').classList.add('wide'); bindGallery(); } catch (e) { toast(e.message); } });
-    $$('[data-pv]').forEach(b => b.onclick = () => { const [t, s] = b.dataset.pv.split('|'); const r = R(t, s); pvOpen({ ...(r.draft || {}), alarms: 0 }, t, s, true); });
+    $$('[data-pv]').forEach(b => b.onclick = () => { const [t, s] = b.dataset.pv.split('|'); const r = R(t, s); pvOpen({ ...(r.draft || {}), alarms: 0 }, t, s, true, true); });
   } catch (e) { if (/입장/.test(e.message)) { sessionStorage.removeItem('tok_a'); return gate('a', () => vAdmin(tab)); } view.innerHTML = errBox(e); }
 }
 
