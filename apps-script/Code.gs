@@ -795,6 +795,14 @@ function rankFull_() { // 5분 캐시 — 여럿이 한꺼번에 열어도 시�
   try { C.put('rankFull', JSON.stringify(F), 300); } catch (e) {}
   return F;
 }
+// 매일 밤 23시대에 그날 순위를 저장(다음 날 '오늘의 상승왕' 비교 기준을 늘 그날 밤으로) — installRankTrigger를 편집기에서 한 번만 실행하면 매일 자동
+function rankSnapNightly() { try { CacheService.getScriptCache().remove('rankFull'); } catch (e) {} rankFull_(); }
+function installRankTrigger() {
+  ScriptApp.getProjectTriggers().forEach(t => { if (t.getHandlerFunction() === 'rankSnapNightly') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('rankSnapNightly').timeBased().everyDays(1).atHour(23).inTimezone('Asia/Seoul').create();
+  rankSnapNightly(); // 설치하면서 오늘 순위도 한 번 저장
+  return '설치 완료 — 매일 밤 23시대에 정량 순위를 저장합니다';
+}
 function rankClass_(token) {
   const k = tok_(token), myTeam = k.indexOf('t:') === 0 ? k.slice(2) : k.indexOf('p:') === 0 ? k.slice(2).split('|')[0] : '', myKey = k.indexOf('p:') === 0 ? k.slice(2) : '';
   const F = rankFull_(); const y = new Date(); y.setDate(y.getDate() - 1); const yd = Utilities.formatDate(y, 'Asia/Seoul', 'yyyy-MM-dd');
