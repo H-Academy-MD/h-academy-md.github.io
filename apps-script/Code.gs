@@ -130,6 +130,7 @@ function route_(p) {
   if (a === 'gList') { const v = viewerAny_(p.token, p.anon); return { ok: true, items: galleryList_(site_(p.site), v.indexOf('f:') < 0) }; }
   if (a === 'gItem') { const v = viewerAny_(p.token, p.anon); const w = gWho_(p); return w.x ? exItem_(w.team, w.name, w.x, v) : galleryItem_(site_(p.site), w.team, w.name, v); }
   if (a === 'gReact') { const w = gWho_(p); return galleryReact_(viewerAny_(p.token, p.anon), w.x ? 'store:' + w.x : site_(p.site), w.team, w.name, p.kind); }
+  if (a === 'gMine') { const v = viewer_(p.token); return { ok: true, scored: sh_('pscore').getDataRange().getValues().slice(1).filter(r => String(r[4]) === v).map(r => ({ site: String(r[3]), pid: pid_(String(r[1]), String(r[2])) })) }; } // 내가 평가한 페이지(12/16 개별 심사 — 전체 평가 진행 현황)
   if (a === 'gScore') { const w = gWho_(p); if (w.x) throw new Error('평가는 대표 상품에만 남겨요'); return galleryScore_(viewer_(p.token), site_(p.site), w.team, w.name, p.scores, p.memo); }
   // 광고 연습(메타 시뮬레이션) — 실제 집행 없음 · 우리 반 피드에서만
   if (a === 'adMine') { const ow = adOwner_(p.token, p.owner); return { ok: true, ads: adMine_(ow), brought: adBrought_(ow), owner: ow, budget: adBudget_(ow), today: today_() }; }
@@ -249,7 +250,7 @@ function peers_(team, site) {
   }
   return out;
 }
-function personsAll_() { const v = sh_('person').getDataRange().getValues(); const st = personStatsAll_(); const qa = qAsked_(); const pq = personQuant_(); const ex = {}; sh_('pextra').getDataRange().getValues().slice(1).forEach(r => { const k = String(r[0]) + '|' + String(r[1]); (ex[k] = ex[k] || []).push({ n: +r[2], title: (parse_(r[3]) || {}).name || '', on: !!r[4] }); }); return v.slice(1).map(r => { const k = String(r[0]) + '|' + String(r[1]); return { pq: pq[k] || null, extras: (ex[k] || []).sort((a, b) => a.n - b.n), asked: qa[k] || { n: 0, pages: 0 }, team: String(r[0]), name: String(r[1]), store: !!r[3], fund: !!r[4], updated: r[5] ? fmtT_(r[5]) : '', gStore: !!r[7], gFund: !!r[8], stats: st[k] || { store: { lv: st._glv.store }, fund: { lv: st._glv.fund } } }; }); }
+function personsAll_() { const v = sh_('person').getDataRange().getValues(); const st = personStatsAll_(); const qa = qAsked_(); const pq = personQuant_(); const ex = {}; sh_('pextra').getDataRange().getValues().slice(1).forEach(r => { const k = String(r[0]) + '|' + String(r[1]); (ex[k] = ex[k] || []).push({ n: +r[2], title: (parse_(r[3]) || {}).name || '', on: !!r[4] }); }); const rated = {}; sh_('pscore').getDataRange().getValues().slice(1).forEach(r => { const k = String(r[4]); rated[k] = (rated[k] || 0) + 1; }); return v.slice(1).map(r => { const k = String(r[0]) + '|' + String(r[1]); return { pq: pq[k] || null, rated: rated[k] || 0, extras: (ex[k] || []).sort((a, b) => a.n - b.n), asked: qa[k] || { n: 0, pages: 0 }, team: String(r[0]), name: String(r[1]), store: !!r[3], fund: !!r[4], updated: r[5] ? fmtT_(r[5]) : '', gStore: !!r[7], gFund: !!r[8], stats: st[k] || { store: { lv: st._glv.store }, fund: { lv: st._glv.fund } } }; }); }
 /* ---------- 개인 추가 상품 ---------- */
 const EX_MAX = 10;
 function exRow_(team, name, n) { const v = sh_('pextra').getDataRange().getValues(); for (let i = 1; i < v.length; i++) if (String(v[i][0]) === team && String(v[i][1]) === name && +v[i][2] === n) return { i: i + 1, v: v[i] }; return null; }
