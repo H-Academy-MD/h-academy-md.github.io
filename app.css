@@ -462,5 +462,5 @@ tr.adtop td{border-top:2px solid var(--line)}
 .relc.on{border-color:#2B5EA7;background:#EEF3FB}.relc input{position:absolute;top:10px;left:10px;width:18px;height:18px}
 .relc img,.relcard img,.relph{width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:8px;background:#EEF2F7;display:block}
 .rt{display:flex;flex-direction:column;gap:2px;line-height:1.35;color:var(--fg,#1F2A37);font-weight:600}.rt small{font-weight:500;color:#2B5EA7;font-size:11.5px}
-.relrow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}@media(max-width:640px){.relrow{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.relrow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}@media(max-width:900px){.relrow{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:640px){.relrow{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .relcard{display:flex;flex-direction:column;gap:8px;padding:10px;text-decoration:none;font-size:14px}.relcard:hover{border-color:#2B5EA7}
