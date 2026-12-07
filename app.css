@@ -465,3 +465,4 @@ tr.adtop td{border-top:2px solid var(--line)}
 .relrow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}@media(max-width:900px){.relrow{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:640px){.relrow{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .relcard{display:flex;flex-direction:column;gap:8px;padding:10px;text-decoration:none;font-size:14px}.relcard:hover{border-color:#2B5EA7}
 .rwx{background:none;border:0;font-size:18px;line-height:1;color:var(--sub);cursor:pointer;padding:0 2px}.rwx:hover{color:var(--fg)}
+.fixnote{margin-top:6px;font-size:13px;line-height:1.5;color:var(--fg);background:#FFF8E1;border-radius:8px;padding:6px 10px;white-space:pre-wrap;max-width:520px}
