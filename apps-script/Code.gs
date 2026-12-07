@@ -129,7 +129,7 @@ function route_(p) {
   // 밖에서 보면 이름 가운데 글자를 가리고 주소는 페이지 번호(pid)로 · 평가(현대 평가표)는 우리 반만
   if (a === 'gList') { const v = viewerAny_(p.token, p.anon); return { ok: true, items: galleryList_(site_(p.site), v.indexOf('f:') < 0) }; }
   if (a === 'gItem') { const v = viewerAny_(p.token, p.anon); const w = gWho_(p); return w.x ? exItem_(w.team, w.name, w.x, v) : galleryItem_(site_(p.site), w.team, w.name, v); }
-  if (a === 'gReact') { const w = gWho_(p); return galleryReact_(viewerAny_(p.token, p.anon), w.x ? 'store:' + w.x : site_(p.site), w.team, w.name, p.kind); }
+  if (a === 'gReact') { const w = gWho_(p); return galleryReact_(viewerAny_(p.token, p.anon), w.x ? 'store:' + w.x : site_(p.site), w.team, w.name, p.kind, p.ch); }
   if (a === 'gMine') { const v = viewer_(p.token); return { ok: true, scored: sh_('pscore').getDataRange().getValues().slice(1).filter(r => String(r[4]) === v).map(r => ({ site: String(r[3]), pid: pid_(String(r[1]), String(r[2])) })) }; } // 내가 평가한 페이지(12/16 개별 심사 — 전체 평가 진행 현황)
   if (a === 'gScore') { const w = gWho_(p); if (w.x) throw new Error('평가는 대표 상품에만 남겨요'); return galleryScore_(viewer_(p.token), site_(p.site), w.team, w.name, p.scores, p.memo); }
   // 광고 연습(메타 시뮬레이션) — 실제 집행 없음 · 우리 반 피드에서만
@@ -352,14 +352,14 @@ function exItem_(team, name, x, viewer) {
   const reacted = sh_('preact').getDataRange().getValues().slice(1).filter(q => String(q[1]) === team && String(q[2]) === name && q[3] === 'store:' + x && String(q[5]) === viewer).map(q => String(q[4]));
   return { ok: true, pid: pid_(team, name) + x, extra: +x.slice(1), team: team, name: inClass ? name : maskName_(name), inClass: inClass, item: d, self: viewer === team + '|' + name, stats: { visit: t.visit || 0, cart: t.cart || 0, alarm: 0, like: t.like || 0, avg: 0, n: 0 }, mine: null, reacted: reacted };
 }
-function galleryReact_(viewer, site, team, name, kind) {
+function galleryReact_(viewer, site, team, name, kind, ch) {
   if (['visit', 'click', 'cart', 'alarm', 'like', 'unlike'].indexOf(kind) < 0) throw new Error('알 수 없는 반응');
   if (viewer === team + '|' + name) return { ok: true, self: true }; // 내 페이지는 세지 않음
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     if (kind === 'unlike') { const v = sh_('preact').getDataRange().getValues(); for (let j = v.length - 1; j >= 1; j--) if (String(v[j][1]) === team && String(v[j][2]) === name && v[j][3] === site && String(v[j][4]) === 'like' && String(v[j][5]) === viewer) sh_('preact').deleteRow(j + 1); return { ok: true }; }
     if (kind !== 'visit') { const v = sh_('preact').getDataRange().getValues(); for (let j = 1; j < v.length; j++) if (String(v[j][1]) === team && String(v[j][2]) === name && v[j][3] === site && String(v[j][4]) === kind && String(v[j][5]) === viewer) return { ok: true, dup: true }; }
-    add_('preact', [now_(), team, name, site, kind, viewer]);
+    add_('preact', kind === 'visit' && ch === 'rel' ? [now_(), team, name, site, kind, viewer, 'rel'] : [now_(), team, name, site, kind, viewer]); // 'rel' = 연계 카드('함께 보면 좋은 상품')로 들어온 방문(12/7~)
     return { ok: true };
   } finally { lock.releaseLock(); }
 }
@@ -764,16 +764,18 @@ const PQ_TO = '2026-12-15';
 function personQuant_() {
   const inR = t => { const d = day_(t); return d >= PRES_FROM && d <= PQ_TO; };
   const ppl = sh_('person').getDataRange().getValues().slice(1).map(r => String(r[0]) + '|' + String(r[1]));
-  const q = {}; ppl.forEach(k => { q[k] = { sv: 0, fv: 0, sc: 0, fc: 0, cart: 0, alarm: 0, imp: 0, click: 0, qn: 0, qa: 0 }; }); const lv = { store: 0, fund: 0 };
+  const q = {}; ppl.forEach(k => { q[k] = { sv: 0, fv: 0, rv: 0, sc: 0, fc: 0, cart: 0, alarm: 0, imp: 0, click: 0, qn: 0, qa: 0 }; }); const lv = { store: 0, fund: 0 };
+  // 연계 방문 보정(12/7 사용자 확정) — 조원이 많을수록 연계 카드가 많아 유리하므로 연계 방문 × (반 평균 조원 수 ÷ 우리 조원 수)
+  const tsz = {}; ppl.forEach(k => { const t = k.split('|')[0].replace(/[ab]$/, ''); tsz[t] = (tsz[t] || 0) + 1; }); const nT = Object.keys(tsz).length; const avgSz = nT ? ppl.length / nT : 1; const relW = k => { const z = tsz[k.split('|')[0].replace(/[ab]$/, '')] || 1; return avgSz / z; };
   sh_('preact').getDataRange().getValues().slice(1).forEach(r => { if ((r[3] !== 'store' && r[3] !== 'fund') || !inR(r[0])) return; const o = q[String(r[1]) + '|' + String(r[2])]; if (!o) return; const kd = String(r[4]), st = r[3] === 'store';
-    if (kd === 'visit') o[st ? 'sv' : 'fv']++; else if (kd === 'click') o[st ? 'sc' : 'fc']++; else if (kd === 'cart' && st) o.cart++; else if (kd === 'alarm' && !st) o.alarm++; });
+    if (kd === 'visit') { o[st ? 'sv' : 'fv']++; if (String(r[6] || '') === 'rel') o.rv++; } else if (kd === 'click') o[st ? 'sc' : 'fc']++; else if (kd === 'cart' && st) o.cart++; else if (kd === 'alarm' && !st) o.alarm++; });
   sh_('lview').getDataRange().getValues().slice(1).forEach(r => { if (!inR(r[0])) return; if (r[1] === 'g:store') lv.store++; else if (r[1] === 'g:fund') lv.fund++; });
   const own = {}; adRows_().forEach(r => { const o = String(r[2]); if (o.indexOf('|') >= 0 && !(+(parse_(r[16]) || {}).x)) own[String(r[0])] = o; }); // 대표 상품 광고만
   sh_('adlog').getDataRange().getValues().slice(1).forEach(r => { if (!inR(r[0])) return; const o = q[own[String(r[1])]]; if (!o) return; if (r[2] === 'imp') o.imp++; else if (r[2] === 'click') o.click++; });
   qRows_().forEach(r => { if (r.del || r.target.indexOf('p:') !== 0 || r.target.indexOf('#') >= 0 || !inR(r.at)) return; const o = q[r.target.slice(2)]; if (!o) return; o.qn++; if (r.answer && in24_(r.at, r.aat)) o.qa++; });
   const ask = {}; qRows_().forEach(r => { if (r.del || !q[r.who] || day_(r.at) > PQ_TO) return; (ask[r.who] = ask[r.who] || {})[r.target + '/' + r.site] = 1; }); // 질문 수 = 내가 질문한 서로 다른 상품 수(12/15까지 · 지금부터 셈)
   const L = lv.store + lv.fund;
-  const metric = { ask: k => Object.keys(ask[k] || {}).length, qna: k => q[k].qn ? q[k].qa / q[k].qn : 0, visit: k => q[k].sv + q[k].fv, thumb: k => L ? (q[k].sc + q[k].fc) / L : 0, cartRate: k => q[k].sv ? q[k].cart / q[k].sv : 0, alarmRate: k => q[k].fv ? q[k].alarm / q[k].fv : 0, ctr: k => q[k].imp ? q[k].click / q[k].imp : 0 };
+  const metric = { ask: k => Object.keys(ask[k] || {}).length, qna: k => q[k].qn ? q[k].qa / q[k].qn : 0, visit: k => Math.round((q[k].sv + q[k].fv - q[k].rv + q[k].rv * relW(k)) * 10) / 10, thumb: k => L ? (q[k].sc + q[k].fc) / L : 0, cartRate: k => q[k].sv ? q[k].cart / q[k].sv : 0, alarmRate: k => q[k].fv ? q[k].alarm / q[k].fv : 0, ctr: k => q[k].imp ? q[k].click / q[k].imp : 0 };
   const N = ppl.length, out = {};
   ppl.forEach(k => { out[k] = { raw: q[k], pts: {}, quant: 0 }; });
   Object.keys(metric).forEach(m => { ppl.forEach(k => { const v = metric[m](k); const rank = 1 + ppl.filter(u => metric[m](u) > v).length; const pt = v > 0 ? Math.round(PW_P[m] * (N - rank + 1) / N * 10) / 10 : 0; out[k].pts[m] = { v: v, rank: rank, pt: pt }; out[k].quant += pt; }); });
@@ -787,8 +789,8 @@ function presAdmin_() {
   const q = {}; MAIN.forEach(t => { q[t] = { visit: 0, sv: 0, fv: 0, cart: 0, alarm: 0, imp: 0, click: 0, lc: 0 }; }); let lv = 0;
   const bump = (t, k) => { t = base(t); if (q[t]) q[t][k]++; };
   // 상세 방문 경로(12/7~) — list = H-마켓 목록 카드 · feed = H-피드 광고 · insta · bio = 인스타 · kakao = 카톡 · 지인 · ad = 메타 광고(연습) 링크 · 직접 = 주소 · 즐겨찾기 등
-  const RT = { list: 'list', feed: 'feed', insta: 'insta', bio: 'insta', kakao: 'kakao', ad: 'ad', '직접': 'direct' };
-  MAIN.forEach(t => { q[t].route = { list: 0, feed: 0, insta: 0, kakao: 0, ad: 0, direct: 0, etc: 0 }; });
+  const RT = { list: 'list', feed: 'feed', insta: 'insta', bio: 'insta', kakao: 'kakao', ad: 'ad', rel: 'rel', '직접': 'direct' }; // rel = 연계 카드(함께 보면 좋은 상품)
+  MAIN.forEach(t => { q[t].route = { list: 0, feed: 0, insta: 0, kakao: 0, ad: 0, rel: 0, direct: 0, etc: 0 }; });
   sh_('visit').getDataRange().getValues().slice(1).forEach(r => { if (!inRange(r[0])) return; bump(r[1], 'visit'); bump(r[1], r[2] === 'fund' ? 'fv' : 'sv'); const t = base(r[1]); if (q[t]) q[t].route[RT[String(r[3] || '직접')] || 'etc']++; });
   sh_('cart').getDataRange().getValues().slice(1).forEach(r => { if (inRange(r[0])) bump(r[1], 'cart'); });
   sh_('alarm').getDataRange().getValues().slice(1).forEach(r => { if (inRange(r[0])) bump(r[1], 'alarm'); });
@@ -802,7 +804,7 @@ function presAdmin_() {
   const mem = {}; MAIN.forEach(t => { mem[t] = 0; q[t].ask = 0; }); const ppl = {}; sh_('person').getDataRange().getValues().slice(1).forEach(r => { const t = base(r[0]); if (mem[t] === undefined) return; mem[t]++; ppl[String(r[0]) + '|' + String(r[1])] = t; });
   const ask = {}; qRows_().forEach(r => { if (r.del || !ppl[r.who] || day_(r.at) > PRES_TO) return; (ask[r.who] = ask[r.who] || {})[r.target + '/' + r.site] = 1; });
   Object.keys(ask).forEach(k => { q[ppl[k]].ask += Object.keys(ask[k]).length; }); MAIN.forEach(t => { q[t].mem = mem[t]; q[t].askSum = q[t].ask; q[t].ask = mem[t] ? Math.round(q[t].ask / mem[t] * 10) / 10 : 0; });
-  const metric = { ask: t => q[t].ask, qna: t => q[t].qn ? q[t].qa / q[t].qn : 0, visit: t => q[t].visit, thumb: t => lv ? q[t].lc / lv : 0, cartRate: t => q[t].sv ? q[t].cart / q[t].sv : 0, alarmRate: t => q[t].fv ? q[t].alarm / q[t].fv : 0, ctr: t => q[t].imp ? q[t].click / q[t].imp : 0 };
+  const metric = { ask: t => q[t].ask, qna: t => q[t].qn ? q[t].qa / q[t].qn : 0, visit: t => q[t].mem ? Math.round(q[t].visit / q[t].mem * 10) / 10 : 0, thumb: t => lv ? q[t].lc / lv : 0, cartRate: t => q[t].sv ? q[t].cart / q[t].sv : 0, alarmRate: t => q[t].fv ? q[t].alarm / q[t].fv : 0, ctr: t => q[t].imp ? q[t].click / q[t].imp : 0 };
   const pts = {}; MAIN.forEach(t => { pts[t] = {}; });
   Object.keys(metric).forEach(k => { MAIN.forEach(t => { const v = metric[k](t); const rank = 1 + MAIN.filter(u => metric[k](u) > v).length; pts[t][k] = { v: v, rank: rank, pt: v > 0 ? Math.round(PW_T[k] * (MAIN.length - rank + 1) / MAIN.length * 10) / 10 : 0 }; }); });
   const ev = sh_('pres').getDataRange().getValues().slice(1);
