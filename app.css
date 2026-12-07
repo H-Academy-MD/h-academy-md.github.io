@@ -472,3 +472,4 @@ tr.adtop td{border-top:2px solid var(--line)}
 .rkme{padding:14px 16px}.rkme .big{font-size:22px;font-weight:800;margin:4px 0}.crown{color:#B7791F}
 .hall{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}.hall .card{padding:12px 14px}.hrow{margin-top:6px;font-size:14px}
 .blindc{padding:22px 18px;text-align:center;background:#FFF8E1;border-color:#F3D27A}
+.rsl{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-top:1px dashed var(--line);font-size:13.5px}.rsl:first-of-type{border-top:0}
