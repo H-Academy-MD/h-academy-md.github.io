@@ -304,7 +304,7 @@ function pvOpen(d, tm, site, qna) { // qna = 맨 아래 Q&A 붙임(조 작업본
   cartSel = { opt: -1, qty: 1, add: false, wish: false, lines: [] }; ftab = 'story';
   const m = modal(`<div id="pvBox" style="text-align:left;max-height:75vh;overflow:auto"></div><button class="btn btn-line" data-close>닫기</button>`); m.querySelector('.modal').classList.add('wide');
   const box = m.querySelector('#pvBox');
-  const draw = () => { const y = box.scrollTop; box.innerHTML = (site === 'store' ? storeDetail(d, tm, true) : fundDetail(d, tm, true)) + relBlock(d.rel, tm !== 'ex') + (qna ? '<div class="sec qnaBox" id="qna"></div>' : ''); box.scrollTop = y; bindGallery(); if (qna) qnaMount({ team: tm, site }); box.querySelectorAll('.relcard').forEach(a => a.addEventListener('click', () => closeModal()));
+  const draw = () => { const y = box.scrollTop; box.innerHTML = (site === 'store' ? storeDetail(d, tm, true) : fundDetail(d, tm, true)) + (site === 'fund' && ftab !== 'story' ? '' : relBlock(d.rel, tm !== 'ex')) + (qna ? '<div class="sec qnaBox" id="qna"></div>' : ''); box.scrollTop = y; bindGallery(); if (qna) qnaMount({ team: tm, site }); box.querySelectorAll('.relcard').forEach(a => a.addEventListener('click', () => closeModal()));
     box.querySelectorAll('[data-pt]').forEach(t => t.onclick = e => { e.preventDefault(); ftab = t.dataset.pt; draw(); box.scrollTop = 0; }); // 펀딩랩 탭(스토리 · 리워드 · 정책 · 메이커)
     bindOpts(box, d, draw); };
   draw();
@@ -385,7 +385,7 @@ async function vItem(site, team) {
     }
     logVisit(team, site);
     const draw = () => {
-      view.innerHTML = (site === 'store' ? storeDetail(item, team) : fundDetail(item, team)) + relBlock(item.rel)
+      view.innerHTML = (site === 'store' ? storeDetail(item, team) : fundDetail(item, team)) + (site === 'fund' && ftab !== 'story' ? '' : relBlock(item.rel))
         + (team === 'ex' ? '' : `<div class="sec qnaBox" id="qna"></div>` + cheerBox(site, '예비 MD ' + team + '조가 함께 기획한 ' + (site === 'store' ? '상품이에요.' : '프로젝트예요.')))
         + `<div class="fixbar" id="fixbar" aria-hidden="true"><div class="wrap">${site === 'store' ? storeBtns(item) : fundBtns(team, item)}</div></div>`;
       bindItem(site, team, item, draw);
@@ -664,7 +664,7 @@ async function vGalItem(site, a, b) {
     const draw = () => {
       view.innerHTML = bar + `<div class="pbanner"><span class="pill p-me">🌱 개인 실습</span><a href="#/gallery/${site}">← 개인 ${st ? '상품' : '프로젝트'} 목록</a><div class="pb1"><b>${esc(team)}조 ${esc(name)}</b>${ga(name)} 혼자 기획한 ${r.extra ? '추가 상품이에요' : '1인 1페이지예요'} ✨</div><div class="pb2">마음에 들면 ${st ? '🛒 장바구니로' : '🔔 알림 신청으로'} 응원해 주세요! · 조별 ${st ? '상품과' : '프로젝트와'} 별개 · 실제 판매 없음</div></div>`
         + (st ? storeDetail(item, team, false, true) : fundDetail(item, team))
-        + relBlock(item.rel)
+        + (!st && ftab !== 'story' ? '' : relBlock(item.rel))
         + `<div class="sec qnaBox" id="qna"></div><div class="sec">${scoreBox()}</div>`
         + `<div class="fixbar" id="fixbar" aria-hidden="true"><div class="wrap">${st ? storeBtns(item) : fundBtns(team, item)}</div></div>`;
       bindItem(site, team, item, draw); watchFix(); qnaMount({ pid, site });
@@ -1234,7 +1234,7 @@ async function vLanding(id) {
     const item = { ...r.item, alarms: r.alarms, likes: r.likes || 0, _liked: (r.reacted || []).includes('like') };
     const draw = () => {
       view.innerHTML = (site === 'store' ? storeBar() : fundBar()) + `<div class="pbanner"><span class="pill p-me">📣 광고 보고 오셨네요!</span><a href="#/feed">← H-피드로</a><div class="pb1"><b>${esc(team)}조 ${esc(r.name)}</b>${ga(r.name)} 혼자 기획한 연습 ${site === 'store' ? '상품' : '프로젝트'}이에요 ✨</div><div class="pb2">마음에 들면 ${site === 'store' ? '🛒 장바구니로' : '🔔 알림 신청으로'} 응원해 주세요! · 실제 판매 · 결제 없음</div></div>`
-        + (site === 'store' ? storeDetail(item, team, false, true) : fundDetail(item, team)) + relBlock(item.rel)
+        + (site === 'store' ? storeDetail(item, team, false, true) : fundDetail(item, team)) + (site === 'fund' && ftab !== 'story' ? '' : relBlock(item.rel))
         + (r.self ? '' : cheerBox(site, `${team}조 ${r.name}${ga(r.name)} 혼자 기획한 연습 ${site === 'store' ? '상품이에요.' : '프로젝트예요.'}`))
         + `<div class="fixbar" id="fixbar" aria-hidden="true"><div class="wrap">${site === 'store' ? storeBtns(item) : fundBtns(team, item)}</div></div>`;
       bindItem(site, team, item, draw); watchFix();
