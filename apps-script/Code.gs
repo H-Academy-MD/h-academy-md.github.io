@@ -145,6 +145,7 @@ function route_(p) {
   if (a === 'presScore') return presScore_(presWho_(p.token), team_(p.team), p.scores, p.memo);
   if (a === 'presOpen') { need_(p.token, 'a'); const t = String(p.team || ''); if (t && MAIN.indexOf(t) < 0) throw new Error('조를 골라 주세요'); setCfg_('PRES_OPEN', t); add_('log', [now_(), t ? '발표 평가 열기' : '발표 평가 닫기', t, '']); return { ok: true, open: t }; }
   if (a === 'presAdmin') { need_(p.token, 'a'); return presAdmin_(); }
+  if (a === 'rankClass') { viewer_(p.token); return rankClass_(); } // 12/8~ 정량 순위(교육생 화면 · 반 안에서만) — 정량 지표 순위만, 발표 평가 점수는 빼고
   // 강사 (강사 비밀번호)
   if (a === 'adminLogin') return login_(p.pw, 'ADMIN_PW', 'a');
   if (a === 'adminList') { need_(p.token, 'a'); return { ok: true, rows: adminRows_(), stats: stats_(), persons: personsAll_(), ads: adAll_() }; }
@@ -780,6 +781,15 @@ function personQuant_() {
   ppl.forEach(k => { out[k] = { raw: q[k], pts: {}, quant: 0 }; });
   Object.keys(metric).forEach(m => { ppl.forEach(k => { const v = metric[m](k); const rank = 1 + ppl.filter(u => metric[m](u) > v).length; const pt = v > 0 ? Math.round(PW_P[m] * (N - rank + 1) / N * 10) / 10 : 0; out[k].pts[m] = { v: v, rank: rank, pt: pt }; out[k].quant += pt; }); });
   ppl.forEach(k => { out[k].quant = Math.round(out[k].quant * 10) / 10; });
+  return out;
+}
+function rankClass_() { // 5분 캐시 — 여럿이 한꺼번에 열어도 시트를 한 번만 읽음
+  const C = CacheService.getScriptCache(), hit = C.get('rankClass'); if (hit) return JSON.parse(hit);
+  const P = presAdmin_(), pq = personQuant_();
+  const out = { ok: true, from: PRES_FROM, to: PRES_TO, pqTo: PQ_TO, at: now_(),
+    teams: P.rows.map(r => ({ team: r.team, quant: r.quant, pts: r.pts })),
+    persons: Object.keys(pq).map(k => { const i = k.indexOf('|'); return { team: k.slice(0, i), name: k.slice(i + 1), quant: pq[k].quant, pts: pq[k].pts }; }) };
+  try { C.put('rankClass', JSON.stringify(out), 300); } catch (e) {}
   return out;
 }
 function presAdmin_() {
