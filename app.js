@@ -292,7 +292,7 @@ function pvOpen(d, tm, site, qna) { // qna = 맨 아래 Q&A 붙임(조 작업본
   cartSel = { opt: -1, qty: 1, add: false, wish: false }; ftab = 'story';
   const m = modal(`<div id="pvBox" style="text-align:left;max-height:75vh;overflow:auto"></div><button class="btn btn-line" data-close>닫기</button>`); m.querySelector('.modal').classList.add('wide');
   const box = m.querySelector('#pvBox');
-  const draw = () => { const y = box.scrollTop; box.innerHTML = (site === 'store' ? storeDetail(d, tm, true) : fundDetail(d, tm, true)) + relBlock(d.rel) + (qna ? '<div class="sec qnaBox" id="qna"></div>' : ''); box.scrollTop = y; bindGallery(); if (qna) qnaMount({ team: tm, site }); box.querySelectorAll('.relcard').forEach(a => a.addEventListener('click', () => closeModal()));
+  const draw = () => { const y = box.scrollTop; box.innerHTML = (site === 'store' ? storeDetail(d, tm, true) : fundDetail(d, tm, true)) + relBlock(d.rel, tm !== 'ex') + (qna ? '<div class="sec qnaBox" id="qna"></div>' : ''); box.scrollTop = y; bindGallery(); if (qna) qnaMount({ team: tm, site }); box.querySelectorAll('.relcard').forEach(a => a.addEventListener('click', () => closeModal()));
     box.querySelectorAll('[data-pt]').forEach(t => t.onclick = e => { e.preventDefault(); ftab = t.dataset.pt; draw(); box.scrollTop = 0; }); // 펀딩랩 탭(스토리 · 리워드 · 정책 · 메이커)
     const o = box.querySelector('#opt'); if (o) o.onchange = e => { cartSel.opt = +e.target.value; cartSel.qty = 1; draw(); };
     box.querySelectorAll('.optc').forEach(el => el.onchange = () => { const j = +el.dataset.j; const P = (cartSel.parts || []).slice(0, j); P[j] = el.value; cartSel.parts = P; const n = (d.optNames || []).filter(Boolean).length; cartSel.opt = P.length === n && P.every(Boolean) ? (d.options || []).findIndex(x => x.parts.every((p, q) => p === P[q])) : -1; draw(); }); };
@@ -1026,7 +1026,7 @@ async function relMount(site, xk, meI, tm) { // tm = 조 작업 화면(조 상�
     if ($('#relBox')) paint();
   }
 }
-const relBlock = rel => !rel || !(rel.items || []).length ? '' : `<div class="sec relbox"><h2>${esc(rel.msg || '이것도 함께 보세요 👀')}</h2><div class="relrow">${rel.items.map(x => `<a class="card relcard" href="${esc(/^#\//.test(x.href) ? x.href : '#/')}">${x.thumb ? img(x.thumb, x.title) : '<span class="relph"></span>'}<span class="rt"><small>${esc(x.tag || '')}</small>${esc(x.title || '')}</span></a>`).join('')}</div></div>`;
+const relBlock = (rel, pv) => !rel || !(rel.items || []).length ? (pv ? `<div class="sec relbox"><h2>이것도 함께 보세요 👀</h2><div class="qempty">🔗 아직 고른 상품이 없어요 · 등록 화면 맨 아래 '함께 보면 좋은 상품'에서 4개까지 골라 주세요(미리보기에만 보이는 안내)</div></div>` : '') : `<div class="sec relbox"><h2>${esc(rel.msg || '이것도 함께 보세요 👀')}</h2><div class="relrow">${rel.items.map(x => `<a class="card relcard" href="${esc(/^#\//.test(x.href) ? x.href : '#/')}">${x.thumb ? img(x.thumb, x.title) : '<span class="relph"></span>'}<span class="rt"><small>${esc(x.tag || '')}</small>${esc(x.title || '')}</span></a>`).join('')}</div></div>`;
 async function vStudio(site, ext, me) {
   meMode = !!me; relCand = null;
   if (me ? !auth.p : !tokT()) return loginPage();
