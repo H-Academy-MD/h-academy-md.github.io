@@ -292,7 +292,7 @@ function pvOpen(d, tm, site, qna) { // qna = 맨 아래 Q&A 붙임(조 작업본
   cartSel = { opt: -1, qty: 1, add: false, wish: false }; ftab = 'story';
   const m = modal(`<div id="pvBox" style="text-align:left;max-height:75vh;overflow:auto"></div><button class="btn btn-line" data-close>닫기</button>`); m.querySelector('.modal').classList.add('wide');
   const box = m.querySelector('#pvBox');
-  const draw = () => { const y = box.scrollTop; box.innerHTML = (site === 'store' ? storeDetail(d, tm, true) : fundDetail(d, tm, true)) + (qna ? '<div class="sec qnaBox" id="qna"></div>' : ''); box.scrollTop = y; bindGallery(); if (qna) qnaMount({ team: tm, site });
+  const draw = () => { const y = box.scrollTop; box.innerHTML = (site === 'store' ? storeDetail(d, tm, true) : fundDetail(d, tm, true)) + relBlock(d.rel) + (qna ? '<div class="sec qnaBox" id="qna"></div>' : ''); box.scrollTop = y; bindGallery(); if (qna) qnaMount({ team: tm, site }); box.querySelectorAll('.relcard').forEach(a => a.addEventListener('click', () => closeModal()));
     box.querySelectorAll('[data-pt]').forEach(t => t.onclick = e => { e.preventDefault(); ftab = t.dataset.pt; draw(); box.scrollTop = 0; }); // 펀딩랩 탭(스토리 · 리워드 · 정책 · 메이커)
     const o = box.querySelector('#opt'); if (o) o.onchange = e => { cartSel.opt = +e.target.value; cartSel.qty = 1; draw(); };
     box.querySelectorAll('.optc').forEach(el => el.onchange = () => { const j = +el.dataset.j; const P = (cartSel.parts || []).slice(0, j); P[j] = el.value; cartSel.parts = P; const n = (d.optNames || []).filter(Boolean).length; cartSel.opt = P.length === n && P.every(Boolean) ? (d.options || []).findIndex(x => x.parts.every((p, q) => p === P[q])) : -1; draw(); }); };
