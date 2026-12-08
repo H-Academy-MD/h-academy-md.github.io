@@ -102,7 +102,7 @@ function route_(p) {
   // 강사 — 개인 페이지 내리기만(올리기 · 고치기는 교육생 본인만)
   if (a === 'adminPersonOff') { need_(p.token, 'a'); const team = team_(p.team), name = pname_(p.name), site = site_(p.site); const i = personRow_(team, name); if (!i) throw new Error('없는 교육생입니다'); sh_('person').getRange(i, site === 'store' ? 8 : 9).setValue(''); add_('log', [now_(), '강사가 개인 갤러리 내림', team, name + ' ' + site]); return { ok: true }; }
   // 상품 Q&A — 우리 반 안에서만(묻기 · 보기) · 답변은 그 조(개인 페이지는 본인) · 강사는 지우기
-  if (a === 'qnaList') return qnaList_(p.token, qTarget_(p), site_(p.site));
+  if (a === 'qnaList') return (p.token && tok_(p.token)) ? qnaList_(p.token, qTarget_(p), site_(p.site)) : qnaPublic_(qTarget_(p), site_(p.site)); // 12/8 — 입장 안 한 손님은 읽기만(이름 가림 · 비밀글 숨김)
   if (a === 'qnaAsk') return qnaAsk_(p.token, qTarget_(p), site_(p.site), p.text, !!p.secret);
   if (a === 'qnaAnswer') return qnaAnswer_(p.token, String(p.id || ''), p.text);
   if (a === 'qnaDel') { need_(p.token, 'a'); return qnaSet_(String(p.id || ''), 11, 'Y'); }
@@ -561,6 +561,11 @@ function qnaList_(token, target, site) {
   const viewer = viewer_(token); const own = qOwner_(token, target);
   const L = qRows_().filter(r => r.target === target && r.site === site && !r.del).map(r => { const can = !r.secret || own || r.who === viewer; return { id: r.id, at: fmtT_(r.at), who: r.who, secret: r.secret, q: can ? r.q : '', answer: can ? r.answer : (r.answer ? '·' : ''), aat: fmtT_(r.aat), mine: r.who === viewer, hidden: !can }; }).reverse();
   return { ok: true, items: L, canAnswer: own, canAsk: !qSelf_(viewer, target) && viewer !== '강사', admin: tok_(token) === 'a' };
+}
+function qMask_(w) { w = String(w || ''); if (w.indexOf('|') > 0) { const i = w.indexOf('|'), n = w.slice(i + 1); return w.slice(0, i) + '|' + n.slice(0, 1) + '*'.repeat(Math.max(1, n.length - 1)); } return /조$/.test(w) ? w : '고객'; }
+function qnaPublic_(target, site) {
+  const L = qRows_().filter(r => r.target === target && r.site === site && !r.del).map(r => ({ id: r.id, at: fmtT_(r.at), who: qMask_(r.who), secret: r.secret, q: r.secret ? '' : r.q, answer: r.secret ? (r.answer ? '·' : '') : r.answer, aat: fmtT_(r.aat), mine: false, hidden: r.secret })).reverse();
+  return { ok: true, items: L, canAnswer: false, canAsk: false, admin: false, pub: true };
 }
 function qnaAsk_(token, target, site, text, secret) {
   const viewer = viewer_(token); if (viewer === '강사') throw new Error('강사는 지우기만 할 수 있어요');
