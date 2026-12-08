@@ -174,11 +174,8 @@ async function api(action, params = {}) {
   }
   if (!j) throw last || new Error('처리하지 못했습니다');
   if (!j.ok) throw new Error(j.error || '처리하지 못했습니다');
-  // 예시(하루온)는 시트에 공개본이 없어도 늘 보이게 — 시트에서 공개하면 그쪽이 우선
-  if (action === 'list' && !j.items.some(i => i.team === 'ex')) {
-    const x = params.site === 'store' ? EX_STORE : EX_FUND;
-    j.items.push({ team: 'ex', title: params.site === 'store' ? x.name : x.title, brand: x.brand || x.maker, price: +x.price || 0, thumb: x.thumb, cat: x.catShort, alarms: 0, carts: 0 });
-  }
+  // 예시(하루온)는 12/8부터 목록에 노출하지 않음(교육생 상품만) — 예시 상세(#/store/ex · #/fund/ex) 링크는 그대로 열림
+  if (action === 'list' && Array.isArray(j.items)) j.items = j.items.filter(i => i.team !== 'ex');
   if (action === 'item' && params.team === 'ex' && !j.item) {
     j.item = { ...(params.site === 'store' ? EX_STORE : EX_FUND), team: 'ex', alarms: 0 };
   }
@@ -250,7 +247,7 @@ async function vList(site) {
       ${st ? `<div class="big num" style="font-size:18px">${won(it.price)}</div>${it.carts !== undefined && it.team !== 'ex' ? `<div class="meta num">장바구니 <b style="color:var(--store)">${it.carts}</b>${it.likes !== undefined ? ` · <span class="lkm">♥ ${it.likes}</span>` : ''}</div>` : ''}` : `<div class="meta num"><b style="color:var(--fund)">${it.alarms}명</b> 알림 신청${it.likes !== undefined && it.team !== 'ex' ? ` · <span class="lkm">♥ ${it.likes}</span>` : ''}</div>`}</div></a>`;
     const emptyT = C.TEAMS.filter(t => !items.some(i => i.team === t.t));
     const emptyH = t => `<div class="empty">${esc(t.t)}조 · ${esc(t.n)}<br>${st ? '12/8' : '12/9'} 공개 예정 · 곧 만나요 ⏳</div>`;
-    const exIt = items.filter(it => it.team === 'ex');
+    const exIt = []; // 예시(하루온)는 12/8부터 목록에 노출하지 않음
     const all = pop
       ? ranked.map(card).join('') + emptyT.map(emptyH).join('') + exIt.map(card).join('')
       : ranked.map(it => [order(it.team), card(it)]).concat(emptyT.map(t => [order(t.t), emptyH(t)])).sort((x, y) => x[0] - y[0]).map(x => x[1]).concat(exIt.map(card)).join(''); // 예시(하루온)는 늘 맨 뒤(12/8)
