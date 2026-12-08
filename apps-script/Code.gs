@@ -887,7 +887,7 @@ function clip_(s, n) { return String(s || '').replace(/[\r\n\t]/g, ' ').slice(0,
 function team_(t) { t = String(t || ''); if (TEAMS.indexOf(t) < 0) throw new Error('조 번호가 맞지 않습니다'); return t; }
 function isExtra_(t) { return /^[1-9][ab]$/.test(String(t)); }
 function ts_(t, s) { t = team_(t); if (isExtra_(t) && s !== 'store') throw new Error('추가 상품은 H-스토어만 올립니다'); return t; }
-function order_(t) { t = String(t); return t === 'ex' ? -1 : parseInt(t, 10) * 10 + (t.slice(-1) === 'a' ? 1 : t.slice(-1) === 'b' ? 2 : 0); }
+function order_(t) { t = String(t); return t === 'ex' ? 9999 : parseInt(t, 10) * 10 + (t.slice(-1) === 'a' ? 1 : t.slice(-1) === 'b' ? 2 : 0); }
 function peek_(team) { const v = rows_(); for (let i = 1; i < v.length; i++) if (String(v[i][0]) === team && v[i][1] === 'store') return v[i]; return null; }
 function site_(s) { if (s !== 'store' && s !== 'fund') throw new Error('사이트 이름이 맞지 않습니다'); return s; }
 function ch_(c) { c = String(c || '').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 20); return c || '직접'; }

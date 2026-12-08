@@ -15,7 +15,7 @@ const isExtra = t => /^[1-9][ab]$/.test(String(t || ''));
 const baseTeam = t => String(t || '').replace(/[ab]$/, '');
 const teamInfo = t => t === 'ex' ? { t: 'ex', n: '하루온 텀블러', c: '리빙' } : C.TEAMS.find(x => x.t === baseTeam(t));
 const teamLabel = t => t === 'ex' ? '예시' : isExtra(t) ? baseTeam(t) + '조 · 추가 ' + (t.slice(-1) === 'a' ? 1 : 2) : t + '조';
-const order = t => t === 'ex' ? -1 : parseInt(t, 10) * 10 + (t.slice(-1) === 'a' ? 1 : t.slice(-1) === 'b' ? 2 : 0);
+const order = t => t === 'ex' ? 9999 : parseInt(t, 10) * 10 + (t.slice(-1) === 'a' ? 1 : t.slice(-1) === 'b' ? 2 : 0);
 // 연습 일정은 9개 조 공통(실제 와디즈는 오픈 예약 뒤 '일정' 메뉴에서 정함)
 const PRAC = { from: '2026-12-09', to: '2026-12-15', main: '2026-12-16' };
 const ytId = u => { const m = String(u || '').match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/))([\w-]{11})/); return m ? m[1] : ''; };
@@ -177,7 +177,7 @@ async function api(action, params = {}) {
   // 예시(하루온)는 시트에 공개본이 없어도 늘 보이게 — 시트에서 공개하면 그쪽이 우선
   if (action === 'list' && !j.items.some(i => i.team === 'ex')) {
     const x = params.site === 'store' ? EX_STORE : EX_FUND;
-    j.items.unshift({ team: 'ex', title: params.site === 'store' ? x.name : x.title, brand: x.brand || x.maker, price: +x.price || 0, thumb: x.thumb, cat: x.catShort, alarms: 0, carts: 0 });
+    j.items.push({ team: 'ex', title: params.site === 'store' ? x.name : x.title, brand: x.brand || x.maker, price: +x.price || 0, thumb: x.thumb, cat: x.catShort, alarms: 0, carts: 0 });
   }
   if (action === 'item' && params.team === 'ex' && !j.item) {
     j.item = { ...(params.site === 'store' ? EX_STORE : EX_FUND), team: 'ex', alarms: 0 };
@@ -252,8 +252,8 @@ async function vList(site) {
     const emptyH = t => `<div class="empty">${esc(t.t)}조 · ${esc(t.n)}<br>${st ? '12/8' : '12/9'} 공개 예정 · 곧 만나요 ⏳</div>`;
     const exIt = items.filter(it => it.team === 'ex');
     const all = pop
-      ? ranked.map(card).join('') + exIt.map(card).join('') + emptyT.map(emptyH).join('')
-      : exIt.map(card).concat(ranked.map(it => [order(it.team), card(it)]).concat(emptyT.map(t => [order(t.t), emptyH(t)])).sort((x, y) => x[0] - y[0]).map(x => x[1])).join('');
+      ? ranked.map(card).join('') + emptyT.map(emptyH).join('') + exIt.map(card).join('')
+      : ranked.map(it => [order(it.team), card(it)]).concat(emptyT.map(t => [order(t.t), emptyH(t)])).sort((x, y) => x[0] - y[0]).map(x => x[1]).concat(exIt.map(card)).join(''); // 예시(하루온)는 늘 맨 뒤(12/8)
     view.innerHTML = `${st ? storeBar() : fundBar()}${splitTab(site, 'team')}
       <div class="lhead"><div><h1 style="font-size:24px">${st ? '전체 상품' : '오픈예정 프로젝트'}</h1><div class="meta">${st ? '예비 MD 9개 팀이 직접 고르고 등록한 상품이에요 — 마음에 들면 🛒 담아 주세요' : '🔔 알림 신청하면 오픈 소식을 가장 먼저 받아요'}</div></div>
       <div class="sorttab">${[['pop', '인기순'], ['team', '조 순서']].map(x => `<button class="${(x[0] === 'pop') === pop ? 'on' : ''}" data-sort="${x[0]}" ${x[0] === 'pop' && !hasScore ? 'disabled title="곧 열림"' : ''}>${x[1]}</button>`).join('')}</div></div>
