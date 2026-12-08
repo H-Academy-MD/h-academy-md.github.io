@@ -815,10 +815,11 @@ function rankClass_(token) {
   const k = tok_(token), myTeam = k.indexOf('t:') === 0 ? k.slice(2) : k.indexOf('p:') === 0 ? k.slice(2).split('|')[0] : '', myKey = k.indexOf('p:') === 0 ? k.slice(2) : '';
   const F = rankFull_(); const y = new Date(); y.setDate(y.getDate() - 1); const yd = Utilities.formatDate(y, 'Asia/Seoul', 'yyyy-MM-dd');
   let prev = null; try { prev = JSON.parse(PropertiesService.getScriptProperties().getProperty('rankSnap_' + yd) || 'null'); } catch (e) {}
-  return rankShape_(F, myTeam.replace(/[ab]$/, ''), myKey, prev, F.day);
+  const y2 = new Date(); y2.setDate(y2.getDate() - 2); let prev2 = null; try { prev2 = JSON.parse(PropertiesService.getScriptProperties().getProperty('rankSnap_' + Utilities.formatDate(y2, 'Asia/Seoul', 'yyyy-MM-dd')) || 'null'); } catch (e) {}
+  return rankShape_(F, myTeam.replace(/[ab]$/, ''), myKey, prev, F.day, prev2);
 }
 // 정량 순위 → 교육생에게 보낼 모양(12/7 확정) — 점수 · 수치는 빼고 순위만 · 지표별 1위 · 오늘의 상승왕 · 다음 순위까지 가장 차이 나는 지표 · 개인은 명예의 전당(지표별 TOP 3) + 내 순위(나만) · 막판 블라인드(조 12/13~ · 개인 12/14~)
-function rankShape_(F, myTeam, myKey, prev, today) {
+function rankShape_(F, myTeam, myKey, prev, today, prev2) { // prev = 어젯밤 순위 · prev2 = 그젯밤 순위(어제의 상승왕)
   const K = ['ctr', 'thumb', 'visit', 'cartRate', 'alarmRate', 'qna', 'ask'];
   const BT = today >= '2026-12-13', BP = today >= '2026-12-14';
   const rk = (x, k) => (x.pts[k] && x.pts[k].v > 0) ? x.pts[k].rank : null;
@@ -827,6 +828,8 @@ function rankShape_(F, myTeam, myKey, prev, today) {
   const pv = (m, id, i) => { const v = m && m[id]; if (v === undefined || v === null) return 0; return Array.isArray(v) ? (v[i] || 0) : (i === 0 ? v : 0); }; // 저장된 어제 순위 [종합, 지표 7개] · 0 = 기록 없음
   const rise = (L, m, i) => { if (!m) return []; const R = L.map(x => { const now = i === 0 ? x.r : rk(x, K[i - 1]), was = pv(m, x.id, i); return { x: x, d: now && was ? was - now : 0 }; }).filter(o => o.d > 0); const mx = R.reduce((a, o) => Math.max(a, o.d), 0); return mx ? R.filter(o => o.d === mx).slice(0, 3) : []; };
   const riseK = (L, m, f) => { const o = {}; K.forEach((k, j) => { o[k] = rise(L, m, j + 1).map(f); }); return o; };
+  const riseY = (L, m2, m1, i) => { if (!m2 || !m1) return []; const R = L.map(x => { const was = pv(m2, x.id, i), now = pv(m1, x.id, i); return { x: x, d: was && now ? was - now : 0 }; }).filter(o => o.d > 0); const mx = R.reduce((a, o) => Math.max(a, o.d), 0); return mx ? R.filter(o => o.d === mx).slice(0, 3) : []; }; // 어제 하루(그젯밤 → 어젯밤)
+  const riseYK = (L, m2, m1, f) => { const o = { _all: riseY(L, m2, m1, 0).map(f) }; K.forEach((k, j) => { o[k] = riseY(L, m2, m1, j + 1).map(f); }); return o; };
   const empty = L => L.every(x => K.every(k => !rk(x, k)));
   const T = F.teams.slice().sort((a, b) => a.r - b.r), P = F.persons;
   const mt = myTeam ? T.find(x => x.team === myTeam) : null, mp = myKey ? P.find(x => x.id === myKey) : null;
@@ -835,7 +838,8 @@ function rankShape_(F, myTeam, myKey, prev, today) {
   return { ok: true, at: F.at, from: F.from, to: F.to, pqTo: F.pqTo, blindT: BT, blindP: BP, myTeam: myTeam || '',
     flags: { teams: Object.keys(FL.teams || {}).map(t => ({ team: t, n: FL.teams[t].n, at: FL.teams[t].at })), persons: Object.keys(FL.persons || {}).map(k => { const i = k.indexOf('|'); return { team: k.slice(0, i), name: k.slice(i + 1), n: FL.persons[k].n, at: FL.persons[k].at }; }) },
     emptyT: empty(T), emptyP: empty(P), hasPrev: !!prev,
-    teams: BT ? null : T.map(x => ({ team: x.team, r: x.r, ranks: ranks(x) })),
+    teams: BT ? null : T.map(x => ({ team: x.team, r: x.r, ranks: ranks(x), pr: pv(prev && prev.t, x.id, 0) || 0 })),
+    teamRiseY: BT ? {} : riseYK(T, prev2 && prev2.t, prev && prev.t, o => ({ team: o.x.team, d: o.d })), personRiseY: BP ? {} : riseYK(P, prev2 && prev2.p, prev && prev.p, o => ({ team: o.x.team, name: o.x.name, d: o.d })),
     teamGap: BT || !mt ? null : gap(T, mt), teamRise: BT ? [] : rise(T, prev && prev.t, 0).map(o => ({ team: o.x.team, d: o.d })), teamRiseK: BT ? {} : riseK(T, prev && prev.t, o => ({ team: o.x.team, d: o.d })),
     hall: BP ? null : hall, nP: P.length,
     me: BP || !mp ? null : { r: mp.r, ranks: ranks(mp), gap: gap(P, mp), rise: pv(prev && prev.p, mp.id, 0) ? pv(prev.p, mp.id, 0) - mp.r : null },
