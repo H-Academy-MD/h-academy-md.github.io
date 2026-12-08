@@ -1372,13 +1372,13 @@ function vGuide() {
       <tr><td><b>전환율</b></td><td>상세 방문 중 장바구니(펀딩랩은 알림 신청)를 누른 비율</td><td>상세페이지 · 판매 구성</td></tr>
       <tr><td><b>♥ 좋아요</b></td><td>하트를 누른 사람(다시 누르면 취소)</td><td>호감</td></tr>
       <tr><td><b>광고 CTR</b></td><td>광고를 본 사람 중 누른 비율</td><td>광고 이미지 · 문구 · 타겟</td></tr>
-      <tr><td><b>Q&A 답변율</b></td><td>우리 상품에 온 질문 중 24시간 안에 답변한 비율</td><td>고객 응대</td></tr><tr><td><b>Q&A 질문 수</b></td><td>내가 질문한 서로 다른 상품 수(조는 조원 1인당 평균)</td><td>다른 상품에 대한 관심</td></tr></tbody></table></div>
+      <tr><td><b>Q&A 답변율</b></td><td>우리 상품에 온 질문 중 24시간 안에 답변한 비율</td><td>고객 응대</td></tr><tr><td><b>Q&A 질문 수</b></td><td>내가 질문한 서로 다른 상품 수(조는 조원 1인당 평균 · 조로 입장해 남긴 질문도 조 합계에 더함)</td><td>다른 상품에 대한 관심</td></tr></tbody></table></div>
       <p class="cap">※ 모두 한 사람 한 번씩 셈 · 내가 내 페이지를 누른 건 개인 페이지 · 광고에서 빠짐 · ♥ 빼고 7개가 정량 지표 — 순위대로 배점까지(1위 = 배점 전부 · 기록이 0이면 0점) · 대표 상품만 셈(추가 상품 빠짐)</p>
       <div class="card tblw"><table><thead><tr><th>묶음</th><th>정량 50 배점 <small class="meta">— 조별 · 개별 같음</small></th><th class="r">배점</th></tr></thead><tbody>
       <tr><td rowspan="2" style="vertical-align:middle"><b style="color:var(--brand,#2B5EA7)">유입 15</b></td><td>광고 CTR</td><td class="r">7.5</td></tr><tr><td>썸네일 클릭률</td><td class="r">7.5</td></tr>
       <tr><td rowspan="1" style="vertical-align:middle"><b style="color:var(--brand,#2B5EA7)">방문 5</b></td><td>상세 방문 <small class="meta">— 광고 · 썸네일과 겹쳐 낮춤 · 조는 1인당 방문(÷ 조원 수) · 개인은 연계 카드 방문만 조 크기로 보정(× 반 평균 조원 수 ÷ 우리 조원 수)</small></td><td class="r">5</td></tr>
       <tr><td rowspan="2" style="vertical-align:middle"><b style="color:var(--brand,#2B5EA7)">전환 20</b></td><td>장바구니 전환율</td><td class="r">10</td></tr><tr><td>알림 신청 전환율</td><td class="r">10</td></tr>
-      <tr><td rowspan="2" style="vertical-align:middle"><b style="color:var(--brand,#2B5EA7)">소통 10</b></td><td>Q&A 답변율</td><td class="r">5</td></tr><tr><td>Q&A 질문 수 <small class="meta">— 질문한 서로 다른 상품 수 · 조는 조원 1인당 평균</small></td><td class="r">5</td></tr>
+      <tr><td rowspan="2" style="vertical-align:middle"><b style="color:var(--brand,#2B5EA7)">소통 10</b></td><td>Q&A 답변율</td><td class="r">5</td></tr><tr><td>Q&A 질문 수 <small class="meta">— 질문한 서로 다른 상품 수 · 조는 조원 1인당 평균(조 입장 질문 포함)</small></td><td class="r">5</td></tr>
       <tr><td><b>합계</b></td><td><b>정량 50점</b></td><td class="r"><b>50</b></td></tr></tbody></table></div>
       <div class="card tblw" style="margin-top:12px"><table><thead><tr><th>심사</th><th>정량 50</th><th>정성 50</th></tr></thead><tbody>
       <tr><td><b>조별 심사</b><br><small class="meta">12/15</small></td><td>조 상품 · 조 광고 · 조원 질문<br><small class="meta">12/8~12/14 · 9개 조 순위</small></td><td>발표 평가 — 교육생 25 + 강사 25</td></tr>
@@ -1449,7 +1449,7 @@ async function vRank() {
         <div class="rkrow">${my ? `<div class="card rkme"><div class="meta">우리 조</div>${!RK.some(([k]) => my.ranks[k]) ? '<div class="meta" style="margin-top:6px">아직 쌓인 기록이 없어요 — 첫 방문 · 장바구니 · 알림 신청부터</div>' : ''}<div class="big" ${!RK.some(([k]) => my.ranks[k]) ? 'hidden' : ''}>${my.r}위 <small class="meta">/ ${T.length}개 조</small></div><div ${!RK.some(([k]) => my.ranks[k]) ? 'hidden' : ''}>${gapTxt(R.teamGap, '지금')}</div></div>` : ''}
         ${riseBox('(어제보다 가장 많이 오른 조)', R.teamRise, R.teamRiseK, x => esc(x.team) + '조')}</div>
         <div class="tblw"><table class="rank"><thead><tr><th>순위</th><th>조</th>${RK.map(([k, lb]) => `<th class="r">${lb}</th>`).join('')}</tr></thead><tbody>${T.map(x => `<tr class="${x.team === R.myTeam ? 'mine' : ''}"><td>${RK.some(([k]) => x.ranks[k]) ? `<b>${x.r}</b>` : '<span class="meta">—</span>'}</td><td><b>${esc(x.team)}조</b> <span class="meta">${esc(tn(x.team))}</span>${FL.teams.some(f => f.team === x.team) ? ' <b style="color:#C0392B">⚠ 의심 활동</b>' : ''}</td>${RK.map(([k]) => `<td class="r">${rc(x.ranks[k])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
-        <p class="cap">※ 점수는 가리고 순위만 · 상세 방문은 1인당 · Q&A 질문 수는 조원 평균 · 광고 CTR은 조 광고 · 12/13~12/14는 블라인드</p>`;
+        <p class="cap">※ 점수는 가리고 순위만 · 상세 방문은 1인당 · Q&A 질문 수는 조원 평균(조로 입장해 남긴 질문 포함) · 광고 CTR은 조 광고 · 12/13~12/14는 블라인드</p>`;
     }
     let perSec;
     if (R.blindP) perSec = blind('12/16');
@@ -1550,7 +1550,7 @@ async function vPresAdmin() {
   const pc = x => (x * 100).toFixed(1) + '%';
   const rows = R.rows.slice();
   const rk = {}; rows.slice().sort((a, b) => b.total - a.total).forEach((x, i, arr) => { rk[x.team] = 1 + arr.filter(y => y.total > x.total).length; });
-  const QK = [['ctr', '조 광고 CTR', x => x.raw.imp ? pc(x.raw.click / x.raw.imp) : '—'], ['thumb', '썸네일 클릭률', x => R.lv ? pc(x.raw.lc / R.lv) : '—'], ['visit', '1인당 방문', x => x.raw.mem ? Math.round(x.raw.visit / x.raw.mem * 10) / 10 + `회 (${x.raw.visit}회 ÷ ${x.raw.mem}명)` : x.raw.visit + '회'], ['cartRate', '장바구니 전환율', x => x.raw.sv ? pc(x.raw.cart / x.raw.sv) : '—'], ['alarmRate', '알림 신청 전환율', x => x.raw.fv ? pc(x.raw.alarm / x.raw.fv) : '—'], ['qna', 'Q&A 24시간 답변율', x => x.raw.qn ? pc(x.raw.qa / x.raw.qn) + ` (${x.raw.qa}/${x.raw.qn})` : '—'], ['ask', 'Q&A 질문 수(1인 평균)', x => x.raw.mem ? (x.raw.ask || 0) + `개 (${x.raw.askSum || 0}/${x.raw.mem}명)` : '—']];
+  const QK = [['ctr', '조 광고 CTR', x => x.raw.imp ? pc(x.raw.click / x.raw.imp) : '—'], ['thumb', '썸네일 클릭률', x => R.lv ? pc(x.raw.lc / R.lv) : '—'], ['visit', '1인당 방문', x => x.raw.mem ? Math.round(x.raw.visit / x.raw.mem * 10) / 10 + `회 (${x.raw.visit}회 ÷ ${x.raw.mem}명)` : x.raw.visit + '회'], ['cartRate', '장바구니 전환율', x => x.raw.sv ? pc(x.raw.cart / x.raw.sv) : '—'], ['alarmRate', '알림 신청 전환율', x => x.raw.fv ? pc(x.raw.alarm / x.raw.fv) : '—'], ['qna', 'Q&A 24시간 답변율', x => x.raw.qn ? pc(x.raw.qa / x.raw.qn) + ` (${x.raw.qa}/${x.raw.qn})` : '—'], ['ask', 'Q&A 질문 수(1인 평균)', x => x.raw.mem ? (x.raw.ask || 0) + `개 (${(x.raw.askSum || 0) + (x.raw.askTeam || 0)}/${x.raw.mem}명${x.raw.askTeam ? ` · 조 입장 ${x.raw.askTeam}` : ''})` : '—']];
   view.innerHTML = `${adminBar('pres')}<div class="lhead"><div><h1 style="font-size:22px">발표 평가 관리</h1><div class="meta">최종 = H-마켓 정량 50 + 교육생 평균 25 + 강사 25 · 정량 기간 ${R.from.slice(5).replace('-', '/')}~${R.to.slice(5).replace('-', '/')}</div></div><button class="btn btn-line sm" id="prf" style="width:auto">새로고침</button></div>
     <div class="card" style="padding:16px;margin-bottom:14px"><b>지금 평가 열기</b> <span class="meta">— 발표가 끝나면 그 조를 열고, 평가가 다 모이면 닫기 · 한 번에 한 조만 열림</span>
       <div class="popen">${C.TEAMS.map(t => `<button class="btn ${R.open === t.t ? 'btn-fund' : 'btn-line'}" data-open="${R.open === t.t ? '' : t.t}">${t.t}조 ${R.open === t.t ? '· 닫기' : '열기'}</button>`).join('')}</div>
