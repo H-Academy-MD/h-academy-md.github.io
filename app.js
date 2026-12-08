@@ -211,7 +211,7 @@ const CH = (() => { const q = new URLSearchParams(location.search); const ch = (
 // 상세 방문 — 들어온 길: H-피드 광고 클릭 → feed · H-마켓 목록 카드 클릭 → list · 그 밖에는 공유 링크 채널(ch) 또는 직접
 const relHit = h => { try { return !!ss.get('relref:' + decodeURIComponent(h)); } catch (e) { return !!ss.get('relref:' + h); } }; // 연계 카드('함께 보면 좋은 상품')를 눌러 들어왔나
 document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a.relcard'); if (!a) return; const h = a.getAttribute('href') || ''; try { ss.set('relref:' + decodeURIComponent(h), 1); } catch (er) { ss.set('relref:' + h, 1); } }, true);
-function logVisit(team, site) { const k = 'v_' + team + site; if (ss.get(k)) return; ss.set(k, 1); const ch = ss.get('adref:#/' + site + '/' + team) ? 'feed' : relHit('#/' + site + '/' + team) ? 'rel' : ss.get('lc_' + site + team) ? 'list' : CH; api('visit', { team, site, ch, anon: anonId() }).catch(() => {}); }
+function logVisit(team, site) { const k = 'v_' + team + site; if (ss.get(k)) return; ss.set(k, 1); const ch = ss.get('adref:#/' + site + '/' + team) ? 'feed' : relHit('#/' + site + '/' + team) ? 'rel' : ss.get('lc_' + site + team) ? 'list' : CH; api('visit', { team, site, ch, anon: anonId(), dk: devKind() }).catch(() => {}); }
 
 /* ===== 메인 ===== */
 function vHome() {
@@ -259,8 +259,8 @@ async function vList(site) {
       <div class="grid3 ${st ? 'g-st' : 'g-fd'}">${all}</div>${pop ? `<p class="cap">※ 인기순 = ${st ? '장바구니 담기' : '알림 신청'} 많은 순 · 같으면 조 순서</p>` : ''}`;
     $$('[data-sort]').forEach(b => b.onclick = () => { ss.set('sort_' + site, b.dataset.sort); vList(site); });
     // 썸네일 클릭률 — 목록 방문(한 사람 한 번) · 카드 클릭(한 사람 한 조 한 번)
-    if (!ss.get('lv_' + site)) { ss.set('lv_' + site, 1); api('listView', { site, ch: CH, anon: anonId() }).catch(() => {}); }
-    $$('.grid3 a.pcard').forEach(a => a.addEventListener('click', () => { const t = (a.getAttribute('href') || '').split('/')[2]; if (!t || ss.get('lc_' + site + t)) return; ss.set('lc_' + site + t, 1); api('listClick', { team: t, site, ch: CH, anon: anonId() }).catch(() => {}); }));
+    if (!ss.get('lv_' + site)) { ss.set('lv_' + site, 1); api('listView', { site, ch: CH, anon: anonId(), dk: devKind() }).catch(() => {}); }
+    $$('.grid3 a.pcard').forEach(a => a.addEventListener('click', () => { const t = (a.getAttribute('href') || '').split('/')[2]; if (!t || ss.get('lc_' + site + t)) return; ss.set('lc_' + site + t, 1); api('listClick', { team: t, site, ch: CH, anon: anonId(), dk: devKind() }).catch(() => {}); }));
   } catch (e) { view.innerHTML = (st ? storeBar() : fundBar()) + errBox(e); }
 }
 
@@ -380,7 +380,7 @@ function fundDetail(d, team, preview) {
 async function vItem(site, team) {
   loading();
   try {
-    const { item, likes, liked } = await api('item', { team, site, anon: anonId() });
+    const { item, likes, liked } = await api('item', { team, site, anon: anonId(), dk: devKind() });
     if (item) { item.likes = likes || 0; item._liked = !!liked; }
     if (!item) {
       const i = teamInfo(team);
@@ -460,7 +460,7 @@ function bindItem(site, team, d, draw) {
       btn.disabled = true;
       try {
         if (galCtx) { if (galCtx.self) { toast('내 페이지예요 😊 응원은 다른 사람이 눌러야 쌓여요'); return; } await (galCtx.lp ? api('lpReact', { ...feedArgs(), id: galCtx.lp, kind: 'cart' }) : api('gReact', { ...feedArgs(), site: 'store', pid: galCtx.pid, kind: 'cart' })); }
-        else if (!ss.get('ct_' + team)) { await api('cart', { team, option: o ? o.name : '', qty: qtyAll, addon: cartSel.add ? d.addonName : '', ch: CH, anon: anonId() }); ss.set('ct_' + team, 1); }
+        else if (!ss.get('ct_' + team)) { await api('cart', { team, option: o ? o.name : '', qty: qtyAll, addon: cartSel.add ? d.addonName : '', ch: CH, anon: anonId(), dk: devKind() }); ss.set('ct_' + team, 1); }
         adConv();
         modal(buy ? thanks('🛍️ 구매하기를 눌렀어요!', '실제 결제는 없고, 장바구니 수에 함께 쌓여요.', 'store')
           : thanks('🛒 장바구니에 담았어요!', '교육용 실습이라 실제 구매 · 배송은 없어요.', 'store'));
@@ -484,7 +484,7 @@ function bindItem(site, team, d, draw) {
       $('#ok').onclick = async () => {
         const nick = $('#nick').value.trim(); if (!nick) { $('#nick').focus(); return; }
         $('#ok').disabled = true;
-        try { const r = await api('alarm', { team, nick, want: $('#want') ? $('#want').value : '', ch: CH, anon: anonId() }); ss.set('al_' + team, 1); adConv(); d.alarms = r.count; closeModal(); draw();
+        try { const r = await api('alarm', { team, nick, want: $('#want') ? $('#want').value : '', ch: CH, anon: anonId(), dk: devKind() }); ss.set('al_' + team, 1); adConv(); d.alarms = r.count; closeModal(); draw();
           modal(thanks('🔔 알림 신청 완료!', '교육용 실습이라 실제 오픈 · 결제는 없어요.', 'fund')); }
         catch (e) { toast(e.message); $('#ok').disabled = false; }
       };
@@ -628,7 +628,7 @@ async function vGallery(site) {
       <p class="cap">※ 수업 연습용 가상 페이지 — 실제 판매 · 결제 · 배송 없음 · 평가 = 우리 반 교육생이 상세페이지 심사 배점(50점)으로 남긴 평균</p>`;
     $$('[data-gs]').forEach(b => b.onclick = () => { ss.set('gsort_' + site, b.dataset.gs); vGallery(site); });
     // 썸네일 클릭률(개인 상품) — 목록 방문 한 사람 한 번 · 카드 클릭 한 사람 한 페이지 한 번
-    if (!ss.get('glv_' + site)) { ss.set('glv_' + site, 1); api('listView', { site, gal: 1, ch: CH, anon: anonId() }).catch(() => {}); }
+    if (!ss.get('glv_' + site)) { ss.set('glv_' + site, 1); api('listView', { site, gal: 1, ch: CH, anon: anonId(), dk: devKind() }).catch(() => {}); }
     $$('.grid3 a.pcard').forEach(a => a.addEventListener('click', () => { const pid = decodeURIComponent((a.getAttribute('href') || '').split('/')[3] || ''); if (!pid || ss.get('glc_' + site + pid)) return; ss.set('glc_' + site + pid, 1); api('gReact', { ...feedArgs(), site, pid, kind: 'click' }).catch(() => {}); }));
   } catch (e) { view.innerHTML = bar + splitTab(site, 'me') + errBox(e); }
 }
@@ -1172,8 +1172,10 @@ const AD_CTA = ['더 알아보기', '지금 구매하기', '쇼핑하기', '알�
 const AD_GOALS = [['인지도', '도달 극대화', 1], ['트래픽', '링크 클릭수 극대화', 1], ['참여', '', 0], ['잠재 고객', '', 0], ['앱 홍보', '', 0], ['판매', '전환수 극대화', 1]];
 const adPct = (a, b) => b ? (a / b * 100).toFixed(1) + '%' : '—';
 const adMetrics = (x, who) => { x = x || {}; const f = who === 'f', c = who === 'c'; const imp = f ? x.fimp || 0 : c ? (x.imp || 0) - (x.fimp || 0) : x.imp || 0; const click = f ? x.fclick || 0 : c ? (x.click || 0) - (x.fclick || 0) : x.click || 0; const conv = f ? x.fconv || 0 : c ? (x.conv || 0) - (x.fconv || 0) : x.conv || 0; const cost = Math.round(imp * AD_CPM / 1000); return { imp, click, conv, ctr: adPct(click, imp), cvr: adPct(conv, click), cost, cpm: imp ? AD_CPM : 0, cpa: conv ? Math.round(cost / conv) : 0 }; };
+// 기기 종류(12/8) — 브라우저 종류 · 화면 크기 등으로 만든 짧은 값(개인 정보 아님) · 한 사람이 새 창을 반복하면 같은 값이 줄줄이 찍힘
+const devKind = () => { try { const n = navigator, sc = screen; const s = [n.userAgent, sc.width + 'x' + sc.height, window.devicePixelRatio, n.language, n.hardwareConcurrency || '', n.maxTouchPoints || '', sc.colorDepth].join('|'); let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return h.toString(36); } catch (e) { return ''; } };
 const anonId = () => { let a = ''; try { a = localStorage.getItem('hanon') || ''; if (!a) { a = Math.random().toString(36).slice(2, 10) + Date.now().toString(36); localStorage.setItem('hanon', a); } } catch (e) { a = ss.get('hanon') || (Math.random().toString(36).slice(2, 10) + Date.now().toString(36)); ss.set('hanon', a); } return a.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 24); };
-const feedArgs = () => ({ token: viewTok(), anon: anonId(), by: ss.get('feedby') || '' });
+const feedArgs = () => ({ token: viewTok(), anon: anonId(), dk: devKind(), by: ss.get('feedby') || '' });
 const isFriend = () => !viewTok();
 // 광고를 누르고 들어온 페이지에서 장바구니 · 구매 · 알림 신청 → 그 광고의 전환
 function adConv() { const id = ss.get('adref:' + location.hash); if (!id) return; sessionStorage.removeItem('adref:' + location.hash); api('adEvent', { ...feedArgs(), id, kind: 'conv' }).catch(() => {}); }
@@ -1462,7 +1464,7 @@ async function vRank() {
         <div class="hall">${RK.map(([k, lb]) => { const L = (R.hall || {})[k] || []; return `<div class="card"><div class="meta"><b>${lb}</b></div>${L.length ? L.map(x => `<div class="hrow ${R.me && R.myTeam === x.team && false ? 'mine' : ''}">${x.rank === 1 ? '🥇' : x.rank === 2 ? '🥈' : '🥉'} ${esc(x.team)}조 ${esc(x.name)}</div>`).join('') : '<div class="meta" style="margin-top:6px">아직 없음 — 첫 주인공이 되어 보세요</div>'}</div>`; }).join('')}</div>
         <p class="cap">※ 대표 상품 기준 · 점수는 가리고 순위만 · 반 전체 개인 순위는 공개하지 않아요 · 12/14~12/15는 블라인드 · 정성 50(반 친구 평가)은 12/16에 더해요</p>`;
     }
-    const flagBox = (FL.teams.length || FL.persons.length) ? `<div class="seo" style="margin:0 0 14px"><b>⚠ 의심 활동 감지 — 강사 확인 중</b>${FL.teams.map(x => `<span>· <b>${esc(x.team)}조</b> — ${esc(x.at)}부터 10분 동안 처음 보는 기기 ${x.n}대가 한꺼번에 방문</span>`).join('')}${FL.persons.map(x => `<span>· <b>${esc(x.team)}조 ${esc(x.name)}</b> — ${esc(x.at)}부터 10분 동안 처음 보는 기기 ${x.n}대가 한꺼번에 방문</span>`).join('')}<span style="color:var(--sub)">매크로 · 자동 클릭으로 확인되면 그 지표는 0점 · 같은 기기의 반복 방문 · 장바구니 · 알림 신청은 원래 1번만 셉니다</span></div>` : '';
+    const flagBox = (FL.teams.length || FL.persons.length) ? `<div class="seo" style="margin:0 0 14px"><b>⚠ 의심 활동 감지 — 강사 확인 중</b>${FL.teams.map(x => `<span>· <b>${esc(x.team)}조</b> — ${esc(x.at)}부터 10분 동안 같은 기기 종류에서 새 창 ${x.n}개가 한꺼번에 들어옴</span>`).join('')}${FL.persons.map(x => `<span>· <b>${esc(x.team)}조 ${esc(x.name)}</b> — ${esc(x.at)}부터 10분 동안 같은 기기 종류에서 새 창 ${x.n}개가 한꺼번에 들어옴</span>`).join('')}<span style="color:var(--sub)">한 사람이 새 창을 반복한 흔적 · 확인되면 그 지표는 0점 · 같은 브라우저의 반복 방문 · 장바구니 · 알림 신청은 원래 1번만 셉니다</span></div>` : '';
     view.innerHTML = `${mgrBar()}<div class="lhead"><div><h1 style="font-size:22px">🏆 정량 순위</h1><div class="meta">정량 50점 지표 7개의 순위 · 점수는 가리고 순위만 · 우리 반 안에서만 · 5분마다 갱신${R.at ? ' · ' + esc(R.at.slice(5, 16)) + ' 기준' : ''}</div></div></div>
       ${flagBox}<div class="sec"><h2>조 순위 <small class="meta" style="font-weight:500">${md(R.from)}~${md(R.to)} · 12/15 조별 심사</small></h2>${teamSec}</div>
       <div class="sec"><h2>개인 순위 <small class="meta" style="font-weight:500">${md(R.from)}~${md(R.pqTo)} · 12/16 개별 심사</small></h2>${perSec}</div>`;
@@ -1558,7 +1560,7 @@ async function vPresAdmin() {
     <div class="sec"><h2>최종 점수</h2><div class="card tblw"><table><thead><tr><th>순위</th><th>조</th><th class="r">정량(50)</th><th class="r">교육생(25)</th><th class="r">강사(25)</th><th class="r">합계(100)</th></tr></thead><tbody>
       ${rows.sort((a, b) => rk[a.team] - rk[b.team] || order(a.team) - order(b.team)).map(x => `<tr><td>${rk[x.team]}위</td><td><b>${esc(x.team)}조</b> <small class="meta">${esc((teamInfo(x.team) || {}).n || '')}</small></td><td class="r num">${x.quant}</td><td class="r num">${x.n ? x.stu + ` <small class="meta">(${x.n}명)</small>` : '—'}</td><td class="r num">${x.instItems ? x.inst : '—'}</td><td class="r num"><b>${x.total}</b></td></tr>`).join('')}
     </tbody></table></div><p class="cap">※ 교육생 = 평가한 교육생 합계(5~25점)의 평균 · 강사 = 강사 합계 그대로 · 아직 평가가 없으면 0으로 계산</p></div>
-    ${(() => { const F = R.flags || { teams: {}, persons: {} }; const T = Object.keys(F.teams || {}), P = Object.keys(F.persons || {}); return (T.length || P.length) ? `<div class="seo" style="margin:0 0 14px"><b>⚠ 의심 활동 감지</b> <span class="meta">(교육생 '정량 순위' 화면에도 같은 안내가 보임)</span>${T.map(t => `<span>· <b>${esc(t)}조</b> — ${esc(F.teams[t].at)}부터 10분 동안 처음 보는 기기 ${F.teams[t].n}대</span>`).join('')}${P.map(k => `<span>· <b>${esc(k.replace('|', '조 '))}</b> — ${esc(F.persons[k].at)}부터 10분 동안 처음 보는 기기 ${F.persons[k].n}대</span>`).join('')}<span style="color:var(--sub)">기준: 기록이 3번 이하인 새 기기가 한 페이지에 10분 안에 20대 이상 · 같은 기기의 반복 방문 · 장바구니 · 알림 신청 · 목록 클릭은 점수에서 1번만 셈</span></div>` : ''; })()}
+    ${(() => { const F = R.flags || { teams: {}, persons: {} }; const T = Object.keys(F.teams || {}), P = Object.keys(F.persons || {}); return (T.length || P.length) ? `<div class="seo" style="margin:0 0 14px"><b>⚠ 의심 활동 감지</b> <span class="meta">(교육생 '정량 순위' 화면에도 같은 안내가 보임)</span>${T.map(t => `<span>· <b>${esc(t)}조</b> — ${esc(F.teams[t].at)}부터 10분 동안 같은 기기 종류 새 창 ${F.teams[t].n}개</span>`).join('')}${P.map(k => `<span>· <b>${esc(k.replace('|', '조 '))}</b> — ${esc(F.persons[k].at)}부터 10분 동안 같은 기기 종류 새 창 ${F.persons[k].n}개</span>`).join('')}<span style="color:var(--sub)">기준: 브라우저 종류 · 화면 크기가 같은 새 창(기록 3번 이하)이 한 페이지에 10분 안에 20개 이상 — 단톡방 지인처럼 기기가 제각각이면 안 걸림 · 12/8 오후 이후 기록부터 판단 · 같은 기기의 반복 방문 · 장바구니 · 알림 신청 · 목록 클릭은 점수에서 1번만 셈</span></div>` : ''; })()}
     <div class="sec"><h2>H-마켓 정량 <small class="meta" style="font-weight:500">지표 7개 · 배점 = 광고 CTR 7.5 · 썸네일 7.5 · 방문 5 · 장바구니 10 · 알림 신청 10 · Q&A 답변율 5 · Q&A 질문 수 5 · 9개 조 순위대로(1위 배점 전부 → 9위 1/9) · 같으면 같은 순위 · 기록이 0이면 0점</small></h2><div class="card tblw"><table><thead><tr><th>조</th>${QK.map(q => `<th class="r">${q[1]} <small>${PW_T[q[0]]}</small></th>`).join('')}<th class="r">합계</th></tr></thead><tbody>
       ${rows.slice().sort((a, b) => order(a.team) - order(b.team)).map(x => `<tr><td>${esc(x.team)}조</td>${QK.map(q => `<td class="r num">${q[2](x)} <small class="meta">${x.pts[q[0]].rank}위 · ${x.pts[q[0]].pt}</small></td>`).join('')}<td class="r num"><b>${x.quant}</b></td></tr>`).join('')}
     </tbody></table></div><p class="cap">※ 방문 · 장바구니 · 알림 신청 = 조 상품 페이지(추가 상품 포함) · 썸네일 클릭률 = 목록에서 그 조 카드를 누른 사람 ÷ 목록 방문(H-스토어 + H-펀딩랩 · 기간 중 ${R.lv || 0}명) · CTR = 조 광고 클릭 ÷ 노출(광고 주인 본인 클릭은 원래 빠짐) · H-마켓 방문은 이름 없이 세는 숫자라 조원 방문을 따로 뺄 수 없음 · Q&A 질문 수 = 조원이 나로 입장해 질문한 서로 다른 상품 수의 1인당 평균(12/14까지 · 조원 수 = 개인 연습에 입장한 사람)</p></div>
