@@ -117,7 +117,7 @@ function demoApi(a, p) {
       case 'presScore': { const t = String(p.token || ''); const id = t === 'demo-a' ? '강사' : t.slice(6); if ((d.presOpen || '') !== p.team) throw new Error('지금은 이 조 평가 시간이 아닙니다 — 강사가 닫았거나 다른 조로 바뀜'); if (id.split('|')[0] === p.team) throw new Error('우리 조 발표는 평가하지 않습니다'); const sc = (p.scores || []).map(Number); if (sc.length !== 5 || sc.some(x => !(x >= 1 && x <= 5))) throw new Error('다섯 항목 모두 1~5점을 골라 주세요'); const total = sc.reduce((a2, b2) => a2 + b2, 0); d.pres = (d.pres || []).filter(x => !(x.team === p.team && x.by === id)); d.pres.push({ team: p.team, by: id, scores: sc, total, memo: String(p.memo || '').slice(0, 120) }); demoDB.save(d); return { total }; }
       case 'presOpen': d.presOpen = String(p.team || ''); demoDB.save(d); return { open: d.presOpen };
       case 'rankClass': { const P0 = demoApi('presAdmin', {}), A0 = demoApi('adminList', {}); const rk0 = L => { L.forEach(x => { x.r = 1 + L.filter(y => y.quant > x.quant).length; }); return L; };
-        const F = { from: '2026-12-08', to: '2026-12-14', pqTo: '2026-12-15', at: '', teams: rk0(P0.rows.map(r => ({ id: r.team, team: r.team, quant: r.quant, pts: r.pts }))), persons: rk0((A0.persons || []).map(x => ({ id: x.team + '|' + x.name, team: x.team, name: x.name, quant: x.pq ? x.pq.quant : 0, pts: x.pq ? x.pq.pts : {} }))) };
+        const F = { from: '2026-12-08', to: '2026-12-14', pqTo: '2026-12-15', at: '', flags: d.demoFlags || { teams: {}, persons: {} }, teams: rk0(P0.rows.map(r => ({ id: r.team, team: r.team, quant: r.quant, pts: r.pts }))), persons: rk0((A0.persons || []).map(x => ({ id: x.team + '|' + x.name, team: x.team, name: x.name, quant: x.pq ? x.pq.quant : 0, pts: x.pq ? x.pq.pts : {} }))) };
         const vw = String(p.token || ''); const mk = vw.startsWith('demo-p') ? vw.slice(6) : '', mtm = mk ? mk.split('|')[0] : vw.startsWith('demo-t') ? vw.slice(6) : '';
         return rankShape_(F, mtm, mk, d.rankPrev || null, ss.get('demoToday') || new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10)); }
       case 'presAdmin': { const M = C.TEAMS.map(x => x.t); const q = {}; M.forEach(t => { q[t] = { visit: d.visit.filter(r => baseTeam(r.team) === t).length, sv: d.visit.filter(r => baseTeam(r.team) === t && r.site === 'store').length, fv: d.visit.filter(r => baseTeam(r.team) === t && r.site === 'fund').length, cart: d.cart.filter(r => baseTeam(r.team) === t).length, alarm: d.alarm.filter(r => baseTeam(r.team) === t).length, imp: 0, click: 0, lc: (d.lclick || []).filter(r => baseTeam(r.team) === t).length }; }); const lvA = (d.lview || []).filter(r => r.site === 'store' || r.site === 'fund').length; M.forEach(t => { const Q = (d.qna || []).filter(r => !r.del && String(r.target).replace(/[ab]$/, '') === t && !String(r.target).startsWith('p:')); q[t].qn = Q.length; q[t].qa = Q.filter(r => r.answer).length; const RT = { list: 'list', feed: 'feed', insta: 'insta', bio: 'insta', kakao: 'kakao', ad: 'ad', rel: 'rel', '직접': 'direct' }; q[t].route = { list: 0, feed: 0, insta: 0, kakao: 0, ad: 0, rel: 0, direct: 0, etc: 0 }; q[t].mem = Object.values(d.persons || {}).filter(x => baseTeam(x.team) === t).length; d.visit.filter(r => baseTeam(r.team) === t).forEach(r => { q[t].route[RT[r.ch || '직접'] || 'etc']++; }); }); const met = { ask: t => q[t].ask || 0, qna: t => q[t].qn ? q[t].qa / q[t].qn : 0, visit: t => q[t].mem ? Math.round(q[t].visit / q[t].mem * 10) / 10 : 0, thumb: t => lvA ? q[t].lc / lvA : 0, cartRate: t => q[t].sv ? q[t].cart / q[t].sv : 0, alarmRate: t => q[t].fv ? q[t].alarm / q[t].fv : 0, ctr: t => q[t].imp ? q[t].click / q[t].imp : 0 }; const E = d.pres || []; return { open: d.presOpen || '', from: '2026-12-08', to: '2026-12-14', lv: lvA, rows: M.map(t => { const pts = {}; Object.keys(met).forEach(k => { const v = met[k](t); const rank = 1 + M.filter(u => met[k](u) > v).length; pts[k] = { v, rank, pt: v > 0 ? Math.round(PW_T[k] * (M.length - rank + 1) / M.length * 10) / 10 : 0 }; }); const S = E.filter(x => x.team === t && x.by !== '강사'); const I = E.find(x => x.team === t && x.by === '강사'); const r1 = x => Math.round(x * 10) / 10; const quant = r1(Object.values(pts).reduce((a2, x) => a2 + x.pt, 0)); const stu = S.length ? r1(S.reduce((a2, x) => a2 + x.total, 0) / S.length) : 0; const inst = I ? I.total : 0; return { team: t, raw: q[t], pts, quant, n: S.length, items: [0, 1, 2, 3, 4].map(k => S.length ? r1(S.reduce((a2, x) => a2 + x.scores[k], 0) / S.length) : 0), stu, inst, instItems: I ? I.scores : null, memos: S.concat(I ? [I] : []).filter(x => x.memo).map(x => x.memo), total: r1(quant + stu + inst) }; }) }; }
@@ -209,7 +209,7 @@ const CH = (() => { const q = new URLSearchParams(location.search); const ch = (
 // 상세 방문 — 들어온 길: H-피드 광고 클릭 → feed · H-마켓 목록 카드 클릭 → list · 그 밖에는 공유 링크 채널(ch) 또는 직접
 const relHit = h => { try { return !!ss.get('relref:' + decodeURIComponent(h)); } catch (e) { return !!ss.get('relref:' + h); } }; // 연계 카드('함께 보면 좋은 상품')를 눌러 들어왔나
 document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a.relcard'); if (!a) return; const h = a.getAttribute('href') || ''; try { ss.set('relref:' + decodeURIComponent(h), 1); } catch (er) { ss.set('relref:' + h, 1); } }, true);
-function logVisit(team, site) { const k = 'v_' + team + site; if (ss.get(k)) return; ss.set(k, 1); const ch = ss.get('adref:#/' + site + '/' + team) ? 'feed' : relHit('#/' + site + '/' + team) ? 'rel' : ss.get('lc_' + site + team) ? 'list' : CH; api('visit', { team, site, ch }).catch(() => {}); }
+function logVisit(team, site) { const k = 'v_' + team + site; if (ss.get(k)) return; ss.set(k, 1); const ch = ss.get('adref:#/' + site + '/' + team) ? 'feed' : relHit('#/' + site + '/' + team) ? 'rel' : ss.get('lc_' + site + team) ? 'list' : CH; api('visit', { team, site, ch, anon: anonId() }).catch(() => {}); }
 
 /* ===== 메인 ===== */
 function vHome() {
@@ -257,8 +257,8 @@ async function vList(site) {
       <div class="grid3 ${st ? 'g-st' : 'g-fd'}">${all}</div>${pop ? `<p class="cap">※ 인기순 = ${st ? '장바구니 담기' : '알림 신청'} 많은 순 · 같으면 조 순서</p>` : ''}`;
     $$('[data-sort]').forEach(b => b.onclick = () => { ss.set('sort_' + site, b.dataset.sort); vList(site); });
     // 썸네일 클릭률 — 목록 방문(한 사람 한 번) · 카드 클릭(한 사람 한 조 한 번)
-    if (!ss.get('lv_' + site)) { ss.set('lv_' + site, 1); api('listView', { site, ch: CH }).catch(() => {}); }
-    $$('.grid3 a.pcard').forEach(a => a.addEventListener('click', () => { const t = (a.getAttribute('href') || '').split('/')[2]; if (!t || ss.get('lc_' + site + t)) return; ss.set('lc_' + site + t, 1); api('listClick', { team: t, site, ch: CH }).catch(() => {}); }));
+    if (!ss.get('lv_' + site)) { ss.set('lv_' + site, 1); api('listView', { site, ch: CH, anon: anonId() }).catch(() => {}); }
+    $$('.grid3 a.pcard').forEach(a => a.addEventListener('click', () => { const t = (a.getAttribute('href') || '').split('/')[2]; if (!t || ss.get('lc_' + site + t)) return; ss.set('lc_' + site + t, 1); api('listClick', { team: t, site, ch: CH, anon: anonId() }).catch(() => {}); }));
   } catch (e) { view.innerHTML = (st ? storeBar() : fundBar()) + errBox(e); }
 }
 
@@ -459,7 +459,7 @@ function bindItem(site, team, d, draw) {
       btn.disabled = true;
       try {
         if (galCtx) { if (galCtx.self) { toast('내 페이지예요 😊 응원은 다른 사람이 눌러야 쌓여요'); return; } await (galCtx.lp ? api('lpReact', { ...feedArgs(), id: galCtx.lp, kind: 'cart' }) : api('gReact', { ...feedArgs(), site: 'store', pid: galCtx.pid, kind: 'cart' })); }
-        else if (!ss.get('ct_' + team)) { await api('cart', { team, option: o ? o.name : '', qty: qtyAll, addon: cartSel.add ? d.addonName : '', ch: CH }); ss.set('ct_' + team, 1); }
+        else if (!ss.get('ct_' + team)) { await api('cart', { team, option: o ? o.name : '', qty: qtyAll, addon: cartSel.add ? d.addonName : '', ch: CH, anon: anonId() }); ss.set('ct_' + team, 1); }
         adConv();
         modal(buy ? thanks('🛍️ 구매하기를 눌렀어요!', '실제 결제는 없고, 장바구니 수에 함께 쌓여요.', 'store')
           : thanks('🛒 장바구니에 담았어요!', '교육용 실습이라 실제 구매 · 배송은 없어요.', 'store'));
@@ -483,7 +483,7 @@ function bindItem(site, team, d, draw) {
       $('#ok').onclick = async () => {
         const nick = $('#nick').value.trim(); if (!nick) { $('#nick').focus(); return; }
         $('#ok').disabled = true;
-        try { const r = await api('alarm', { team, nick, want: $('#want') ? $('#want').value : '', ch: CH }); ss.set('al_' + team, 1); adConv(); d.alarms = r.count; closeModal(); draw();
+        try { const r = await api('alarm', { team, nick, want: $('#want') ? $('#want').value : '', ch: CH, anon: anonId() }); ss.set('al_' + team, 1); adConv(); d.alarms = r.count; closeModal(); draw();
           modal(thanks('🔔 알림 신청 완료!', '교육용 실습이라 실제 오픈 · 결제는 없어요.', 'fund')); }
         catch (e) { toast(e.message); $('#ok').disabled = false; }
       };
@@ -627,7 +627,7 @@ async function vGallery(site) {
       <p class="cap">※ 수업 연습용 가상 페이지 — 실제 판매 · 결제 · 배송 없음 · 평가 = 우리 반 교육생이 상세페이지 심사 배점(50점)으로 남긴 평균</p>`;
     $$('[data-gs]').forEach(b => b.onclick = () => { ss.set('gsort_' + site, b.dataset.gs); vGallery(site); });
     // 썸네일 클릭률(개인 상품) — 목록 방문 한 사람 한 번 · 카드 클릭 한 사람 한 페이지 한 번
-    if (!ss.get('glv_' + site)) { ss.set('glv_' + site, 1); api('listView', { site, gal: 1, ch: CH }).catch(() => {}); }
+    if (!ss.get('glv_' + site)) { ss.set('glv_' + site, 1); api('listView', { site, gal: 1, ch: CH, anon: anonId() }).catch(() => {}); }
     $$('.grid3 a.pcard').forEach(a => a.addEventListener('click', () => { const pid = decodeURIComponent((a.getAttribute('href') || '').split('/')[3] || ''); if (!pid || ss.get('glc_' + site + pid)) return; ss.set('glc_' + site + pid, 1); api('gReact', { ...feedArgs(), site, pid, kind: 'click' }).catch(() => {}); }));
   } catch (e) { view.innerHTML = bar + splitTab(site, 'me') + errBox(e); }
 }
@@ -1409,7 +1409,9 @@ function rankShape_(F, myTeam, myKey, prev, today) {
   const T = F.teams.slice().sort((a, b) => a.r - b.r), P = F.persons;
   const mt = myTeam ? T.find(x => x.team === myTeam) : null, mp = myKey ? P.find(x => x.id === myKey) : null;
   const hall = {}; K.forEach(k => { hall[k] = P.filter(x => rk(x, k) && rk(x, k) <= 3).sort((a, b) => rk(a, k) - rk(b, k)).slice(0, 5).map(x => ({ team: x.team, name: x.name, rank: rk(x, k) })); });
+  const FL = F.flags || { teams: {}, persons: {} }; // 의심 활동(공개 표시)
   return { ok: true, at: F.at, from: F.from, to: F.to, pqTo: F.pqTo, blindT: BT, blindP: BP, myTeam: myTeam || '',
+    flags: { teams: Object.keys(FL.teams || {}).map(t => ({ team: t, n: FL.teams[t].n, at: FL.teams[t].at })), persons: Object.keys(FL.persons || {}).map(k => { const i = k.indexOf('|'); return { team: k.slice(0, i), name: k.slice(i + 1), n: FL.persons[k].n, at: FL.persons[k].at }; }) },
     emptyT: empty(T), emptyP: empty(P), hasPrev: !!prev,
     teams: BT ? null : T.map(x => ({ team: x.team, r: x.r, ranks: ranks(x) })),
     teamGap: BT || !mt ? null : gap(T, mt), teamRise: BT ? [] : rise(T, prev && prev.t, 0).map(o => ({ team: o.x.team, d: o.d })), teamRiseK: BT ? {} : riseK(T, prev && prev.t, o => ({ team: o.x.team, d: o.d })),
@@ -1426,6 +1428,7 @@ async function vRank() {
   loading();
   try {
     const R = await api('rankClass', { token: tok });
+    const FL = R.flags || { teams: [], persons: [] };
     const md = x => x ? x.slice(5).replace('-', '/') : '';
     const tn = t => (C.TEAMS.find(x => x.t === t) || {}).n || '';
     const rc = v => v ? (v === 1 ? '<b class="crown">👑 1위</b>' : `<b>${v}위</b>`) : '<span class="meta">—</span>';
@@ -1444,7 +1447,7 @@ async function vRank() {
       teamSec = `${crowns ? `<div class="chips">${crowns}</div>` : ''}
         <div class="rkrow">${my ? `<div class="card rkme"><div class="meta">우리 조</div>${!RK.some(([k]) => my.ranks[k]) ? '<div class="meta" style="margin-top:6px">아직 쌓인 기록이 없어요 — 첫 방문 · 장바구니 · 알림 신청부터</div>' : ''}<div class="big" ${!RK.some(([k]) => my.ranks[k]) ? 'hidden' : ''}>${my.r}위 <small class="meta">/ ${T.length}개 조</small></div><div ${!RK.some(([k]) => my.ranks[k]) ? 'hidden' : ''}>${gapTxt(R.teamGap, '지금')}</div></div>` : ''}
         ${riseBox('(어제보다 가장 많이 오른 조)', R.teamRise, R.teamRiseK, x => esc(x.team) + '조')}</div>
-        <div class="tblw"><table class="rank"><thead><tr><th>순위</th><th>조</th>${RK.map(([k, lb]) => `<th class="r">${lb}</th>`).join('')}</tr></thead><tbody>${T.map(x => `<tr class="${x.team === R.myTeam ? 'mine' : ''}"><td>${RK.some(([k]) => x.ranks[k]) ? `<b>${x.r}</b>` : '<span class="meta">—</span>'}</td><td><b>${esc(x.team)}조</b> <span class="meta">${esc(tn(x.team))}</span></td>${RK.map(([k]) => `<td class="r">${rc(x.ranks[k])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+        <div class="tblw"><table class="rank"><thead><tr><th>순위</th><th>조</th>${RK.map(([k, lb]) => `<th class="r">${lb}</th>`).join('')}</tr></thead><tbody>${T.map(x => `<tr class="${x.team === R.myTeam ? 'mine' : ''}"><td>${RK.some(([k]) => x.ranks[k]) ? `<b>${x.r}</b>` : '<span class="meta">—</span>'}</td><td><b>${esc(x.team)}조</b> <span class="meta">${esc(tn(x.team))}</span>${FL.teams.some(f => f.team === x.team) ? ' <b style="color:#C0392B">⚠ 의심 활동</b>' : ''}</td>${RK.map(([k]) => `<td class="r">${rc(x.ranks[k])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
         <p class="cap">※ 점수는 가리고 순위만 · 상세 방문은 1인당 · Q&A 질문 수는 조원 평균 · 광고 CTR은 조 광고 · 12/13~12/14는 블라인드</p>`;
     }
     let perSec;
@@ -1458,8 +1461,9 @@ async function vRank() {
         <div class="hall">${RK.map(([k, lb]) => { const L = (R.hall || {})[k] || []; return `<div class="card"><div class="meta"><b>${lb}</b></div>${L.length ? L.map(x => `<div class="hrow ${R.me && R.myTeam === x.team && false ? 'mine' : ''}">${x.rank === 1 ? '🥇' : x.rank === 2 ? '🥈' : '🥉'} ${esc(x.team)}조 ${esc(x.name)}</div>`).join('') : '<div class="meta" style="margin-top:6px">아직 없음 — 첫 주인공이 되어 보세요</div>'}</div>`; }).join('')}</div>
         <p class="cap">※ 대표 상품 기준 · 점수는 가리고 순위만 · 반 전체 개인 순위는 공개하지 않아요 · 12/14~12/15는 블라인드 · 정성 50(반 친구 평가)은 12/16에 더해요</p>`;
     }
+    const flagBox = (FL.teams.length || FL.persons.length) ? `<div class="seo" style="margin:0 0 14px"><b>⚠ 의심 활동 감지 — 강사 확인 중</b>${FL.teams.map(x => `<span>· <b>${esc(x.team)}조</b> — ${esc(x.at)}부터 10분 동안 처음 보는 기기 ${x.n}대가 한꺼번에 방문</span>`).join('')}${FL.persons.map(x => `<span>· <b>${esc(x.team)}조 ${esc(x.name)}</b> — ${esc(x.at)}부터 10분 동안 처음 보는 기기 ${x.n}대가 한꺼번에 방문</span>`).join('')}<span style="color:var(--sub)">매크로 · 자동 클릭으로 확인되면 그 지표는 0점 · 같은 기기의 반복 방문 · 장바구니 · 알림 신청은 원래 1번만 셉니다</span></div>` : '';
     view.innerHTML = `${mgrBar()}<div class="lhead"><div><h1 style="font-size:22px">🏆 정량 순위</h1><div class="meta">정량 50점 지표 7개의 순위 · 점수는 가리고 순위만 · 우리 반 안에서만 · 5분마다 갱신${R.at ? ' · ' + esc(R.at.slice(5, 16)) + ' 기준' : ''}</div></div></div>
-      <div class="sec"><h2>조 순위 <small class="meta" style="font-weight:500">${md(R.from)}~${md(R.to)} · 12/15 조별 심사</small></h2>${teamSec}</div>
+      ${flagBox}<div class="sec"><h2>조 순위 <small class="meta" style="font-weight:500">${md(R.from)}~${md(R.to)} · 12/15 조별 심사</small></h2>${teamSec}</div>
       <div class="sec"><h2>개인 순위 <small class="meta" style="font-weight:500">${md(R.from)}~${md(R.pqTo)} · 12/16 개별 심사</small></h2>${perSec}</div>`;
   } catch (e) { if (/입장/.test(e.message)) { logout(['p', 't']); return loginPage('#/rank'); } view.innerHTML = mgrBar() + errBox(e); }
 }
@@ -1553,6 +1557,7 @@ async function vPresAdmin() {
     <div class="sec"><h2>최종 점수</h2><div class="card tblw"><table><thead><tr><th>순위</th><th>조</th><th class="r">정량(50)</th><th class="r">교육생(25)</th><th class="r">강사(25)</th><th class="r">합계(100)</th></tr></thead><tbody>
       ${rows.sort((a, b) => rk[a.team] - rk[b.team] || order(a.team) - order(b.team)).map(x => `<tr><td>${rk[x.team]}위</td><td><b>${esc(x.team)}조</b> <small class="meta">${esc((teamInfo(x.team) || {}).n || '')}</small></td><td class="r num">${x.quant}</td><td class="r num">${x.n ? x.stu + ` <small class="meta">(${x.n}명)</small>` : '—'}</td><td class="r num">${x.instItems ? x.inst : '—'}</td><td class="r num"><b>${x.total}</b></td></tr>`).join('')}
     </tbody></table></div><p class="cap">※ 교육생 = 평가한 교육생 합계(5~25점)의 평균 · 강사 = 강사 합계 그대로 · 아직 평가가 없으면 0으로 계산</p></div>
+    ${(() => { const F = R.flags || { teams: {}, persons: {} }; const T = Object.keys(F.teams || {}), P = Object.keys(F.persons || {}); return (T.length || P.length) ? `<div class="seo" style="margin:0 0 14px"><b>⚠ 의심 활동 감지</b> <span class="meta">(교육생 '정량 순위' 화면에도 같은 안내가 보임)</span>${T.map(t => `<span>· <b>${esc(t)}조</b> — ${esc(F.teams[t].at)}부터 10분 동안 처음 보는 기기 ${F.teams[t].n}대</span>`).join('')}${P.map(k => `<span>· <b>${esc(k.replace('|', '조 '))}</b> — ${esc(F.persons[k].at)}부터 10분 동안 처음 보는 기기 ${F.persons[k].n}대</span>`).join('')}<span style="color:var(--sub)">기준: 기록이 3번 이하인 새 기기가 한 페이지에 10분 안에 20대 이상 · 같은 기기의 반복 방문 · 장바구니 · 알림 신청 · 목록 클릭은 점수에서 1번만 셈</span></div>` : ''; })()}
     <div class="sec"><h2>H-마켓 정량 <small class="meta" style="font-weight:500">지표 7개 · 배점 = 광고 CTR 7.5 · 썸네일 7.5 · 방문 5 · 장바구니 10 · 알림 신청 10 · Q&A 답변율 5 · Q&A 질문 수 5 · 9개 조 순위대로(1위 배점 전부 → 9위 1/9) · 같으면 같은 순위 · 기록이 0이면 0점</small></h2><div class="card tblw"><table><thead><tr><th>조</th>${QK.map(q => `<th class="r">${q[1]} <small>${PW_T[q[0]]}</small></th>`).join('')}<th class="r">합계</th></tr></thead><tbody>
       ${rows.slice().sort((a, b) => order(a.team) - order(b.team)).map(x => `<tr><td>${esc(x.team)}조</td>${QK.map(q => `<td class="r num">${q[2](x)} <small class="meta">${x.pts[q[0]].rank}위 · ${x.pts[q[0]].pt}</small></td>`).join('')}<td class="r num"><b>${x.quant}</b></td></tr>`).join('')}
     </tbody></table></div><p class="cap">※ 방문 · 장바구니 · 알림 신청 = 조 상품 페이지(추가 상품 포함) · 썸네일 클릭률 = 목록에서 그 조 카드를 누른 사람 ÷ 목록 방문(H-스토어 + H-펀딩랩 · 기간 중 ${R.lv || 0}명) · CTR = 조 광고 클릭 ÷ 노출(광고 주인 본인 클릭은 원래 빠짐) · H-마켓 방문은 이름 없이 세는 숫자라 조원 방문을 따로 뺄 수 없음 · Q&A 질문 수 = 조원이 나로 입장해 질문한 서로 다른 상품 수의 1인당 평균(12/14까지 · 조원 수 = 개인 연습에 입장한 사람)</p></div>
