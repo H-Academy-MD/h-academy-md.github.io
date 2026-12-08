@@ -209,6 +209,7 @@ function meLogin_(team, name, pin, pw) {
     if (saved) {
       if (saved !== hash_(team, name, pin)) { cache.put(fk, String(fails + 1), 300); Utilities.sleep(800); throw new Error('본인 번호가 맞지 않습니다 — 잊었으면 강사에게(시트 개인 탭에서 번호 칸을 지우면 새로 정함)'); }
     } else {
+      if (!i) { const dup = sh_('person').getDataRange().getValues().slice(1).find(r => String(r[1]) === name && String(r[0]) !== team); if (dup) throw new Error('이미 ' + dup[0] + '조로 등록된 이름입니다 — 조를 다시 확인해 주세요(같은 이름의 다른 사람이면 강사에게)'); } // 12/8 — 조를 잘못 골라 두 번 등록되는 것 막기
       const cpw = String(cfg_('CLASS_PW') || '');
       if (!cpw) throw new Error('반 비밀번호가 아직 설정 탭에 없습니다 — 강사에게 알려 주세요');
       if (!String(pw || '').trim()) throw new Error(i ? '번호를 새로 정합니다 — 반 비밀번호도 함께 넣어 주세요' : '처음 입장이에요 — 아래 반 비밀번호도 함께 넣어 주세요');
