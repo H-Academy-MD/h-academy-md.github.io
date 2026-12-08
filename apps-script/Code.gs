@@ -548,6 +548,7 @@ function qRows_() { return sh_('qna').getDataRange().getValues().slice(1).map((r
 function qOwner_(token, target) { // 이 페이지에 답할 수 있나
   const k = tok_(token); if (k === 'a') return true;
   if (target.indexOf('p:') === 0) return k === target.split('#')[0];
+  if (k.indexOf('p:') === 0) return baseTeamS_(target) !== '' && k.slice(2).split('|')[0].replace(/[ab]$/, '') === baseTeamS_(target); // 12/8 — 조원이 나로 입장해도 우리 조 페이지 질문(비밀글 포함)을 보고 답할 수 있게
   return k.indexOf('t:') === 0 && baseTeamS_(target) === k.slice(2);
 }
 function qSelf_(viewer, target) { // 우리 조 · 내 페이지에는 질문 안 함
@@ -898,7 +899,6 @@ function site_(s) { if (s !== 'store' && s !== 'fund') throw new Error('사이�
 // 12/8 매크로 대책 — 기기 표시(브라우저마다 다른 값)를 기록 끝 칸에 남기고, 점수 계산에서만 같은 기기 반복을 1번으로 셈(시트 기록은 지우지 않음)
 function anon_(a) { a = String(a || ''); return /^[a-z0-9]{8,24}$/.test(a) ? a : ''; }
 function once_() { const m = {}; return (dev, key) => { dev = String(dev || ''); if (!dev) return true; const k = dev + '#' + key; if (m[k]) return false; m[k] = 1; return true; }; } // 기기 표시 없는 옛 기록은 그대로 셈
-function tms_(t) { if (t instanceof Date) return t.getTime(); const d = new Date(String(t).replace(' ', 'T') + '+09:00'); return isNaN(d) ? 0 : d.getTime(); }
 // 의심 활동 — 처음 보는 기기(전체 기록 3번 이하)가 한 페이지에 10분 안에 20대 이상 몰리면 표시(강사 확인용 · 점수는 그대로)
 function floodFlags_() {
   const inR = t => { const d = day_(t); return d >= PRES_FROM && d <= PQ_TO; };

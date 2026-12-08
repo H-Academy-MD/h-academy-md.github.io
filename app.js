@@ -403,7 +403,7 @@ const qnaCache = {};
 const qWho = w => String(w).includes('|') ? String(w).replace('|', '조 ') : w; // '3|홍길동' → '3조 홍길동'
 async function qnaMount(t, fresh) {
   const box = $('#qna'); if (!box) return;
-  const tok = auth.p || auth.t || auth.a; const key = (t.pid || t.team) + '|' + t.site + '|' + tok; // 입장한 사람이 바뀌면 새로 불러옴
+  const tok = (!t.pid && auth.t && baseTeam(String(ss.get('team') || '')) === baseTeam(String(t.team || ''))) ? auth.t : (auth.p || auth.t || auth.a); const key = (t.pid || t.team) + '|' + t.site + '|' + tok; // 우리 조 페이지는 조로 입장해 있으면 조 입장권으로(답변 · 비밀글) // 입장한 사람이 바뀌면 새로 불러옴
   if (!tok) { box.innerHTML = `<h2 class="qh">Q&A</h2><div class="qempty">💬 상품 Q&A는 H-Academy 교육생만 보고 쓸 수 있어요 · <a href="#/my">교육생 입장 →</a></div>`; return; }
   if (!qnaCache[key] || fresh) { box.innerHTML = `<h2 class="qh">Q&A</h2><div class="qempty">불러오는 중…</div>`; try { qnaCache[key] = await api('qnaList', { token: tok, site: t.site, ...(t.pid ? { pid: t.pid } : { team: t.team }) }); } catch (e) { box.innerHTML = `<h2 class="qh">Q&A</h2><div class="qempty">${esc(e.message)}</div>`; return; } }
   const R = qnaCache[key]; if (!$('#qna')) return; const B = $('#qna');
