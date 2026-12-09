@@ -1321,7 +1321,7 @@ const AI_FAQ = [
   [['기본 문구', '문구', '카피'], '기본 문구는 어떻게 써요?', '1~2문장으로 짧게, 고객이 겪는 장면이나 바뀌는 점을 먼저 써요. 예: "출근길에 담은 커피가 점심까지 따뜻해요." 가격 · 할인보다 왜 필요한지가 먼저예요.'],
   [['제목', '몇 자', '글자'], '제목은 몇 자가 좋아요?', '25자 안팎이 한눈에 읽혀요. 무엇을 파는지 + 가장 큰 장점 하나를 넣어 보세요.'],
   [['행동 유도', '버튼', 'cta'], '행동 유도 버튼은 뭘 골라요?', 'H-스토어 페이지로 보내면 「지금 구매하기」 · 「쇼핑하기」, H-펀딩랩 페이지로 보내면 「알림 받기」가 잘 맞아요. 목표가 알아보기면 「더 알아보기」예요.'],
-  [['이미지', '사진', '크기', '비율'], '이미지는 어떤 크기로 올려요?', '1:1(정사각형) 또는 4:5(세로), 한 변 1,080px 이상이에요. 피드에서 스크롤을 멈추게 할 한 장면을 크게 보여 주세요.'],
+  [['이미지', '사진', '크기', '비율'], '이미지는 어떤 크기로 올려요?', '1:1(정사각형) 또는 4:5(세로), 한 변 1,080px 이상이에요. 움직이는 GIF도 2MB까지 올릴 수 있어요. 피드에서 스크롤을 멈추게 할 한 장면을 크게 보여 주세요.'],
   [['내가 눌', '내 광고', '셀프'], '내 광고를 내가 눌러도 되나요?', '눌러도 노출 · 클릭에 세지지 않아요. 같은 브라우저로 여러 번 들어와도 한 번만 세요.'],
   [['공개', '걸 수 없', '연결'], '광고를 걸 페이지가 안 골라져요', '광고는 공개된 페이지에만 걸 수 있어요. 조 상품은 강사님이 공개한 뒤, 개인 상품은 「갤러리에 올리기」를 한 뒤에 골라져요.']
 ];
@@ -1403,8 +1403,8 @@ async function vAds(owner, editId) {
       <div class="adstep"><span>3</span><b>광고</b></div>
       <div class="f"><label for="adn">광고 이름</label><input id="adn" maxlength="40" value="${esc(cur.adname)}" placeholder="예: 출근길 커피_1:1_A"></div>
       <div class="f"><label>광고 설정 — 계정</label><div class="ro">${esc(brand)}(인스타그램 계정 대신 연습 이름)</div></div>
-      <div class="f"><label>형식</label><div class="radios"><label><input type="radio" checked disabled> 단일 이미지 또는 동영상</label><label class="off"><input type="radio" disabled> 슬라이드 <small>연습 없음</small></label><label class="off"><input type="radio" disabled> 컬렉션 <small>연습 없음</small></label></div><div class="help">슬라이드 = 옆으로 넘겨 보는 카드 여러 장(최대 10장, 카드마다 이미지·링크 따로) / 컬렉션 = 위에 대표 이미지, 아래 상품 사진 3~4개(누르면 전체 화면 상품 목록) / 연습은 모두 단일 이미지 — 같은 형식이어야 CTR을 공정하게 비교할 수 있어요</div></div>
-      <div class="f"><label>미디어 <small class="meta">(이미지 · 한 변 1,080px 이상)</small></label><div class="radios">${[['1:1', '정사각형 1:1'], ['4:5', '세로 4:5']].map(x => `<label><input type="radio" name="fmt" value="${x[0]}" ${cur.fmt === x[0] ? 'checked' : ''}> ${x[1]}</label>`).join('')}</div><input type="file" accept="image/*" id="adimg" style="margin-top:6px"><div class="hint">고른 비율로 가운데가 잘려 보임 — 미리 1:1 또는 4:5로 잘라 올리면 정확 · 광고 이미지에는 문구를 넣어도 됨(글자가 너무 많으면 노출이 줄 수 있음)</div></div>
+      <div class="f"><label>형식</label><div class="radios"><label><input type="radio" checked disabled> 단일 이미지(움직이는 GIF 가능)</label><label class="off"><input type="radio" disabled> 슬라이드 <small>연습 없음</small></label><label class="off"><input type="radio" disabled> 컬렉션 <small>연습 없음</small></label></div><div class="help">슬라이드 = 옆으로 넘겨 보는 카드 여러 장(최대 10장, 카드마다 이미지·링크 따로) / 컬렉션 = 위에 대표 이미지, 아래 상품 사진 3~4개(누르면 전체 화면 상품 목록) / 연습은 모두 단일 이미지 — 같은 형식이어야 CTR을 공정하게 비교할 수 있어요</div></div>
+      <div class="f"><label>미디어 <small class="meta">(이미지 · 움직이는 GIF 2MB까지 · 한 변 1,080px 이상)</small></label><div class="radios">${[['1:1', '정사각형 1:1'], ['4:5', '세로 4:5']].map(x => `<label><input type="radio" name="fmt" value="${x[0]}" ${cur.fmt === x[0] ? 'checked' : ''}> ${x[1]}</label>`).join('')}</div><input type="file" accept="image/*" id="adimg" style="margin-top:6px"><div class="hint">고른 비율로 가운데가 잘려 보임 — 미리 1:1 또는 4:5로 잘라 올리면 정확 · 광고 이미지에는 문구를 넣어도 됨(글자가 너무 많으면 노출이 줄 수 있음)</div></div>
       <div class="f"><label for="adtx">기본 문구 <small class="meta" id="adtxn"></small></label><textarea id="adtx" maxlength="300" rows="3" placeholder="1~2문장 — 고객의 고민에서 시작">${esc(cur.text || '')}</textarea></div>
       <div class="f"><label for="adti">제목 <small class="meta" id="adtin"></small></label><input id="adti" maxlength="40" value="${esc(cur.title || '')}" placeholder="25자 안팎"></div>
       <div class="f"><label for="adde">설명 <small class="meta">(선택)</small></label><input id="adde" maxlength="60" value="${esc(cur.desc || '')}" placeholder="예: 첫 판매 가격 · 2개 세트"></div>
@@ -1437,7 +1437,7 @@ async function vAds(owner, editId) {
   };
   $('#adf').addEventListener('input', pv); $('#adf').addEventListener('change', pv); pv();
   aiCtx = () => { const a = val(); return { 목표: a.goal, 연결: a.site === 'fund' ? 'H-펀딩랩' : 'H-스토어', 추가상품: a.x || 0, 연령: (a.ageMin || '') + '~' + (a.ageMax || ''), 성별: a.gender, 관심사: a.interests, 일일예산: a.budget, 시작일: a.start, 종료일: a.end, 형식: a.fmt, 기본문구: a.text, 제목: a.title, 설명: a.desc, 행동유도: a.cta }; };
-  $('#adimg').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { const bmp = await new Promise((res2, rej) => { const im = new Image(); im.onload = () => res2(im); im.onerror = rej; im.src = URL.createObjectURL(f); }); if (Math.min(bmp.naturalWidth, bmp.naturalHeight) < 1080) toast(`이미지가 ${bmp.naturalWidth}×${bmp.naturalHeight}px — 한 변 1,080px 이상 권장`); toast('올리는 중…'); imgUrl = await uploadImg(f, 1440); pv(); toast('이미지를 올렸습니다'); } catch (err) { toast(err.message || '이미지를 올리지 못했습니다'); } };
+  $('#adimg').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { const bmp = await new Promise((res2, rej) => { const im = new Image(); im.onload = () => res2(im); im.onerror = rej; im.src = URL.createObjectURL(f); }); if (Math.min(bmp.naturalWidth, bmp.naturalHeight) < 1080) toast(`이미지가 ${bmp.naturalWidth}×${bmp.naturalHeight}px — 한 변 1,080px 이상 권장`); toast('올리는 중…'); imgUrl = await uploadImg(f, 1440, f.type === 'image/gif'); pv(); toast(f.type === 'image/gif' ? '움직이는 GIF를 올렸습니다' : '이미지를 올렸습니다'); } catch (err) { toast(err.message || '이미지를 올리지 못했습니다'); } };
   $('#adf').onsubmit = async e => { e.preventDefault(); const b = $('#adf button[type=submit]'); b.disabled = true; try { await api('adSave', { token: tok, owner, ad: val() }); toast(cur.id ? '수정했습니다' : '게시했습니다 — H-피드에 노출됩니다'); go('#/ads/' + owner); } catch (err) { toast(err.message); b.disabled = false; } };
 }
 
