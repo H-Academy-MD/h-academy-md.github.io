@@ -820,6 +820,7 @@ function rankFull_() { // 5분 캐시 — 여럿이 한꺼번에 열어도 시�
     teams: rk(P.rows.map(r => ({ id: r.team, team: r.team, quant: r.quant, pts: r.pts })), true),
     persons: rk(Object.keys(pq).map(k => { const i = k.indexOf('|'); return { id: k, team: k.slice(0, i), name: k.slice(i + 1), quant: pq[k].quant, pts: pq[k].pts }; })) };
   try { const t = {}, pp = {}; const K7 = ['ctr', 'thumb', 'visit', 'cartRate', 'alarmRate', 'qna', 'ask'], sn = x => [x.r].concat(K7.map(k => x.pts[k] && x.pts[k].v > 0 ? x.pts[k].rank : 0)); F.teams.forEach(x => { t[x.id] = sn(x); }); F.persons.forEach(x => { pp[x.id] = sn(x); }); PropertiesService.getScriptProperties().setProperty('rankSnap_' + today, JSON.stringify({ t: t, p: pp })); } catch (e) {}
+  try { F.sales = salesBoard_(); } catch (e) { F.sales = null; }
   try { C.put('rankFull', JSON.stringify(F), 300); } catch (e) {}
   return F;
 }
@@ -831,12 +832,39 @@ function installRankTrigger() {
   rankSnapNightly(); // 설치하면서 오늘 순위도 한 번 저장
   return '설치 완료 — 매일 밤 23시대에 정량 순위를 저장합니다';
 }
+// H-마켓 가매출(12/10 사용자 — 온라인 매출 = 트래픽 × 객단가) — 실제 결제가 없어 장바구니 · 알림 신청(예약)을 금액으로 바꿔 셈 · 12/8부터 지금까지
+// 트래픽 = 상세 방문(같은 브라우저 하루 1번) · 주문 = 장바구니 + 알림 신청(같은 브라우저 한 페이지 1번) · 금액: 장바구니 = (판매가 + 옵션 추가금) × 수량, 알림 신청 = 고른 리워드 가격(못 찾으면 가장 싼 리워드)
+// 조 = 조 상품 페이지만 · 개인 = 1인 1페이지(대표 · 추가) 합계 · 상품 가격은 지금 공개된 페이지 기준 · 숫자 판단(전환율 · 객단가 읽기)은 12/14
+function salesBoard_() {
+  const from = PRES_FROM, base = t => String(t).replace(/[ab]$/, ''), inR = t => day_(t) >= from;
+  const pub = {}; rows_().slice(1).forEach(r => { pub[String(r[0]) + '|' + r[1]] = parse_(r[4]); });
+  const sp = d => d ? Math.max(0, (+d.price || 0) - (d.discOn === '설정함' ? +d.disc || 0 : 0)) : 0;
+  const cartVal = (d, opt, qty) => { if (!d) return 0; const b = sp(d), O = d.options || []; const parts = String(opt || '').split(' / ').filter(Boolean); if (!parts.length) return b * (+qty || 1); let v = 0; parts.forEach(x => { const m = x.match(/^(.*?)(?: ×(\d+))?$/) || [x, x]; const o = O.find(z => z.name === m[1]); v += (b + (o ? +o.add || 0 : 0)) * (+m[2] || 1); }); return v; };
+  const minRw = d => { const P = ((d && d.rewards) || []).map(r => +r.price || 0).filter(x => x > 0); return P.length ? Math.min.apply(null, P) : 0; };
+  const rwVal = (d, want) => { const w = String(want || ''); const r = ((d && d.rewards) || []).find(x => x.name && (w === x.name || w.slice(-(x.name.length + 3)) === ' · ' + x.name)); return r ? +r.price || 0 : minRw(d); };
+  const T = {}; MAIN.forEach(t => { T[t] = { team: t, traffic: 0, orders: 0, sales: 0 }; }); const tb = t => T[base(t)];
+  const seen = once_();
+  sh_('visit').getDataRange().getValues().slice(1).forEach(r => { const o = tb(r[1]); if (o && inR(r[0]) && seen(r[4], 'v' + base(r[1]) + r[2] + day_(r[0]))) o.traffic++; });
+  sh_('cart').getDataRange().getValues().slice(1).forEach(r => { const o = tb(r[1]); if (o && inR(r[0]) && seen(r[6], 'c' + base(r[1]))) { o.orders++; o.sales += cartVal(pub[String(r[1]) + '|store'], r[2], r[3]); } });
+  sh_('alarm').getDataRange().getValues().slice(1).forEach(r => { const o = tb(r[1]); if (o && inR(r[0]) && seen(r[5], 'a' + base(r[1]))) { o.orders++; o.sales += rwVal(pub[String(r[1]) + '|fund'], r[3]); } });
+  const G = {}; sh_('person').getDataRange().getValues().slice(1).forEach(v => { G[String(v[0]) + '|' + String(v[1])] = { store: parse_(v[7]), fund: parse_(v[8]) }; });
+  sh_('pextra').getDataRange().getValues().slice(1).forEach(v => { const k = String(v[0]) + '|' + String(v[1]); (G[k] = G[k] || {})['store:x' + v[2]] = parse_(v[4]); });
+  const P = { traffic: 0, orders: 0, sales: 0 }; const pm = {};
+  sh_('preact').getDataRange().getValues().slice(1).forEach(r => { if (!inR(r[0])) return; const kind = String(r[4]), site = String(r[3]), k = String(r[1]) + '|' + String(r[2]), who = String(r[5]); if (['visit', 'cart', 'alarm'].indexOf(kind) < 0 || !who || blocked_(r[7])) return;
+    const key = who + '#' + kind + site + k + (kind === 'visit' ? day_(r[0]) : ''); if (pm[key]) return; pm[key] = 1; const g = G[k] || {};
+    if (kind === 'visit') P.traffic++; else { P.orders++; P.sales += kind === 'alarm' ? minRw(g.fund) : sp(g[site] || g.store); } });
+  const teams = MAIN.map(t => T[t]).sort((a, b) => b.sales - a.sales || b.orders - a.orders || +a.team - +b.team);
+  const sum = k => teams.reduce((a, x) => a + x[k], 0) + P[k];
+  return { from: from, at: now_(), total: { traffic: sum('traffic'), orders: sum('orders'), sales: sum('sales') }, team: { traffic: teams.reduce((a, x) => a + x.traffic, 0), orders: teams.reduce((a, x) => a + x.orders, 0), sales: teams.reduce((a, x) => a + x.sales, 0) }, person: P, teams: teams };
+}
 function rankClass_(token) {
   const k = tok_(token), myTeam = k.indexOf('t:') === 0 ? k.slice(2) : k.indexOf('p:') === 0 ? k.slice(2).split('|')[0] : '', myKey = k.indexOf('p:') === 0 ? k.slice(2) : '';
   const F = rankFull_(); const y = new Date(); y.setDate(y.getDate() - 1); const yd = Utilities.formatDate(y, 'Asia/Seoul', 'yyyy-MM-dd');
   let prev = null; try { prev = JSON.parse(PropertiesService.getScriptProperties().getProperty('rankSnap_' + yd) || 'null'); } catch (e) {}
   const y2 = new Date(); y2.setDate(y2.getDate() - 2); let prev2 = null; try { prev2 = JSON.parse(PropertiesService.getScriptProperties().getProperty('rankSnap_' + Utilities.formatDate(y2, 'Asia/Seoul', 'yyyy-MM-dd')) || 'null'); } catch (e) {}
-  return rankShape_(F, myTeam.replace(/[ab]$/, ''), myKey, prev, F.day, prev2);
+  const R = rankShape_(F, myTeam.replace(/[ab]$/, ''), myKey, prev, F.day, prev2);
+  if (F.sales) R.sales = R.blindT ? { from: F.sales.from, total: F.sales.total, team: F.sales.team, person: F.sales.person, teams: null } : F.sales; // 블라인드 동안은 조별 순서만 가림
+  return R;
 }
 // 정량 순위 → 교육생에게 보낼 모양(12/7 확정) — 점수 · 수치는 빼고 순위만 · 지표별 1위 · 오늘의 상승왕 · 다음 순위까지 가장 차이 나는 지표 · 개인은 명예의 전당(지표별 TOP 3) + 내 순위(나만) · 막판 블라인드(조 12/13~ · 개인 12/14~)
 function rankShape_(F, myTeam, myKey, prev, today, prev2) { // prev = 어젯밤 순위 · prev2 = 그젯밤 순위(어제의 상승왕)
