@@ -480,9 +480,9 @@ function adFeed_(viewer, persona) {
     if (a.gender !== '전체' && persona.gender && persona.gender !== a.gender) return;
     if (a.interests.length && persona.interest && a.interests.indexOf(persona.interest) < 0) return;
     const per = a.owner.indexOf('|') > 0; const [t, n] = a.owner.split('|');
-    out.push({ id: a.id, site: a.site, fmt: a.fmt, img: a.img, text: a.text, title: a.title, desc: a.desc, cta: a.cta, land: per ? '#/lp/' + a.id : '#/' + a.site + '/' + a.owner, brand: per ? t + '조 ' + (viewer.indexOf('f:') === 0 ? maskName_(n) : n) : a.owner + '조', mine: a.owner === viewer || a.owner + '조' === viewer, w: Math.random() * Math.sqrt(a.budget) });
+    out.push({ rep: a.budget >= 30000 ? 3 : a.budget >= 10000 ? 2 : 1, id: a.id, site: a.site, fmt: a.fmt, img: a.img, text: a.text, title: a.title, desc: a.desc, cta: a.cta, land: per ? '#/lp/' + a.id : '#/' + a.site + '/' + a.owner, brand: per ? t + '조 ' + (viewer.indexOf('f:') === 0 ? maskName_(n) : n) : a.owner + '조', mine: a.owner === viewer || a.owner + '조' === viewer, w: Math.random() * Math.sqrt(a.budget) });
   });
-  out.sort((p, q) => q.w - p.w); out.forEach(o => delete o.w);
+  out.sort((p, q) => q.w - p.w); out.forEach(o => delete o.w); // rep = 피드에 나오는 횟수(12/9 실제처럼 예산이 크면 빈도도 ↑ · 일일 예산 1만 원 이상 2번 · 3만 원 이상 3번 · 노출 · 비용은 그대로 한 사람 하루 한 번)
   return out;
 }
 function adEvent_(viewer, id, kind, by) {
@@ -917,7 +917,7 @@ const AI_SYS = [
   '- 순서: 캠페인(목표) → 광고 세트(연결할 페이지 · 타깃 · 예산 · 일정 · 노출 위치) → 광고(미디어 · 기본 문구 · 제목 · 설명 · 행동 유도). 실제 결제 · 실제 메타 광고 없음(연습).',
   '- 광고 묶음: 조 광고(조로 입장) 조당 총예산 10만 원 · 5개까지 → 조별 심사 12/15 광고 CTR. 내 대표 상품 광고(나로 입장) 인당 10만 원 · 5개까지 → 개별 심사 12/16 광고 CTR. 내 추가 상품 광고는 따로 10만 원 · 따로 5개까지 · 점수에는 안 들어가고 참고만.',
   '- 총예산은 평가 기간(조 12/8~12/14 · 개인 12/8~12/15)에 쓰는 돈만 따짐. 그 뒤(~12/31)는 일일 예산만. 광고마다 일일 예산(1천~10만 원) · 시작일 · 종료일(12/31까지) 필수. 계획 합계가 총예산을 넘으면 저장 안 됨. 다 쓰면 그 묶음 광고가 평가 기간 동안 멈춤. 비용은 가정: 노출 1,000회당 1만 원.',
-  '- H-피드: 인스타그램처럼 일반 게시물 사이에 광고가 섞여 나옴. 보는 사람이 고른 연령 · 성별 · 관심사에 맞는 광고만 나오고(타깃이 너무 좁으면 노출이 줄어듦), 예산이 클수록 앞에 올 확률이 높음.',
+  '- H-피드: 인스타그램처럼 일반 게시물 사이에 광고가 섞여 나옴. 보는 사람이 고른 연령 · 성별 · 관심사에 맞는 광고만 나오고(타깃이 너무 좁으면 노출이 줄어듦), 예산이 클수록 앞에 올 확률이 높고, 일일 예산 1만 원 이상은 피드에 2번 · 3만 원 이상은 3번 나옴(노출 · 비용은 한 사람 하루 한 번만 셈). 총예산 10만 원 안에서 크게 짧게(집중) 할지 작게 오래(분산) 할지가 노출 전략.',
   '- 노출 = 광고가 화면에 1초 이상 절반 넘게 보였을 때(한 사람 하루 한 번). CTR(클릭률) = 클릭 ÷ 노출. 내 광고는 내가 보거나 눌러도 세지지 않음.',
   '- 광고를 누르면 조 상품 페이지(강사 공개 뒤) 또는 내 개인 상품 페이지(갤러리에 올린 뒤)로 감 — 공개 안 된 페이지는 광고를 걸 수 없음. 광고로 들어온 장바구니 · 알림 신청도 광고 성과로 따로 셈.',
   '- 미디어: 1:1 또는 4:5, 한 변 1,080px 이상. 기본 문구는 짧게(1~2문장), 제목은 25자 안팎이 읽기 좋음. 이미지는 교육생이 AI로 만듦.',
