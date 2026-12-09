@@ -930,18 +930,18 @@ function aiTutor_(p) {
   const used = +(cache.get(ck) || 0); if (used >= lim) return { ok: true, limit: true, lim: lim };
   const hist = (Array.isArray(p.hist) ? p.hist : []).slice(-6).map(h => ({ role: h.r === 'a' ? 'model' : 'user', parts: [{ text: String(h.t || '').slice(0, 800) }] }));
   const ctx = p.ctx ? '\n\n[지금 만들고 있는 광고]\n' + String(JSON.stringify(p.ctx)).slice(0, 1500) : '';
-  const body = { systemInstruction: { parts: [{ text: AI_SYS }] }, contents: hist.concat([{ role: 'user', parts: [{ text: q + ctx }] }]), generationConfig: { temperature: 0.4, maxOutputTokens: 700 } };
+  const body = { systemInstruction: { parts: [{ text: AI_SYS }] }, contents: hist.concat([{ role: 'user', parts: [{ text: q + ctx }] }]), generationConfig: { temperature: 0.4, maxOutputTokens: 2048, thinkingConfig: { thinkingLevel: 'low' } } }; // 생각(thinking)을 짧게 → 빨리 답함 · 답이 잘리지 않게 넉넉히
   const models = aiModels_();
   let last = '', over = false;
   for (const m of models) for (let t = 0; t < 2; t++) {
-    const res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(m) + ':generateContent', { method: 'post', contentType: 'application/json', headers: { 'x-goog-api-key': key }, payload: JSON.stringify(body), muteHttpExceptions: true });
+    const res = aiCall_(m, key, body);
     const code = res.getResponseCode(); const j = parse_(res.getContentText()) || {};
     if (code === 400 || code === 403 || code === 404) { last = m + ' ' + code + ' ' + String(((j.error || {}).message) || '').slice(0, 80); break; } // 모델 없음 · 이 키로 못 쓰는 모델 → 다음 모델
     if (code >= 500) { over = true; last = m + ' ' + code; if (t === 0) { Utilities.sleep(1200); continue; } break; } // 구글 쪽 일시 과부하(503 등) → 한 번 더 · 그래도 안 되면 다음 모델
     if (code === 429) { over = true; last = m + ' 429'; break; } // 무료 등급 한도는 모델마다 따로 → 다음 모델
     if (code !== 200) throw new Error('AI 튜터가 잠깐 답을 못 했어요(' + code + ') — 잠시 뒤 다시 물어봐 주세요');
-    const a = ((((j.candidates || [])[0] || {}).content || {}).parts || []).filter(x => !x.thought).map(x => x.text || '').join('').trim();
-    if (!a) throw new Error('AI 튜터가 답을 만들지 못했어요 — 질문을 조금 바꿔 다시 물어봐 주세요');
+    const a = ((((j.candidates || [])[0] || {}).content || {}).parts || []).filter(x => !x.thought).map(x => x.text || '').join('').trim() + ((((j.candidates || [])[0] || {}).finishReason === 'MAX_TOKENS') ? ' …(길어서 잘렸어요 — 더 짧게 물어봐 주세요)' : '');
+    if (!a.replace(/ …\(길어서.*$/, '')) throw new Error('AI 튜터가 답을 만들지 못했어요 — 질문을 조금 바꿔 다시 물어봐 주세요');
     cache.put(ck, String(used + 1), 21600);
     try { add_('ailog', [now_(), who, q, a.slice(0, 300)]); } catch (e) {}
     return { ok: true, a: a, left: lim - used - 1 };
@@ -949,14 +949,21 @@ function aiTutor_(p) {
   if (over) return { ok: true, busy: true }; // 모든 모델이 일시 과부하 — 자주 묻는 질문으로 답하고 잠시 뒤 다시
   throw new Error('AI 튜터 연결이 안 돼요 — 강사님께 알려 주세요(' + last + ')');
 }
+// Gemini 호출 — 생각 설정(thinkingLevel)을 모르는 모델이면 그 설정만 빼고 한 번 더
+function aiCall_(m, key, body) {
+  const go = b => UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(m) + ':generateContent', { method: 'post', contentType: 'application/json', headers: { 'x-goog-api-key': key }, payload: JSON.stringify(b), muteHttpExceptions: true });
+  const res = go(body);
+  if (res.getResponseCode() === 400 && /thinking/i.test(res.getContentText())) { const b = JSON.parse(JSON.stringify(body)); delete b.generationConfig.thinkingConfig; return go(b); }
+  return res;
+}
 // 모델 이름 — 설정 탭 GEMINI_MODEL이 있으면 먼저 · 없거나 안 되면 차례로 시도(12/9 AI Studio 화면에 gemini-4-hydrogen 확인)
 function aiModels_() { return [cfg_('GEMINI_MODEL').trim(), 'gemini-flash-latest', 'gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.6-flash'].filter(Boolean); }
 // 편집기에서 한 번 실행 — 외부 서비스 연결 권한 허용 + 키 확인(실행 로그에 답이 나오면 성공)
 function testAiTutor() {
   const key = cfg_('GEMINI_KEY').trim(); if (!key) { Logger.log('설정 탭에 GEMINI_KEY 가 없습니다'); return; }
   for (const m of aiModels_()) {
-    const res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(m) + ':generateContent', { method: 'post', contentType: 'application/json', headers: { 'x-goog-api-key': key }, payload: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'CTR이 뭐예요? 한 문장으로.' }] }] }), muteHttpExceptions: true });
-    Logger.log(m + ' → ' + res.getResponseCode() + ' ' + res.getContentText().slice(0, 400));
+    const t0 = Date.now(); const res = aiCall_(m, key, { contents: [{ role: 'user', parts: [{ text: 'CTR이 뭐예요? 한 문장으로.' }] }], generationConfig: { maxOutputTokens: 2048, thinkingConfig: { thinkingLevel: 'low' } } });
+    Logger.log(m + ' → ' + res.getResponseCode() + ' · ' + ((Date.now() - t0) / 1000).toFixed(1) + '초 · ' + res.getContentText().slice(0, 300));
     if (res.getResponseCode() === 200) { Logger.log('성공 — AI 튜터가 이 모델로 답합니다: ' + m); return; }
   }
   Logger.log('모두 실패 — 위 오류 내용을 Claude에게 보여 주세요(키는 보이지 않음)');

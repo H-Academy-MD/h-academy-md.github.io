@@ -1330,7 +1330,7 @@ function aiTutorMount(tok) {
   const paint = () => { msgs.innerHTML = aiHist.length ? aiHist.map(h => `<div class="aitm ${h.r === 'a' ? 'a' : 'u'}">${aiFmt(h.t)}</div>`).join('') : '<div class="aitm a">안녕하세요! 광고 만들기 · 예산 · 타깃 · 문구 · CTR 같은 궁금한 것을 물어보세요 🙂</div>'; msgs.scrollTop = msgs.scrollHeight; $('#aitCtxL').hidden = !aiCtx; };
   const ask = async q => {
     q = String(q || '').trim(); if (!q) return; const sendCtx = aiCtx && $('#aitCtx').checked;
-    aiHist.push({ r: 'u', t: q }); aiHist.push({ r: 'a', t: '생각하는 중… 💭', wait: 1 }); paint(); $('#aitQ').value = ''; $('#aitF button').disabled = true;
+    aiHist.push({ r: 'u', t: q }); aiHist.push({ r: 'a', t: '생각하는 중… 💭 (보통 5~15초)', wait: 1 }); paint(); $('#aitQ').value = ''; $('#aitF button').disabled = true;
     let ans = '';
     try {
       const r = await api('aiTutor', { token: tok, q, hist: aiHist.filter(h => !h.wait).slice(0, -1).slice(-6).map(h => ({ r: h.r, t: h.t })), ctx: sendCtx ? aiCtx() : null });
