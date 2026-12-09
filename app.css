@@ -490,4 +490,4 @@ tr.adtop td{border-top:2px solid var(--line)}
 
 .rwob{display:flex;flex-direction:column;gap:8px;border-top:1px dashed var(--line,#ddd);padding-top:10px}.rwo{margin-top:4px}.rwo b{font-weight:600}
 
-.aitctx.off{opacity:.6}.aitctx small{color:var(--sub,#666)}
+.aitctx{flex-wrap:wrap}.aitctx.off{opacity:.6}.aitctx small{color:var(--sub,#666);flex-basis:100%;padding-left:22px}
