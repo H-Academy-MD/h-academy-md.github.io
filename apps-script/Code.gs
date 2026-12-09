@@ -911,11 +911,14 @@ function site_(s) { if (s !== 'store' && s !== 'fund') throw new Error('사이�
 // 12/8 매크로 대책 — 기기 표시(브라우저마다 다른 값)를 기록 끝 칸에 남기고, 점수 계산에서만 같은 기기 반복을 1번으로 셈(시트 기록은 지우지 않음)
 function dk_(a) { a = String(a || ''); return /^[a-z0-9]{1,13}$/.test(a) ? a : ''; } // 기기 종류(브라우저 · 화면 크기로 만든 짧은 값)
 function anon_(a) { a = String(a || ''); return /^[a-z0-9]{8,24}$/.test(a) ? a : ''; }
-function once_() { const m = {}; return (dev, key) => { dev = String(dev || ''); if (!dev) return true; const k = dev + '#' + key; if (m[k]) return false; m[k] = 1; return true; }; } // 기기 표시 없는 옛 기록은 그대로 셈
+// 12/9 강사 확인 — 6조 H-스토어에 09:33~09:53 같은 PC에서 새 창 반복으로 들어온 브라우저 28개 · 점수 집계와 의심 활동 표시에서 뺌(방문 · 장바구니 · 알림 · 썸네일 클릭 · 목록 노출 모두)
+const BLOCK_DEV = '0y4giadhmxfedakg,3qwk0tkamxfenj0d,4bf9yy45mxfelvev,4ow51ec2mxfenqvm,5un3haojmxfeqghf,7wc2vbjtmxfeie2z,82plbar7mxfelm65,9j1o20tjmxfeq2tq,d861y1z7mxfen0e8,egsi9wnjmxfevwkq,hjgf2mb5mxfesucl,huwj4dkmmxfewf45,ig2rau4pmxfen9w3,j7fz6ff2mxfelceo,k30y33abmxfezg3k,ljckmh6amxfel03e,ls18zbpqmxfeoxah,nhx2t1zlmxfe9pgf,nl1iwuormxfeoi6j,o0gdh8ogmxfepmc3,oc99gre9mxfeve49,oi7mtuuzmxfekrz8,ot7h565fmxfenzx5,pn6sr30omxfeqt1k,ru830skomxfer71f,rvyt4b9fmxferj9a,sol801otmxfepa0o,suszzagmmxfes0ao'.split(',');
+function blocked_(dev) { return BLOCK_DEV.indexOf(String(dev || '').replace(/^f:/, '')) >= 0; }
+function once_() { const m = {}; return (dev, key) => { dev = String(dev || ''); if (blocked_(dev)) return false; if (!dev) return true; const k = dev + '#' + key; if (m[k]) return false; m[k] = 1; return true; }; } // 기기 표시 없는 옛 기록은 그대로 셈
 function floodFlags_() { // 의심 활동(12/8 보강) — 같은 기기 종류(브라우저 · 화면 크기 같음)의 처음 보는 브라우저(기록 3번 이하)가 한 페이지에 10분 안에 20개 이상 → 한 사람이 새 창을 반복한 흔적 · 단톡방 지인은 기기가 제각각이라 안 걸림 · 기기 종류가 없는 옛 기록은 판단하지 않음
   const inR = t => { const d = day_(t); return d >= PRES_FROM && d <= PQ_TO; };
   const dev = x => String(x || '').replace(/^f:/, ''), cnt = {}, ev = [];
-  const take = (name, di, ki, tf) => sh_(name).getDataRange().getValues().slice(1).forEach(r => { const d = dev(r[di]); if (!d || d.indexOf('|') >= 0 || !inR(r[0])) return; cnt[d] = (cnt[d] || 0) + 1; const t = tf ? tf(r) : '', k = String(r[ki] || ''); if (t && k) ev.push([t + '#' + k, d, tms_(r[0])]); });
+  const take = (name, di, ki, tf) => sh_(name).getDataRange().getValues().slice(1).forEach(r => { const d = dev(r[di]); if (!d || d.indexOf('|') >= 0 || !inR(r[0]) || blocked_(d)) return; cnt[d] = (cnt[d] || 0) + 1; const t = tf ? tf(r) : '', k = String(r[ki] || ''); if (t && k) ev.push([t + '#' + k, d, tms_(r[0])]); });
   take('visit', 4, 5, r => 'T:' + String(r[1]).replace(/[ab]$/, '')); take('cart', 6, 7); take('alarm', 5, 6); take('lclick', 4, 5); take('lview', 3, 4);
   take('preact', 5, 7, r => String(r[4]) === 'visit' && (r[3] === 'store' || r[3] === 'fund') ? 'P:' + r[1] + '|' + r[2] : '');
   const by = {}; ev.forEach(e => { if (cnt[e[1]] <= 3) (by[e[0]] = by[e[0]] || []).push(e); });
