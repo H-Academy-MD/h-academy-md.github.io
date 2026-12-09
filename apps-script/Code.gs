@@ -30,6 +30,7 @@ const SHEETS = {
   preact: ['개인반응', ['시각', '조', '이름', '사이트', '종류', '누가']],
   ad: ['광고', ['광고 ID', '만든 시각', '주인', '사이트', '캠페인 목표', '형식', '이미지', '기본 문구', '제목', '행동 유도', '연령(최소-최대)', '성별', '상세 타겟팅', '일일 예산(가상)', '상태', '수정 시각', '기타(이름 · 설명 · 일정)']],
   adlog: ['광고기록', ['시각', '광고 ID', '종류', '누가(f: = 지인)', '데려온 사람']],
+  ailog: ['AI튜터', ['시각', '누가', '질문', '답변(앞부분)']],
   pscore: ['개인평가', ['시각', '조', '이름', '사이트', '평가자', '상품 이해도 · USP(25)', '기획력 · 흐름(10)', '콘텐츠 · 메시지(5)', '가독성(5)', '구매전환 · 완성도(5)', '합계(50)', '한 줄 의견', '배점']],
 };
 
@@ -133,6 +134,7 @@ function route_(p) {
   if (a === 'gMine') { const v = viewer_(p.token); const ok = rateOkFn_(); return { ok: true, open: rateOpen_(), scored: sh_('pscore').getDataRange().getValues().slice(1).filter(r => String(r[4]) === v && ok(r)).map(r => ({ site: String(r[3]), pid: pid_(String(r[1]), String(r[2])) })) }; } // 내가 평가한 페이지(12/16 개별 심사 — 전체 평가 진행 현황)
   if (a === 'gScore') { const w = gWho_(p); if (w.x) throw new Error('평가는 대표 상품에만 남겨요'); return galleryScore_(viewer_(p.token), site_(p.site), w.team, w.name, p.scores, p.memo); }
   // 광고 연습(메타 시뮬레이션) — 실제 집행 없음 · 우리 반 피드에서만
+  if (a === 'aiTutor') return aiTutor_(p);
   if (a === 'adMine') { const ow = adOwner_(p.token, p.owner); return { ok: true, ads: adMine_(ow), brought: adBrought_(ow), owner: ow, budget: adBudget_(ow), today: today_() }; }
   if (a === 'adSave') return adSave_(adOwner_(p.token, p.owner), p.ad);
   // 피드는 지인도 봄(입장 없이 · 브라우저 표시로 중복 막음) — 개인 광고는 그 사람 갤러리 페이지로(광고 성과 집계용 랜딩)
@@ -898,6 +900,58 @@ function pwOk_(pw, right) {
   const a = String(pw == null ? '' : pw).trim(), b = String(right == null ? '' : right).trim();
   if (!a || !b) return false; if (a === b) return true;
   return /^\d+$/.test(a) && /^\d+$/.test(b) && a.replace(/^0+/, '') === b.replace(/^0+/, '');
+}
+/* ---------- AI 튜터(12/9) — H-광고 관리자에서 광고 만들며 궁금한 것 묻기 · 구글 Gemini API ----------
+ * 키: 시트 '설정' 탭에 항목 GEMINI_KEY · 값 = Google AI Studio에서 만든 API 키(코드 · 깃허브에는 넣지 않음)
+ * (선택) GEMINI_MODEL — 모델 이름을 바꿀 때만 · AI_DAILY — 한 사람 하루 질문 수(기본 20)
+ * 처음 배포한 뒤 편집기에서 testAiTutor 를 한 번 실행 → '외부 서비스 연결' 권한 허용(안 하면 튜터가 답을 못 함)
+ * 질문 · 답 앞부분은 'AI튜터' 탭에 남김(강사가 교육생이 무엇을 묻는지 보려고) */
+const AI_SYS = [
+  '너는 H-ACADEMY MD 과정 2기 교육생(취업 준비생)을 돕는 「AI 튜터」야. 교육생은 수업 연습 사이트 H-마켓의 「H-광고 관리자」에서 메타(인스타그램) 광고와 같은 순서로 연습 광고를 만들고 있어.',
+  '답은 한국어 존댓말로, 쉽고 짧게: 3~6문장 또는 글머리 4개 이내. 어려운 말은 괄호로 쉬운 풀이. 마크다운 표 · 제목은 쓰지 마.',
+  '광고 문구 · 제목을 통째로 대신 써 주지 마. 무엇을 고치면 좋을지 짚고, 예시는 한 줄짜리 1개까지만. 교육생이 직접 고치게 도와.',
+  '광고 · 마케팅 · 상품 페이지 · 고객 타깃 · 숫자(CTR · 전환율) 질문에만 답해. 다른 주제면 "광고 만들기와 관련된 것만 도와드려요"라고 짧게 안내해.',
+  '모르는 것 · H-마켓에서 확인할 수 없는 것은 지어내지 말고 "강사님께 확인해 보세요"라고 해. 실제 메타 광고 정책 · 수치는 단정하지 마.',
+  '이름 · 전화번호 같은 개인 정보는 묻지도 적지도 마.',
+  '[H-마켓 광고 규칙 — 이 기준으로만 답해]',
+  '- 순서: 캠페인(목표) → 광고 세트(연결할 페이지 · 타깃 · 예산 · 일정 · 노출 위치) → 광고(미디어 · 기본 문구 · 제목 · 설명 · 행동 유도). 실제 결제 · 실제 메타 광고 없음(연습).',
+  '- 광고 묶음: 조 광고(조로 입장) 조당 총예산 10만 원 · 5개까지 → 조별 심사 12/15 광고 CTR. 내 대표 상품 광고(나로 입장) 인당 10만 원 · 5개까지 → 개별 심사 12/16 광고 CTR. 내 추가 상품 광고는 따로 10만 원 · 따로 5개까지 · 점수에는 안 들어가고 참고만.',
+  '- 총예산은 평가 기간(조 12/8~12/14 · 개인 12/8~12/15)에 쓰는 돈만 따짐. 그 뒤(~12/31)는 일일 예산만. 광고마다 일일 예산(1천~10만 원) · 시작일 · 종료일(12/31까지) 필수. 계획 합계가 총예산을 넘으면 저장 안 됨. 다 쓰면 그 묶음 광고가 평가 기간 동안 멈춤. 비용은 가정: 노출 1,000회당 1만 원.',
+  '- H-피드: 인스타그램처럼 일반 게시물 사이에 광고가 섞여 나옴. 보는 사람이 고른 연령 · 성별 · 관심사에 맞는 광고만 나오고(타깃이 너무 좁으면 노출이 줄어듦), 예산이 클수록 앞에 올 확률이 높음.',
+  '- 노출 = 광고가 화면에 1초 이상 절반 넘게 보였을 때(한 사람 하루 한 번). CTR(클릭률) = 클릭 ÷ 노출. 내 광고는 내가 보거나 눌러도 세지지 않음.',
+  '- 광고를 누르면 조 상품 페이지(강사 공개 뒤) 또는 내 개인 상품 페이지(갤러리에 올린 뒤)로 감 — 공개 안 된 페이지는 광고를 걸 수 없음. 광고로 들어온 장바구니 · 알림 신청도 광고 성과로 따로 셈.',
+  '- 미디어: 1:1 또는 4:5, 한 변 1,080px 이상. 기본 문구는 짧게(1~2문장), 제목은 25자 안팎이 읽기 좋음. 이미지는 교육생이 AI로 만듦.'
+].join('\n');
+function aiTutor_(p) {
+  let who; try { who = viewer_(p.token); } catch (e) { throw new Error('AI 튜터는 교육생 입장 뒤에 쓸 수 있어요'); } // 우리 반만(조 · 나로 입장)
+  const q = String(p.q || '').trim().slice(0, 500); if (!q) throw new Error('질문을 써 주세요');
+  const key = cfg_('GEMINI_KEY').trim(); if (!key) return { ok: true, nokey: true };
+  const lim = +cfg_('AI_DAILY') || 20; const day = today_(); const ck = 'ai:' + day + ':' + who; const cache = CacheService.getScriptCache();
+  const used = +(cache.get(ck) || 0); if (used >= lim) return { ok: true, limit: true, lim: lim };
+  const hist = (Array.isArray(p.hist) ? p.hist : []).slice(-6).map(h => ({ role: h.r === 'a' ? 'model' : 'user', parts: [{ text: String(h.t || '').slice(0, 800) }] }));
+  const ctx = p.ctx ? '\n\n[지금 만들고 있는 광고]\n' + String(JSON.stringify(p.ctx)).slice(0, 1500) : '';
+  const body = { systemInstruction: { parts: [{ text: AI_SYS }] }, contents: hist.concat([{ role: 'user', parts: [{ text: q + ctx }] }]), generationConfig: { temperature: 0.4, maxOutputTokens: 700 } };
+  const models = [cfg_('GEMINI_MODEL'), 'gemini-flash-latest', 'gemini-3.6-flash', 'gemini-3.8-flash'].filter(Boolean);
+  let last = '';
+  for (const m of models) {
+    const res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(m) + ':generateContent', { method: 'post', contentType: 'application/json', headers: { 'x-goog-api-key': key }, payload: JSON.stringify(body), muteHttpExceptions: true });
+    const code = res.getResponseCode(); const j = parse_(res.getContentText()) || {};
+    if (code === 404) { last = m + ' 모델 없음'; continue; }
+    if (code === 429) return { ok: true, busy: true };
+    if (code !== 200) throw new Error('AI 튜터가 잠깐 답을 못 했어요(' + code + ') — 잠시 뒤 다시 물어봐 주세요');
+    const a = ((((j.candidates || [])[0] || {}).content || {}).parts || []).map(x => x.text || '').join('').trim();
+    if (!a) throw new Error('AI 튜터가 답을 만들지 못했어요 — 질문을 조금 바꿔 다시 물어봐 주세요');
+    cache.put(ck, String(used + 1), 21600);
+    try { add_('ailog', [now_(), who, q, a.slice(0, 300)]); } catch (e) {}
+    return { ok: true, a: a, left: lim - used - 1 };
+  }
+  throw new Error('AI 튜터 모델을 찾지 못했어요(' + last + ') — 강사님께 알려 주세요');
+}
+// 편집기에서 한 번 실행 — 외부 서비스 연결 권한 허용 + 키 확인(실행 로그에 답이 나오면 성공)
+function testAiTutor() {
+  const key = cfg_('GEMINI_KEY').trim(); if (!key) { Logger.log('설정 탭에 GEMINI_KEY 가 없습니다'); return; }
+  const res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + (cfg_('GEMINI_MODEL') || 'gemini-flash-latest') + ':generateContent', { method: 'post', contentType: 'application/json', headers: { 'x-goog-api-key': key }, payload: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'CTR이 뭐예요? 한 문장으로.' }] }] }), muteHttpExceptions: true });
+  Logger.log(res.getResponseCode() + ' ' + res.getContentText().slice(0, 600));
 }
 function cfg_(k) { const v = sh_('set').getDataRange().getValues(); for (const r of v) if (r[0] === k) return String(r[1]); return ''; }
 function setCfg_(k, val) { const sh = sh_('set'); const v = sh.getDataRange().getValues(); for (let i = 0; i < v.length; i++) if (v[i][0] === k) { sh.getRange(i + 1, 2).setValue(val); return; } sh.appendRow([k, val, '']); }
