@@ -1264,7 +1264,7 @@ async function vFeed() {
       if ($('#pclr')) $('#pclr').onclick = e => { e.preventDefault(); feedP = {}; vFeed(); };
       return;
     }
-    $('#feed').innerHTML = `<p class="meta" style="margin:0 0 4px">${any ? '조건에 맞는 광고' : '전체 광고'} ${ads.length}개${any ? ` · <a href="#" id="pclr">조건 지우기</a>` : ''}</p>` + orgMix(ads) + `<p class="cap" style="text-align:center">${fr ? '※ 교육용 연습 광고 · 이름 · 연락처는 받지 않습니다' : '※ 내 광고는 노출 · 클릭이 세지지 않음 · 노출 = 화면에 1초 이상 절반 넘게 보였을 때 · 한 사람 하루 한 번'} · 일반 게시물은 연습용 가상 계정(집계 없음)</p>`;
+    $('#feed').innerHTML = `<p class="meta" style="margin:0 0 4px">${any ? '조건에 맞는 광고' : '전체 광고'} ${ads.length}개${any ? ` · <a href="#" id="pclr">조건 지우기</a>` : ''}</p>` + orgMix(ads) + `<p class="cap" style="text-align:center">${fr ? '※ 교육용 연습 광고 · 이름 · 연락처는 받지 않습니다' : '※ 내 광고 · 우리 조 광고는 노출 · 클릭이 세지지 않음 · 노출 = 화면에 1초 이상 절반 넘게 보였을 때 · 한 사람 하루 한 번'} · 일반 게시물은 연습용 가상 계정(집계 없음)</p>`;
     $$('.orglk').forEach(b => b.onclick = () => { const on = b.classList.toggle('on'); b.textContent = on ? '♥' : '♡'; const n = b.closest('.igorg').querySelector('.iglk b'); n.textContent = (parseInt(n.textContent.replace(/,/g, ''), 10) + (on ? 1 : -1)).toLocaleString(); });
     if ($('#pclr')) $('#pclr').onclick = e => { e.preventDefault(); feedP = {}; vFeed(); };
     const seen = new Set();
@@ -1322,7 +1322,7 @@ const AI_FAQ = [
   [['제목', '몇 자', '글자'], '제목은 몇 자가 좋아요?', '25자 안팎이 한눈에 읽혀요. 무엇을 파는지 + 가장 큰 장점 하나를 넣어 보세요.'],
   [['행동 유도', '버튼', 'cta'], '행동 유도 버튼은 뭘 골라요?', 'H-스토어 페이지로 보내면 「지금 구매하기」 · 「쇼핑하기」, H-펀딩랩 페이지로 보내면 「알림 받기」가 잘 맞아요. 목표가 알아보기면 「더 알아보기」예요.'],
   [['이미지', '사진', '크기', '비율'], '이미지는 어떤 크기로 올려요?', '1:1(정사각형) 또는 4:5(세로), 한 변 1,080px 이상이에요. 움직이는 GIF도 2MB까지 올릴 수 있어요. 피드에서 스크롤을 멈추게 할 한 장면을 크게 보여 주세요.'],
-  [['내가 눌', '내 광고', '셀프'], '내 광고를 내가 눌러도 되나요?', '눌러도 노출 · 클릭에 세지지 않아요. 같은 브라우저로 여러 번 들어와도 한 번만 세요.'],
+  [['내가 눌', '내 광고', '셀프'], '내 광고를 내가 눌러도 되나요?', '내 광고와 우리 조 광고는 내가(조로 입장하든 나로 입장하든) 보거나 눌러도 노출 · 클릭에 세지지 않아요. 다른 사람도 같은 광고는 하루 한 번만 세요.'],
   [['공개', '걸 수 없', '연결'], '광고를 걸 페이지가 안 골라져요', '광고는 공개된 페이지에만 걸 수 있어요. 조 상품은 강사님이 공개한 뒤, 개인 상품은 「갤러리에 올리기」를 한 뒤에 골라져요.']
 ];
 const aiFaq = q => { const t = String(q || '').toLowerCase(); let best = null, sc = 0; AI_FAQ.forEach(f => { const n = f[0].filter(k => t.includes(k)).length; if (n > sc) { sc = n; best = f; } }); return best; };

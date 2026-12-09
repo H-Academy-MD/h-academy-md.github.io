@@ -414,7 +414,9 @@ function adObj_(r) {
 // 광고별 집계 — 반 친구(입장권) / 지인(f:) 나눠서 · 지인을 데려온 사람별 수
 function adStatsAll_() {
   const m = {}; const day = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd'); const brought = {};
+  const own = {}; adRows_().forEach(x => { own[String(x[0])] = String(x[2]); }); // 지난 기록 중 내 광고(조원 · 본인 · 강사) 노출 · 클릭은 빼고 셈(12/9)
   sh_('adlog').getDataRange().getValues().slice(1).forEach(r => {
+    if (adSelf_(own[String(r[1])], r[3])) return;
     const id = String(r[1]); const o = m[id] = m[id] || { imp: 0, click: 0, conv: 0, fimp: 0, fclick: 0, fconv: 0, today: 0 }; const k = String(r[2]); const f = String(r[3]).indexOf('f:') === 0;
     if (k === 'imp') { o.imp++; if (f) o.fimp++; const dd = day_(r[0]); o.d = o.d || {}; o.d[dd] = (o.d[dd] || 0) + 1; if (dd === day) o.today++; } else if (k === 'click') { o.click++; if (f) o.fclick++; } else if (k === 'conv') { o.conv++; if (f) o.fconv++; }
     if (f && r[4]) { const b = String(r[4]); (brought[b] = brought[b] || {})[String(r[3])] = 1; }
@@ -482,15 +484,22 @@ function adFeed_(viewer, persona) {
     if (a.gender !== '전체' && persona.gender && persona.gender !== a.gender) return;
     if (a.interests.length && persona.interest && a.interests.indexOf(persona.interest) < 0) return;
     const per = a.owner.indexOf('|') > 0; const [t, n] = a.owner.split('|');
-    out.push({ rep: a.budget >= 30000 ? 3 : a.budget >= 10000 ? 2 : 1, id: a.id, site: a.site, fmt: a.fmt, img: a.img, text: a.text, title: a.title, desc: a.desc, cta: a.cta, land: per ? '#/lp/' + a.id : '#/' + a.site + '/' + a.owner, brand: per ? t + '조 ' + (viewer.indexOf('f:') === 0 ? maskName_(n) : n) : a.owner + '조', mine: a.owner === viewer || a.owner + '조' === viewer, w: Math.random() * Math.sqrt(a.budget) });
+    out.push({ rep: a.budget >= 30000 ? 3 : a.budget >= 10000 ? 2 : 1, id: a.id, site: a.site, fmt: a.fmt, img: a.img, text: a.text, title: a.title, desc: a.desc, cta: a.cta, land: per ? '#/lp/' + a.id : '#/' + a.site + '/' + a.owner, brand: per ? t + '조 ' + (viewer.indexOf('f:') === 0 ? maskName_(n) : n) : a.owner + '조', mine: adSelf_(a.owner, viewer) && viewer !== '강사', w: Math.random() * Math.sqrt(a.budget) });
   });
   out.sort((p, q) => q.w - p.w); out.forEach(o => delete o.w); // rep = 피드에 나오는 횟수(12/9 실제처럼 예산이 크면 빈도도 ↑ · 일일 예산 1만 원 이상 2번 · 3만 원 이상 3번 · 노출 · 비용은 그대로 한 사람 하루 한 번)
   return out;
 }
+// 내 광고로 보고 세지 않는 사람(12/9 사용자 "고쳐") — 강사 · 조 광고는 그 조 조원 전부(조 입장 · 개인 입장) · 개인 광고는 본인(개인 입장 · 그 조 입장) · 같은 조 다른 조원의 개인 광고는 반 친구로 셈
+function adSelf_(owner, viewer) {
+  owner = String(owner || ''); viewer = String(viewer || ''); if (!owner || !viewer || viewer.indexOf('f:') === 0) return false; if (viewer === '강사') return true;
+  if (owner.indexOf('|') > 0) return viewer === owner || viewer.replace(/[ab]?조$/, '') === owner.split('|')[0];
+  const vt = viewer.indexOf('|') > 0 ? viewer.split('|')[0] : viewer.replace(/조$/, '');
+  return vt.replace(/[ab]$/, '') === owner.replace(/[ab]$/, '');
+}
 function adEvent_(viewer, id, kind, by) {
   if (['imp', 'click', 'conv'].indexOf(kind) < 0) throw new Error('알 수 없는 기록');
   const r = adRows_().find(x => String(x[0]) === String(id)); if (!r) throw new Error('없는 광고입니다');
-  const owner = String(r[2]); if (owner === viewer || owner + '조' === viewer) return { ok: true, self: true }; // 내 광고는 세지 않음
+  const owner = String(r[2]); if (adSelf_(owner, viewer)) return { ok: true, self: true }; // 내 광고(조원 · 본인 · 강사)는 세지 않음
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     const day = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
@@ -790,7 +799,7 @@ function personQuant_() {
     if (kd === 'visit') { o[st ? 'sv' : 'fv']++; if (String(r[6] || '') === 'rel') o.rv++; } else if (kd === 'click') o[st ? 'sc' : 'fc']++; else if (kd === 'cart' && st) o.cart++; else if (kd === 'alarm' && !st) o.alarm++; });
   sh_('lview').getDataRange().getValues().slice(1).forEach(r => { if (!inR(r[0]) || !seenP(r[3], 'l' + r[1] + day_(r[0]))) return; if (r[1] === 'g:store') lv.store++; else if (r[1] === 'g:fund') lv.fund++; });
   const own = {}; adRows_().forEach(r => { const o = String(r[2]); if (o.indexOf('|') >= 0 && !(+(parse_(r[16]) || {}).x)) own[String(r[0])] = o; }); // 대표 상품 광고만
-  sh_('adlog').getDataRange().getValues().slice(1).forEach(r => { if (!inR(r[0])) return; const o = q[own[String(r[1])]]; if (!o) return; if (r[2] === 'imp') o.imp++; else if (r[2] === 'click') o.click++; });
+  sh_('adlog').getDataRange().getValues().slice(1).forEach(r => { if (!inR(r[0]) || adSelf_(own[String(r[1])], r[3])) return; const o = q[own[String(r[1])]]; if (!o) return; if (r[2] === 'imp') o.imp++; else if (r[2] === 'click') o.click++; });
   qRows_().forEach(r => { if (r.del || r.target.indexOf('p:') !== 0 || r.target.indexOf('#') >= 0 || !inR(r.at)) return; const o = q[r.target.slice(2)]; if (!o) return; o.qn++; if (r.answer && in24_(r.at, r.aat)) o.qa++; });
   const ask = {}; qRows_().forEach(r => { if (r.del || !q[r.who] || day_(r.at) > PQ_TO) return; (ask[r.who] = ask[r.who] || {})[r.target + '/' + r.site] = 1; }); // 질문 수 = 내가 질문한 서로 다른 상품 수(12/15까지 · 지금부터 셈)
   const L = lv.store + lv.fund;
@@ -872,7 +881,7 @@ function presAdmin_() {
   sh_('lview').getDataRange().getValues().slice(1).forEach(r => { if (inRange(r[0]) && (r[1] === 'store' || r[1] === 'fund') && seen(r[3], 'l' + r[1] + day_(r[0]))) lv++; });
   sh_('lclick').getDataRange().getValues().slice(1).forEach(r => { if (inRange(r[0]) && seen(r[4], 'k' + base(r[1]) + r[2] + day_(r[0]))) bump(r[1], 'lc'); });
   const owner = {}; adRows_().forEach(r => { owner[String(r[0])] = String(r[2]); });
-  sh_('adlog').getDataRange().getValues().slice(1).forEach(r => { if (!inRange(r[0])) return; const o = owner[String(r[1])]; if (!o || o.indexOf('|') >= 0) return; if (r[2] === 'imp') bump(o, 'imp'); else if (r[2] === 'click') bump(o, 'click'); });
+  sh_('adlog').getDataRange().getValues().slice(1).forEach(r => { if (!inRange(r[0])) return; const o = owner[String(r[1])]; if (!o || o.indexOf('|') >= 0 || adSelf_(o, r[3])) return; if (r[2] === 'imp') bump(o, 'imp'); else if (r[2] === 'click') bump(o, 'click'); });
   const qa = {}; MAIN.forEach(t => { qa[t] = { n: 0, a: 0 }; }); qRows_().forEach(r => { const t = baseTeamS_(r.target); if (r.del || !qa[t] || !inRange(r.at)) return; qa[t].n++; if (r.answer && in24_(r.at, r.aat)) qa[t].a++; });
   MAIN.forEach(t => { q[t].qn = qa[t].n; q[t].qa = qa[t].a; }); // 답변율 = 질문 후 24시간 안에 단 답변만
   // 질문 수 = 조원이 나로 입장해 질문한 서로 다른 상품 수의 1인당 평균(12/14까지 · 지금부터 셈 · 조원 수 = '개인' 탭에 등록된 사람)
@@ -921,7 +930,7 @@ const AI_SYS = [
   '- 광고 묶음: 조 광고(조로 입장) 조당 총예산 10만 원 · 5개까지 → 조별 심사 12/15 광고 CTR. 내 대표 상품 광고(나로 입장) 인당 10만 원 · 5개까지 → 개별 심사 12/16 광고 CTR. 내 추가 상품 광고는 따로 10만 원 · 따로 5개까지 · 점수에는 안 들어가고 참고만.',
   '- 총예산은 평가 기간(조 12/8~12/14 · 개인 12/8~12/15)에 쓰는 돈만 따짐. 그 뒤(~12/31)는 일일 예산만. 광고마다 일일 예산(1천~10만 원) · 시작일 · 종료일(12/31까지) 필수. 계획 합계가 총예산을 넘으면 저장 안 됨. 다 쓰면 그 묶음 광고가 평가 기간 동안 멈춤. 비용은 가정: 노출 1,000회당 1만 원.',
   '- H-피드: 인스타그램처럼 일반 게시물 사이에 광고가 섞여 나옴. 보는 사람이 고른 연령 · 성별 · 관심사에 맞는 광고만 나오고(타깃이 너무 좁으면 노출이 줄어듦), 예산이 클수록 앞에 올 확률이 높고, 일일 예산 1만 원 이상은 피드에 2번 · 3만 원 이상은 3번 나옴(노출 · 비용은 한 사람 하루 한 번만 셈). 총예산 10만 원 안에서 크게 짧게(집중) 할지 작게 오래(분산) 할지가 노출 전략.',
-  '- 노출 = 광고가 화면에 1초 이상 절반 넘게 보였을 때(한 사람 하루 한 번). CTR(클릭률) = 클릭 ÷ 노출. 내 광고는 내가 보거나 눌러도 세지지 않음.',
+  '- 노출 = 광고가 화면에 1초 이상 절반 넘게 보였을 때(한 사람 하루 한 번). CTR(클릭률) = 클릭 ÷ 노출. 내 광고 · 우리 조 광고는 내가(조 입장 · 개인 입장 모두) 보거나 눌러도 세지지 않음(강사도).',
   '- 광고를 누르면 조 상품 페이지(강사 공개 뒤) 또는 내 개인 상품 페이지(갤러리에 올린 뒤)로 감 — 공개 안 된 페이지는 광고를 걸 수 없음. 광고로 들어온 장바구니 · 알림 신청도 광고 성과로 따로 셈.',
   '- 미디어: 단일 이미지(움직이는 GIF 2MB까지 가능 · 동영상 · 슬라이드는 연습 없음) · 1:1 또는 4:5, 한 변 1,080px 이상. 기본 문구는 짧게(1~2문장), 제목은 25자 안팎이 읽기 좋음. 이미지는 교육생이 AI로 만듦.',
   '[H-광고 관리자 선택지 — 이 목록에 있는 것만 권해. 목록 밖의 것(예: 관심사 카페 · 친환경 · 대학생)은 H-마켓에서 고를 수 없다고 말하고 가까운 항목을 골라 줘]',
