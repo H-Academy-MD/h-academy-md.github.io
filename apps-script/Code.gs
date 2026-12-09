@@ -835,27 +835,49 @@ function installRankTrigger() {
 // H-마켓 가매출(12/10 사용자 — 온라인 매출 = 트래픽 × 객단가) — 실제 결제가 없어 장바구니 · 알림 신청(예약)을 금액으로 바꿔 셈 · 12/8부터 지금까지
 // 트래픽 = 상세 방문(같은 브라우저 하루 1번) · 주문 = 장바구니 + 알림 신청(같은 브라우저 한 페이지 1번) · 금액: 장바구니 = (판매가 + 옵션 추가금) × 수량, 알림 신청 = 고른 리워드 가격(못 찾으면 가장 싼 리워드)
 // 조 = 조 상품 페이지만 · 개인 = 1인 1페이지(대표 · 추가) 합계 · 상품 가격은 지금 공개된 페이지 기준 · 숫자 판단(전환율 · 객단가 읽기)은 12/14
-function salesBoard_() {
+// 조별 공헌이익률(12/10 확정) — 12일차 판매 구성표 수정본에서 줄마다 (공헌이익 × 수량) ÷ (가격 × 수량) 다시 계산 · 고정비 빼기 전 · 7조는 '다 팔면' 이익 합계(VAT 뺀 값) ÷ 구성표 매출 · 9조 기본(산정 보류)은 뺌
+const TEAM_CM = { '1': 0.209, '2': 0.441, '3': 0.267, '4': 0.430, '5': 0.387, '6': 0.219, '7': 0.334, '8': 0.348, '9': 0.183 };
+const MAX_Q = 5; // 1건 최대 구매 수량(조가 최대구매수량을 정하지 않았을 때) — 넘는 수량은 가매출로 세지 않음
+function salesBoard_() { // H-마켓 가매출(12/10) — 트래픽 × 전환율 × 객단가 · 스토어 장바구니 + 펀딩 알림 신청 · 지금 등록된 판매가 · 목표 = 지금 재고 × 판매가(+ 펀딩 목표 금액)
   const from = PRES_FROM, base = t => String(t).replace(/[ab]$/, ''), inR = t => day_(t) >= from;
   const pub = {}; rows_().slice(1).forEach(r => { pub[String(r[0]) + '|' + r[1]] = parse_(r[4]); });
   const sp = d => d ? Math.max(0, (+d.price || 0) - (d.discOn === '설정함' ? +d.disc || 0 : 0)) : 0;
-  const cartVal = (d, opt, qty) => { if (!d) return 0; const b = sp(d), O = d.options || []; const parts = String(opt || '').split(' / ').filter(Boolean); if (!parts.length) return b * (+qty || 1); let v = 0; parts.forEach(x => { const m = x.match(/^(.*?)(?: ×(\d+))?$/) || [x, x]; const o = O.find(z => z.name === m[1]); v += (b + (o ? +o.add || 0 : 0)) * (+m[2] || 1); }); return v; };
+  const capOf = d => { const m = Math.floor(+(d && d.maxQty) || 0); return m > 0 ? m : MAX_Q; };
+  const cartVal = (d, opt, qty) => { if (!d) return 0; const b = sp(d), O = d.options || []; let left = capOf(d); const parts = String(opt || '').split(' / ').filter(Boolean);
+    if (!parts.length) return b * Math.min(+qty || 1, left); let v = 0;
+    parts.forEach(x => { if (left <= 0) return; const m = x.match(/^(.*?)(?: ×(\d+))?$/) || [x, x]; const o = O.find(z => z.name === m[1]); const q = Math.min(+m[2] || 1, left); left -= q; v += (b + (o ? +o.add || 0 : 0)) * q; }); return v; };
   const minRw = d => { const P = ((d && d.rewards) || []).map(r => +r.price || 0).filter(x => x > 0); return P.length ? Math.min.apply(null, P) : 0; };
   const rwVal = (d, want) => { const w = String(want || ''); const r = ((d && d.rewards) || []).find(x => x.name && (w === x.name || w.slice(-(x.name.length + 3)) === ' · ' + x.name)); return r ? +r.price || 0 : minRw(d); };
-  const T = {}; MAIN.forEach(t => { T[t] = { team: t, traffic: 0, orders: 0, sales: 0 }; }); const tb = t => T[base(t)];
+  const goalStore = d => { if (!d) return 0; const b = sp(d), O = (d.optUse === '설정함' && d.options) || []; const Os = O.filter(o => +o.stock > 0); return Os.length ? Os.reduce((a, o) => a + (b + (+o.add || 0)) * (+o.stock || 0), 0) : b * (+d.stock || 0); };
+  const T = {}; MAIN.forEach(t => { T[t] = { team: t, traffic: 0, orders: 0, sales: 0, goal: 0 }; }); const tb = t => T[base(t)];
+  Object.keys(pub).forEach(k => { const i = k.lastIndexOf('|'), t = base(k.slice(0, i)), si = k.slice(i + 1), o = T[t]; if (!o) return; o.goal += si === 'store' ? goalStore(pub[k]) : si === 'fund' ? +(pub[k] && pub[k].goal) || 0 : 0; });
   const seen = once_();
   sh_('visit').getDataRange().getValues().slice(1).forEach(r => { const o = tb(r[1]); if (o && inR(r[0]) && seen(r[4], 'v' + base(r[1]) + r[2] + day_(r[0]))) o.traffic++; });
   sh_('cart').getDataRange().getValues().slice(1).forEach(r => { const o = tb(r[1]); if (o && inR(r[0]) && seen(r[6], 'c' + base(r[1]))) { o.orders++; o.sales += cartVal(pub[String(r[1]) + '|store'], r[2], r[3]); } });
   sh_('alarm').getDataRange().getValues().slice(1).forEach(r => { const o = tb(r[1]); if (o && inR(r[0]) && seen(r[5], 'a' + base(r[1]))) { o.orders++; o.sales += rwVal(pub[String(r[1]) + '|fund'], r[3]); } });
   const G = {}; sh_('person').getDataRange().getValues().slice(1).forEach(v => { G[String(v[0]) + '|' + String(v[1])] = { store: parse_(v[7]), fund: parse_(v[8]) }; });
   sh_('pextra').getDataRange().getValues().slice(1).forEach(v => { const k = String(v[0]) + '|' + String(v[1]); (G[k] = G[k] || {})['store:x' + v[2]] = parse_(v[4]); });
-  const P = { traffic: 0, orders: 0, sales: 0 }; const pm = {};
+  const P = { traffic: 0, orders: 0, sales: 0 }, PP = {}, pm = {};
   sh_('preact').getDataRange().getValues().slice(1).forEach(r => { if (!inR(r[0])) return; const kind = String(r[4]), site = String(r[3]), k = String(r[1]) + '|' + String(r[2]), who = String(r[5]); if (['visit', 'cart', 'alarm'].indexOf(kind) < 0 || !who || blocked_(r[7])) return;
-    const key = who + '#' + kind + site + k + (kind === 'visit' ? day_(r[0]) : ''); if (pm[key]) return; pm[key] = 1; const g = G[k] || {};
-    if (kind === 'visit') P.traffic++; else { P.orders++; P.sales += kind === 'alarm' ? minRw(g.fund) : sp(g[site] || g.store); } });
+    const key = who + '#' + kind + site + k + (kind === 'visit' ? day_(r[0]) : ''); if (pm[key]) return; pm[key] = 1; const g = G[k] || {}; const q = PP[k] = PP[k] || { team: String(r[1]), name: String(r[2]), traffic: 0, orders: 0, sales: 0 };
+    if (kind === 'visit') { P.traffic++; q.traffic++; } else { const v = kind === 'alarm' ? minRw(g.fund) : sp(g[site] || g.store); P.orders++; P.sales += v; q.orders++; q.sales += v; } });
   const teams = MAIN.map(t => T[t]).sort((a, b) => b.sales - a.sales || b.orders - a.orders || +a.team - +b.team);
+  teams.forEach(x => { x.rate = x.goal ? x.sales / x.goal : null; x.cmRate = TEAM_CM[x.team] || 0; x.cm = Math.round(x.sales * x.cmRate); });
+  const persons = Object.keys(PP).map(k => PP[k]).filter(x => x.sales > 0).sort((a, b) => b.sales - a.sales || b.orders - a.orders);
   const sum = k => teams.reduce((a, x) => a + x[k], 0) + P[k];
-  return { from: from, at: now_(), total: { traffic: sum('traffic'), orders: sum('orders'), sales: sum('sales') }, team: { traffic: teams.reduce((a, x) => a + x.traffic, 0), orders: teams.reduce((a, x) => a + x.orders, 0), sales: teams.reduce((a, x) => a + x.sales, 0) }, person: P, teams: teams };
+  return { from: from, at: now_(), maxQ: MAX_Q, total: { traffic: sum('traffic'), orders: sum('orders'), sales: sum('sales') }, team: { traffic: teams.reduce((a, x) => a + x.traffic, 0), orders: teams.reduce((a, x) => a + x.orders, 0), sales: teams.reduce((a, x) => a + x.sales, 0), goal: teams.reduce((a, x) => a + x.goal, 0) }, person: P, teams: teams, persons: persons };
+}
+// 교육생에게 보낼 가매출 — 공헌이익 금액은 우리 조 · 강사만 · 개인은 TOP 5 + 내 순위(나만) · 블라인드(조 12/13~ · 개인 12/14~) 동안은 순서를 가림
+function salesShape_(S, myTeam, myKey, admin, BT, BP) {
+  if (!S) return null;
+  const teams = BT ? null : S.teams.map(x => { const o = { team: x.team, traffic: x.traffic, orders: x.orders, sales: x.sales, goal: x.goal, rate: x.rate }; if (admin || x.team === myTeam) { o.cm = x.cm; o.cmRate = x.cmRate; } return o; });
+  const L = S.persons || [], rk = x => 1 + L.filter(y => y.sales > x.sales).length;
+  const top = BP ? null : L.slice(0, 5).map(x => ({ team: x.team, name: x.name, sales: x.sales, orders: x.orders, r: rk(x) }));
+  const mi = myKey ? L.find(x => x.team + '|' + x.name === myKey) : null;
+  const mine = myTeam && S.teams.find(x => x.team === myTeam);
+  return { from: S.from, maxQ: S.maxQ, total: S.total, team: S.team, person: S.person, teams: teams, top: top, nP: L.length,
+    me: myKey && !BP ? (mi ? { r: rk(mi), sales: mi.sales, orders: mi.orders } : { r: null, sales: 0, orders: 0 }) : null,
+    my: BT && mine ? { team: mine.team, sales: mine.sales, goal: mine.goal, rate: mine.rate, cm: mine.cm, cmRate: mine.cmRate } : null };
 }
 function rankClass_(token) {
   const k = tok_(token), myTeam = k.indexOf('t:') === 0 ? k.slice(2) : k.indexOf('p:') === 0 ? k.slice(2).split('|')[0] : '', myKey = k.indexOf('p:') === 0 ? k.slice(2) : '';
@@ -863,7 +885,7 @@ function rankClass_(token) {
   let prev = null; try { prev = JSON.parse(PropertiesService.getScriptProperties().getProperty('rankSnap_' + yd) || 'null'); } catch (e) {}
   const y2 = new Date(); y2.setDate(y2.getDate() - 2); let prev2 = null; try { prev2 = JSON.parse(PropertiesService.getScriptProperties().getProperty('rankSnap_' + Utilities.formatDate(y2, 'Asia/Seoul', 'yyyy-MM-dd')) || 'null'); } catch (e) {}
   const R = rankShape_(F, myTeam.replace(/[ab]$/, ''), myKey, prev, F.day, prev2);
-  if (F.sales) R.sales = R.blindT ? { from: F.sales.from, total: F.sales.total, team: F.sales.team, person: F.sales.person, teams: null } : F.sales; // 블라인드 동안은 조별 순서만 가림
+  R.sales = salesShape_(F.sales, myTeam.replace(/[ab]$/, ''), myKey, k === 'a', R.blindT, R.blindP);
   return R;
 }
 // 정량 순위 → 교육생에게 보낼 모양(12/7 확정) — 점수 · 수치는 빼고 순위만 · 지표별 1위 · 오늘의 상승왕 · 다음 순위까지 가장 차이 나는 지표 · 개인은 명예의 전당(지표별 TOP 3) + 내 순위(나만) · 막판 블라인드(조 12/13~ · 개인 12/14~)

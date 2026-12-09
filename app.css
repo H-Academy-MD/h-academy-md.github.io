@@ -472,7 +472,7 @@ tr.adtop td{border-top:2px solid var(--line)}
 .rkme{padding:14px 16px}.rkme .big{font-size:22px;font-weight:800;margin:4px 0}.crown{color:#B7791F}
 .hall{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}.hall .card{padding:12px 14px}.hrow{margin-top:6px;font-size:14px}
 .blindc{padding:22px 18px;text-align:center;background:#FFF8E1;border-color:#F3D27A}
-.rsl{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-top:1px dashed var(--line);font-size:13.5px}.rsl:first-child{border-top:0}.rkrow>.rise:only-child{grid-column:1/-1}.rkrow>.rise:only-child .rsls{display:grid;grid-template-columns:1fr 1fr;column-gap:32px}.rkrow>.rise:only-child .rsl:nth-child(2){border-top:0}@media(max-width:640px){.rkrow>.rise:only-child .rsls{display:block}.rkrow>.rise:only-child .rsl:nth-child(2){border-top:1px dashed var(--line)}}
+.rsl{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-top:1px dashed var(--line);font-size:13.5px}.rsl:first-child{border-top:0}
 .kpis{display:flex;align-items:center;gap:6px;padding:16px}.skpi{flex:1;min-width:0;text-align:center;padding:6px 4px}.skpi b{display:block;font-size:24px;font-weight:800;margin:2px 0;white-space:nowrap}.skpi small{display:block}.skpi.hi{background:var(--store-soft);border-radius:10px}.skpi.hi b{color:var(--store)}.kop{font-size:22px;font-weight:700;color:var(--sub)}@media(max-width:640px){.kpis{display:grid;grid-template-columns:1fr 1fr}.kop{display:none}.skpi b{font-size:20px}}
 .rank th{white-space:normal;word-break:keep-all;line-height:1.3;vertical-align:bottom;padding:9px 8px}.rank th .meta{display:block}.rank td{padding:9px 8px}.rank td:nth-child(2) .meta{display:block;white-space:normal;max-width:180px}
 
@@ -492,3 +492,18 @@ tr.adtop td{border-top:2px solid var(--line)}
 .rwob{display:flex;flex-direction:column;gap:8px;border-top:1px dashed var(--line,#ddd);padding-top:10px}.rwo{margin-top:4px}.rwo b{font-weight:600}
 
 .aitctx{flex-wrap:wrap}.aitctx.off{opacity:.6}.aitctx small{color:var(--sub,#666);flex-basis:100%;padding-left:22px}
+
+/* 정량 순위 대시보드(12/10) */
+.rise{padding:12px 16px;margin-bottom:10px}.rise summary{cursor:pointer;list-style:none;display:flex;flex-wrap:wrap;align-items:center;gap:6px}.rise summary::-webkit-details-marker{display:none}.rise summary::after{content:'펼치기 ▾';margin-left:auto;font-size:12px;color:var(--sub)}.rise[open] summary::after{content:'접기 ▴'}
+.rsum{font-size:13.5px}.rise .rsls{display:grid;grid-template-columns:1fr 1fr;column-gap:32px;margin-top:8px}.rise .rsl:nth-child(2){border-top:0}
+@media(max-width:640px){.rise .rsls{display:block}.rise .rsl:nth-child(2){border-top:1px dashed var(--line)}}
+.dash2{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:12px;margin-top:12px}.dash2>.card{padding:14px 16px}@media(max-width:760px){.dash2{grid-template-columns:1fr}}
+.dh{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:6px;font-size:15px}
+.sbar{border-top:1px solid var(--line)}.sbar:first-of-type{border-top:0}.sbar summary{display:grid;grid-template-columns:28px 108px minmax(40px,1fr) auto;align-items:center;gap:10px;padding:8px 2px;cursor:pointer;list-style:none}.sbar summary::-webkit-details-marker{display:none}
+.sbar.mine summary{background:var(--store-soft);border-radius:8px}.sr{font-weight:800;text-align:center}.sn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}.sn small{display:block;font-size:11px;overflow:hidden;text-overflow:ellipsis}
+.sb{height:12px;background:var(--bg);border-radius:6px;overflow:hidden}.sb i{display:block;height:100%;background:var(--store);border-radius:6px;min-width:2px}
+.sv{text-align:right;white-space:nowrap;font-size:14px}.sv small{display:block;font-size:11.5px}.sdet{padding:2px 4px 10px 38px;font-size:13px;color:var(--body);line-height:1.7}
+.stop{display:grid;grid-template-columns:28px 1fr auto;gap:8px;align-items:center;padding:9px 2px;border-top:1px solid var(--line);font-size:14px}.stop:first-of-type{border-top:0}.stop.me{background:var(--store-soft);border-radius:8px;border-top:0;margin-top:6px}
+.sbm{margin-top:10px;padding:10px 12px;background:var(--store-soft);border-radius:10px;font-size:14px}
+.rktab{margin:0 0 12px;flex-wrap:wrap}.rktab button small{font-weight:500;opacity:.8;margin-left:4px}
+@media(max-width:640px){.sbar summary{grid-template-columns:24px 80px minmax(30px,1fr) auto;gap:6px}.rktab button small{display:none}}
