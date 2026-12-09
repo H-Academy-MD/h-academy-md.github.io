@@ -426,6 +426,8 @@ function adStatsAll_() {
 const AD_ZERO = { imp: 0, click: 0, conv: 0, fimp: 0, fclick: 0, fconv: 0, cost: 0, today: 0 };
 function adMine_(owner) { const st = adStatsAll_(); const day = today_(); return adRows_().filter(r => String(r[2]) === owner).map(r => { const a = adObj_(r); a.stats = st[a.id] || AD_ZERO; a.plan = adPlan_(a, st, day); a.before = adWinSum_(a.stats, adWin_(a.owner), day); delete a.stats.d; return a; }); }
 function adAll_() { const st = adStatsAll_(); return adRows_().map(r => { const a = adObj_(r); a.stats = st[a.id] || AD_ZERO; a.brought = (st._brought || {})[a.owner] || 0; return a; }); }
+// 기간 안에 지인 링크(by)로 들어와 광고를 본 · 누른 서로 다른 지인 수 — { '1': 3, '3|홍길동': 1 }
+function broughtIn_(from, to) { const m = {}; sh_('adlog').getDataRange().getValues().slice(1).forEach(r => { const d = day_(r[0]); if (d < from || d > to) return; if (String(r[3]).indexOf('f:') !== 0 || !r[4]) return; (m[String(r[4])] = m[String(r[4])] || {})[String(r[3])] = 1; }); const o = {}; Object.keys(m).forEach(k => { o[k] = Object.keys(m[k]).length; }); return o; }
 function adBrought_(owner) { return (adStatsAll_()._brought || {})[owner] || 0; }
 const AD_GOALS = ['인지도', '트래픽', '판매'];
 function adSave_(owner, ad) {
@@ -802,10 +804,11 @@ function personQuant_() {
 function rankFull_() { // 5분 캐시 — 여럿이 한꺼번에 열어도 시트를 한 번만 읽음 · 계산할 때마다 오늘 순위를 저장(다음 날 '오늘의 상승왕' 비교용)
   const C = CacheService.getScriptCache(), hit = C.get('rankFull'); if (hit) return JSON.parse(hit);
   const P = presAdmin_(), pq = personQuant_();
-  const rk = L => { L.forEach(x => { x.r = 1 + L.filter(y => y.quant > x.quant).length; }); return L; };
+  const br = broughtIn_(PRES_FROM, PRES_TO); // 12/9 사용자 — 정량 점수엔 안 넣고, 조 종합 순위가 같으면 지인 링크(by)로 데려온 지인이 많은 조가 앞
+  const rk = (L, tb) => { L.forEach(x => { x.r = 1 + L.filter(y => y.quant > x.quant || (tb && y.quant === x.quant && (br[y.id] || 0) > (br[x.id] || 0))).length; }); return L; };
   const today = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
   const F = { from: PRES_FROM, to: PRES_TO, pqTo: PQ_TO, at: now_(), day: today, flags: P.flags || { teams: {}, persons: {} },
-    teams: rk(P.rows.map(r => ({ id: r.team, team: r.team, quant: r.quant, pts: r.pts }))),
+    teams: rk(P.rows.map(r => ({ id: r.team, team: r.team, quant: r.quant, pts: r.pts })), true),
     persons: rk(Object.keys(pq).map(k => { const i = k.indexOf('|'); return { id: k, team: k.slice(0, i), name: k.slice(i + 1), quant: pq[k].quant, pts: pq[k].pts }; })) };
   try { const t = {}, pp = {}; const K7 = ['ctr', 'thumb', 'visit', 'cartRate', 'alarmRate', 'qna', 'ask'], sn = x => [x.r].concat(K7.map(k => x.pts[k] && x.pts[k].v > 0 ? x.pts[k].rank : 0)); F.teams.forEach(x => { t[x.id] = sn(x); }); F.persons.forEach(x => { pp[x.id] = sn(x); }); PropertiesService.getScriptProperties().setProperty('rankSnap_' + today, JSON.stringify({ t: t, p: pp })); } catch (e) {}
   try { C.put('rankFull', JSON.stringify(F), 300); } catch (e) {}
@@ -891,7 +894,7 @@ function presAdmin_() {
       memos: S.concat(I ? [I] : []).filter(r => r[9]).map(r => String(r[9])), total: Math.round((qt + stu + inst) * 10) / 10 };
   });
   let flags = { teams: {}, persons: {} }; try { flags = floodFlags_(); } catch (e) {}
-  return { ok: true, open: cfg_('PRES_OPEN'), from: PRES_FROM, to: PRES_TO, lv: lv, rows: out, flags: flags };
+  return { ok: true, open: cfg_('PRES_OPEN'), from: PRES_FROM, to: PRES_TO, lv: lv, rows: out, flags: flags, brought: broughtIn_(PRES_FROM, PRES_TO) }; // brought = 동점일 때 앞세우는 지인 수(12/9)
 }
 
 /* ---------- 도구 ---------- */
