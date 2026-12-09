@@ -832,13 +832,13 @@ function installRankTrigger() {
   rankSnapNightly(); // 설치하면서 오늘 순위도 한 번 저장
   return '설치 완료 — 매일 밤 23시대에 정량 순위를 저장합니다';
 }
-// H-마켓 가매출(12/10 사용자 — 온라인 매출 = 트래픽 × 객단가) — 실제 결제가 없어 장바구니 · 알림 신청(예약)을 금액으로 바꿔 셈 · 12/8부터 지금까지
+// H-마켓 추정 매출(12/10 사용자 — 온라인 매출 = 트래픽 × 객단가) — 실제 결제가 없어 장바구니 · 알림 신청(예약)을 금액으로 바꿔 셈 · 12/8부터 지금까지
 // 트래픽 = 상세 방문(같은 브라우저 하루 1번) · 주문 = 장바구니 + 알림 신청(같은 브라우저 한 페이지 1번) · 금액: 장바구니 = (판매가 + 옵션 추가금) × 수량, 알림 신청 = 고른 리워드 가격(못 찾으면 가장 싼 리워드)
 // 조 = 조 상품 페이지만 · 개인 = 1인 1페이지(대표 · 추가) 합계 · 상품 가격은 지금 공개된 페이지 기준 · 숫자 판단(전환율 · 객단가 읽기)은 12/14
 // 조별 공헌이익률(12/10 확정) — 12일차 판매 구성표 수정본에서 줄마다 (공헌이익 × 수량) ÷ (가격 × 수량) 다시 계산 · 고정비 빼기 전 · 7조는 '다 팔면' 이익 합계(VAT 뺀 값) ÷ 구성표 매출 · 9조 기본(산정 보류)은 뺌
 const TEAM_CM = { '1': 0.209, '2': 0.441, '3': 0.267, '4': 0.430, '5': 0.387, '6': 0.219, '7': 0.334, '8': 0.348, '9': 0.183 };
-const MAX_Q = 5; // 1건 최대 구매 수량(조가 최대구매수량을 정하지 않았을 때) — 넘는 수량은 가매출로 세지 않음
-function salesBoard_() { // H-마켓 가매출(12/10) — 트래픽 × 전환율 × 객단가 · 스토어 장바구니 + 펀딩 알림 신청 · 지금 등록된 판매가 · 목표 = 지금 재고 × 판매가(+ 펀딩 목표 금액)
+const MAX_Q = 5; // 1건 최대 구매 수량(조가 최대구매수량을 정하지 않았을 때) — 넘는 수량은 추정 매출로 세지 않음
+function salesBoard_() { // H-마켓 추정 매출(12/10) — 트래픽 × 전환율 × 객단가 · 스토어 장바구니 + 펀딩 알림 신청 · 지금 등록된 판매가 · 목표 = 지금 재고 × 판매가(+ 펀딩 목표 금액)
   const from = PRES_FROM, base = t => String(t).replace(/[ab]$/, ''), inR = t => day_(t) >= from;
   const pub = {}; rows_().slice(1).forEach(r => { pub[String(r[0]) + '|' + r[1]] = parse_(r[4]); });
   const sp = d => d ? Math.max(0, (+d.price || 0) - (d.discOn === '설정함' ? +d.disc || 0 : 0)) : 0;
@@ -867,7 +867,7 @@ function salesBoard_() { // H-마켓 가매출(12/10) — 트래픽 × 전환율
   const sum = k => teams.reduce((a, x) => a + x[k], 0) + P[k];
   return { from: from, at: now_(), maxQ: MAX_Q, total: { traffic: sum('traffic'), orders: sum('orders'), sales: sum('sales') }, team: { traffic: teams.reduce((a, x) => a + x.traffic, 0), orders: teams.reduce((a, x) => a + x.orders, 0), sales: teams.reduce((a, x) => a + x.sales, 0), goal: teams.reduce((a, x) => a + x.goal, 0) }, person: P, teams: teams, persons: persons };
 }
-// 교육생에게 보낼 가매출 — 공헌이익 금액은 우리 조 · 강사만 · 개인은 TOP 5 + 내 순위(나만) · 블라인드(조 12/13~ · 개인 12/14~) 동안은 순서를 가림
+// 교육생에게 보낼 추정 매출 — 공헌이익 금액은 우리 조 · 강사만 · 개인은 TOP 5 + 내 순위(나만) · 블라인드(조 12/13~ · 개인 12/14~) 동안은 순서를 가림
 function salesShape_(S, myTeam, myKey, admin, BT, BP) {
   if (!S) return null;
   const teams = BT ? null : S.teams.map(x => { const o = { team: x.team, traffic: x.traffic, orders: x.orders, sales: x.sales, goal: x.goal, rate: x.rate }; if (admin || x.team === myTeam) { o.cm = x.cm; o.cmRate = x.cmRate; } return o; });
