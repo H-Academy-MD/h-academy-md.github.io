@@ -932,19 +932,21 @@ function aiTutor_(p) {
   const ctx = p.ctx ? '\n\n[지금 만들고 있는 광고]\n' + String(JSON.stringify(p.ctx)).slice(0, 1500) : '';
   const body = { systemInstruction: { parts: [{ text: AI_SYS }] }, contents: hist.concat([{ role: 'user', parts: [{ text: q + ctx }] }]), generationConfig: { temperature: 0.4, maxOutputTokens: 700 } };
   const models = aiModels_();
-  let last = '';
-  for (const m of models) {
+  let last = '', over = false;
+  for (const m of models) for (let t = 0; t < 2; t++) {
     const res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(m) + ':generateContent', { method: 'post', contentType: 'application/json', headers: { 'x-goog-api-key': key }, payload: JSON.stringify(body), muteHttpExceptions: true });
     const code = res.getResponseCode(); const j = parse_(res.getContentText()) || {};
-    if (code === 400 || code === 403 || code === 404) { last = m + ' ' + code + ' ' + String(((j.error || {}).message) || '').slice(0, 80); continue; } // 모델 없음 · 이 키로 못 쓰는 모델 → 다음 모델
-    if (code === 429) return { ok: true, busy: true };
+    if (code === 400 || code === 403 || code === 404) { last = m + ' ' + code + ' ' + String(((j.error || {}).message) || '').slice(0, 80); break; } // 모델 없음 · 이 키로 못 쓰는 모델 → 다음 모델
+    if (code >= 500) { over = true; last = m + ' ' + code; if (t === 0) { Utilities.sleep(1200); continue; } break; } // 구글 쪽 일시 과부하(503 등) → 한 번 더 · 그래도 안 되면 다음 모델
+    if (code === 429) { over = true; last = m + ' 429'; break; } // 무료 등급 한도는 모델마다 따로 → 다음 모델
     if (code !== 200) throw new Error('AI 튜터가 잠깐 답을 못 했어요(' + code + ') — 잠시 뒤 다시 물어봐 주세요');
-    const a = ((((j.candidates || [])[0] || {}).content || {}).parts || []).map(x => x.text || '').join('').trim();
+    const a = ((((j.candidates || [])[0] || {}).content || {}).parts || []).filter(x => !x.thought).map(x => x.text || '').join('').trim();
     if (!a) throw new Error('AI 튜터가 답을 만들지 못했어요 — 질문을 조금 바꿔 다시 물어봐 주세요');
     cache.put(ck, String(used + 1), 21600);
     try { add_('ailog', [now_(), who, q, a.slice(0, 300)]); } catch (e) {}
     return { ok: true, a: a, left: lim - used - 1 };
   }
+  if (over) return { ok: true, busy: true }; // 모든 모델이 일시 과부하 — 자주 묻는 질문으로 답하고 잠시 뒤 다시
   throw new Error('AI 튜터 연결이 안 돼요 — 강사님께 알려 주세요(' + last + ')');
 }
 // 모델 이름 — 설정 탭 GEMINI_MODEL이 있으면 먼저 · 없거나 안 되면 차례로 시도(12/9 AI Studio 화면에 gemini-4-hydrogen 확인)
