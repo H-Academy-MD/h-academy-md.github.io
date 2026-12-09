@@ -127,10 +127,10 @@ function route_(p) {
   if (a === 'meStats') { const me = me_(p.token); return { ok: true, stats: personStats_(me.team, me.name, true), pid: pid_(me.team, me.name) }; }
   // 개인 상품 갤러리 — 외부에도 공개(입장 없이 보고 장바구니 · 알림 신청) · 조별 상품 목록과는 따로
   // 밖에서 보면 이름 가운데 글자를 가리고 주소는 페이지 번호(pid)로 · 평가(현대 평가표)는 우리 반만
-  if (a === 'gList') { const v = viewerAny_(p.token, p.anon); return { ok: true, items: galleryList_(site_(p.site), v.indexOf('f:') < 0) }; }
+  if (a === 'gList') { const v = viewerAny_(p.token, p.anon); return { ok: true, rate: rateOpen_(), items: galleryList_(site_(p.site), v.indexOf('f:') < 0) }; }
   if (a === 'gItem') { const v = viewerAny_(p.token, p.anon); const w = gWho_(p); return w.x ? exItem_(w.team, w.name, w.x, v) : galleryItem_(site_(p.site), w.team, w.name, v); }
   if (a === 'gReact') { const w = gWho_(p); return galleryReact_(viewerAny_(p.token, p.anon), w.x ? 'store:' + w.x : site_(p.site), w.team, w.name, p.kind, p.ch, p.dk); }
-  if (a === 'gMine') { const v = viewer_(p.token); return { ok: true, scored: sh_('pscore').getDataRange().getValues().slice(1).filter(r => String(r[4]) === v).map(r => ({ site: String(r[3]), pid: pid_(String(r[1]), String(r[2])) })) }; } // 내가 평가한 페이지(12/16 개별 심사 — 전체 평가 진행 현황)
+  if (a === 'gMine') { const v = viewer_(p.token); const ok = rateOkFn_(); return { ok: true, open: rateOpen_(), scored: sh_('pscore').getDataRange().getValues().slice(1).filter(r => String(r[4]) === v && ok(r)).map(r => ({ site: String(r[3]), pid: pid_(String(r[1]), String(r[2])) })) }; } // 내가 평가한 페이지(12/16 개별 심사 — 전체 평가 진행 현황)
   if (a === 'gScore') { const w = gWho_(p); if (w.x) throw new Error('평가는 대표 상품에만 남겨요'); return galleryScore_(viewer_(p.token), site_(p.site), w.team, w.name, p.scores, p.memo); }
   // 광고 연습(메타 시뮬레이션) — 실제 집행 없음 · 우리 반 피드에서만
   if (a === 'adMine') { const ow = adOwner_(p.token, p.owner); return { ok: true, ads: adMine_(ow), brought: adBrought_(ow), owner: ow, budget: adBudget_(ow), today: today_() }; }
@@ -145,10 +145,11 @@ function route_(p) {
   if (a === 'presScore') return presScore_(presWho_(p.token), team_(p.team), p.scores, p.memo);
   if (a === 'presOpen') { need_(p.token, 'a'); const t = String(p.team || ''); if (t && MAIN.indexOf(t) < 0) throw new Error('조를 골라 주세요'); setCfg_('PRES_OPEN', t); add_('log', [now_(), t ? '발표 평가 열기' : '발표 평가 닫기', t, '']); return { ok: true, open: t }; }
   if (a === 'presAdmin') { need_(p.token, 'a'); return presAdmin_(); }
+  if (a === 'rateOpen') { need_(p.token, 'a'); const on = p.on === 'Y'; setCfg_('RATE_OPEN', on ? 'Y' : ''); if (on && !rateFrom_()) setCfg_('RATE_FROM', 't' + Date.now()); add_('log', [now_(), on ? '반 친구 평가 열기' : '반 친구 평가 닫기', '', '']); return { ok: true, open: on }; }
   if (a === 'rankClass') { viewer_(p.token); return rankClass_(p.token); } // 12/8~ 정량 순위(교육생 화면 · 반 안에서만) — 정량 지표 순위만, 발표 평가 점수는 빼고
   // 강사 (강사 비밀번호)
   if (a === 'adminLogin') return login_(p.pw, 'ADMIN_PW', 'a');
-  if (a === 'adminList') { need_(p.token, 'a'); return { ok: true, rows: adminRows_(), stats: stats_(), persons: personsAll_(), ads: adAll_() }; }
+  if (a === 'adminList') { need_(p.token, 'a'); return { ok: true, rows: adminRows_(), stats: stats_(), persons: personsAll_(), ads: adAll_(), rateOpen: rateOpen_(), rateFrom: rateFrom_() ? Utilities.formatDate(new Date(rateFrom_()), 'Asia/Seoul', 'MM/dd HH:mm') : '' }; }
   if (a === 'adminSet') { need_(p.token, 'a'); return adminSet_(ts_(p.team, p.site), site_(p.site), p.status, p.note); }
   if (a === 'ping') return { ok: true, time: now_() };
   throw new Error('알 수 없는 요청');
@@ -252,7 +253,7 @@ function peers_(team, site) {
   }
   return out;
 }
-function personsAll_() { const v = sh_('person').getDataRange().getValues(); const st = personStatsAll_(); const qa = qAsked_(); const pq = personQuant_(); const ex = {}; sh_('pextra').getDataRange().getValues().slice(1).forEach(r => { const k = String(r[0]) + '|' + String(r[1]); (ex[k] = ex[k] || []).push({ n: +r[2], title: (parse_(r[3]) || {}).name || '', on: !!r[4] }); }); const rated = {}; sh_('pscore').getDataRange().getValues().slice(1).forEach(r => { const k = String(r[4]); rated[k] = (rated[k] || 0) + 1; }); return v.slice(1).map(r => { const k = String(r[0]) + '|' + String(r[1]); return { pq: pq[k] || null, rated: rated[k] || 0, extras: (ex[k] || []).sort((a, b) => a.n - b.n), asked: qa[k] || { n: 0, pages: 0 }, team: String(r[0]), name: String(r[1]), store: !!r[3], fund: !!r[4], updated: r[5] ? fmtT_(r[5]) : '', gStore: !!r[7], gFund: !!r[8], stats: st[k] || { store: { lv: st._glv.store }, fund: { lv: st._glv.fund } } }; }); }
+function personsAll_() { const v = sh_('person').getDataRange().getValues(); const st = personStatsAll_(); const qa = qAsked_(); const pq = personQuant_(); const ex = {}; sh_('pextra').getDataRange().getValues().slice(1).forEach(r => { const k = String(r[0]) + '|' + String(r[1]); (ex[k] = ex[k] || []).push({ n: +r[2], title: (parse_(r[3]) || {}).name || '', on: !!r[4] }); }); const rated = {}; const rok = rateOkFn_(); sh_('pscore').getDataRange().getValues().slice(1).forEach(r => { if (!rok(r)) return; const k = String(r[4]); rated[k] = (rated[k] || 0) + 1; }); return v.slice(1).map(r => { const k = String(r[0]) + '|' + String(r[1]); return { pq: pq[k] || null, rated: rated[k] || 0, extras: (ex[k] || []).sort((a, b) => a.n - b.n), asked: qa[k] || { n: 0, pages: 0 }, team: String(r[0]), name: String(r[1]), store: !!r[3], fund: !!r[4], updated: r[5] ? fmtT_(r[5]) : '', gStore: !!r[7], gFund: !!r[8], stats: st[k] || { store: { lv: st._glv.store }, fund: { lv: st._glv.fund } } }; }); }
 /* ---------- 개인 추가 상품 ---------- */
 const EX_MAX = 10;
 function exRow_(team, name, n) { const v = sh_('pextra').getDataRange().getValues(); for (let i = 1; i < v.length; i++) if (String(v[i][0]) === team && String(v[i][1]) === name && +v[i][2] === n) return { i: i + 1, v: v[i] }; return null; }
@@ -312,7 +313,7 @@ function maskName_(n) { n = String(n); return n.length <= 2 ? n.charAt(0) + '○
 function personStatsAll_() {
   const m = {}; const get = (k, s) => { m[k] = m[k] || { store: { visit: 0, click: 0, lv: 0, cart: 0, like: 0, out: 0, score: 0, n: 0 }, fund: { visit: 0, click: 0, lv: 0, alarm: 0, like: 0, out: 0, score: 0, n: 0 } }; return m[k][s]; };
   sh_('preact').getDataRange().getValues().slice(1).forEach(r => { if (r[3] !== 'store' && r[3] !== 'fund') return; const o = get(String(r[1]) + '|' + String(r[2]), r[3]); const kd = String(r[4]); if (kd !== 'visit' && kd !== 'click' && String(r[5]).indexOf('f:') === 0) o.out++; if (kd === 'visit') o.visit++; else if (kd === 'click') o.click++; else if (kd === 'like') o.like++; else if (kd === 'cart' && o.cart !== undefined) o.cart++; else if (kd === 'alarm' && o.alarm !== undefined) o.alarm++; });
-  sh_('pscore').getDataRange().getValues().slice(1).forEach(r => { const o = get(String(r[1]) + '|' + String(r[2]), r[3] === 'fund' ? 'fund' : 'store'); o.score += (+r[10] || 0) * scF_(r); o.n++; });
+  const rok = rateOkFn_(); sh_('pscore').getDataRange().getValues().slice(1).forEach(r => { if (!rok(r)) return; const o = get(String(r[1]) + '|' + String(r[2]), r[3] === 'fund' ? 'fund' : 'store'); o.score += (+r[10] || 0) * scF_(r); o.n++; });
   const glv = { store: 0, fund: 0 }; sh_('lview').getDataRange().getValues().slice(1).forEach(r => { if (r[1] === 'g:store') glv.store++; else if (r[1] === 'g:fund') glv.fund++; });
   m._glv = glv; Object.values(m).forEach(x => { if (x.store) { x.store.lv = glv.store; x.fund.lv = glv.fund; } });
   Object.values(m).forEach(x => ['store', 'fund'].forEach(s => { if (!x[s]) return; x[s].avg = x[s].n ? Math.round(x[s].score / x[s].n * 10) / 10 : 0; delete x[s].score; }));
@@ -322,7 +323,7 @@ function personStats_(team, name, withMemo) {
   const all = personStatsAll_(); const st = all[team + '|' + name] || { store: { visit: 0, cart: 0, n: 0, avg: 0, lv: all._glv.store }, fund: { visit: 0, alarm: 0, n: 0, avg: 0, lv: all._glv.fund } };
   const i = personRow_(team, name); const r = i ? sh_('person').getRange(i, 1, 1, 9).getValues()[0] : [];
   st.store.on = !!r[7]; st.fund.on = !!r[8]; st.store.saved = !!r[3]; st.fund.saved = !!r[4];
-  if (withMemo) { st.store.memo = []; st.fund.memo = []; sh_('pscore').getDataRange().getValues().slice(1).forEach(x => { if (String(x[1]) === team && String(x[2]) === name && x[11]) st[x[3] === 'fund' ? 'fund' : 'store'].memo.push({ total: Math.round((+x[10] || 0) * scF_(x) * 10) / 10, memo: String(x[11]) }); }); }
+  if (withMemo) { st.store.memo = []; st.fund.memo = []; const rok = rateOkFn_(); sh_('pscore').getDataRange().getValues().slice(1).forEach(x => { if (rok(x) && String(x[1]) === team && String(x[2]) === name && x[11]) st[x[3] === 'fund' ? 'fund' : 'store'].memo.push({ total: Math.round((+x[10] || 0) * scF_(x) * 10) / 10, memo: String(x[11]) }); }); }
   return st;
 }
 function galleryList_(site, inClass) {
@@ -342,17 +343,17 @@ function galleryItem_(site, team, name, viewer) {
   const i = personRow_(team, name); if (!i) throw new Error('없는 페이지입니다');
   const d = parse_(sh_('person').getRange(i, site === 'store' ? 8 : 9).getValue()); if (!d) throw new Error('갤러리에서 내린 페이지입니다');
   const x = (personStatsAll_()[team + '|' + name] || {})[site] || {};
-  let mine = null; const sv = sh_('pscore').getDataRange().getValues();
-  for (let j = 1; j < sv.length; j++) if (String(sv[j][1]) === team && String(sv[j][2]) === name && sv[j][3] === site && String(sv[j][4]) === viewer) mine = { scores: sv[j].slice(5, 10).map((n, k) => Math.min(SCORE_MAX[k], Math.round((+n || 0) * scF_(sv[j])))), memo: String(sv[j][11] || '') };
+  let mine = null; const sv = sh_('pscore').getDataRange().getValues(); const rok = rateOkFn_();
+  for (let j = 1; j < sv.length; j++) if (rok(sv[j]) && String(sv[j][1]) === team && String(sv[j][2]) === name && sv[j][3] === site && String(sv[j][4]) === viewer) mine = { scores: sv[j].slice(5, 10).map((n, k) => Math.min(SCORE_MAX[k], Math.round((+n || 0) * scF_(sv[j])))), memo: String(sv[j][11] || '') };
   const reacted = sh_('preact').getDataRange().getValues().slice(1).filter(r => String(r[1]) === team && String(r[2]) === name && r[3] === site && String(r[5]) === viewer).map(r => String(r[4]));
   const inClass = viewer.indexOf('f:') < 0;
-  return { ok: true, pid: pid_(team, name), team: team, name: inClass ? name : maskName_(name), inClass: inClass, item: d, self: viewer === team + '|' + name, stats: { visit: x.visit || 0, cart: x.cart || 0, alarm: x.alarm || 0, like: x.like || 0, avg: x.avg || 0, n: x.n || 0 }, mine: mine, reacted: reacted };
+  return { ok: true, pid: pid_(team, name), team: team, name: inClass ? name : maskName_(name), inClass: inClass, rateOpen: rateOpen_(), item: d, self: viewer === team + '|' + name, stats: { visit: x.visit || 0, cart: x.cart || 0, alarm: x.alarm || 0, like: x.like || 0, avg: x.avg || 0, n: x.n || 0 }, mine: mine, reacted: reacted };
 }
 function exItem_(team, name, x, viewer) {
   const r = exRow_(team, name, +x.slice(1)); const d = r ? parse_(r.v[4]) : null; if (!d) throw new Error('갤러리에서 내린 페이지입니다');
   const t = exStats_()[team + '|' + name + '|store:' + x] || {}; const inClass = viewer.indexOf('f:') < 0;
   const reacted = sh_('preact').getDataRange().getValues().slice(1).filter(q => String(q[1]) === team && String(q[2]) === name && q[3] === 'store:' + x && String(q[5]) === viewer).map(q => String(q[4]));
-  return { ok: true, pid: pid_(team, name) + x, extra: +x.slice(1), team: team, name: inClass ? name : maskName_(name), inClass: inClass, item: d, self: viewer === team + '|' + name, stats: { visit: t.visit || 0, cart: t.cart || 0, alarm: 0, like: t.like || 0, avg: 0, n: 0 }, mine: null, reacted: reacted };
+  return { ok: true, pid: pid_(team, name) + x, extra: +x.slice(1), team: team, name: inClass ? name : maskName_(name), inClass: inClass, rateOpen: rateOpen_(), item: d, self: viewer === team + '|' + name, stats: { visit: t.visit || 0, cart: t.cart || 0, alarm: 0, like: t.like || 0, avg: 0, n: 0 }, mine: null, reacted: reacted };
 }
 function galleryReact_(viewer, site, team, name, kind, ch, dk) {
   if (['visit', 'click', 'cart', 'alarm', 'like', 'unlike'].indexOf(kind) < 0) throw new Error('알 수 없는 반응');
@@ -516,9 +517,14 @@ function lpReact_(viewer, id, kind) {
   return galleryReact_(viewer, a.x ? 'store:x' + a.x : a.site, t, n, kind);
 }
 const SCORE_MAX = [25, 10, 5, 5, 5]; // 개별 심사 정성 50점 — 12/5 전에 100점 배점(50 · 20 · 10 · 10 · 10)으로 남긴 줄은 반으로 계산(13열 '배점'이 50이면 새 배점)
+// 반 친구 평가(개별 심사 정성) 열기 · 닫기 — 강사 화면 버튼 · 처음 연 시각(RATE_FROM) 전에 남긴 평가는 점수 · 현황에서 뺌(12/9 사용자 결정: 미리 남긴 평가 지움)
+function rateOpen_() { return cfg_('RATE_OPEN') === 'Y'; }
+function rateFrom_() { const v = cfg_('RATE_FROM'); return /^t\d+$/.test(v) ? +v.slice(1) : 0; } // 't' + 밀리초로 저장(시트가 날짜로 바꾸지 않게)
+function rateOkFn_() { const f = rateFrom_(); return r => !!f && tms_(r[0]) >= f; }
 function scF_(r) { return String(r[12]) === '50' ? 1 : 0.5; }
 function galleryScore_(viewer, site, team, name, scores, memo) {
   if (viewer === team + '|' + name) throw new Error('내 페이지는 평가하지 않습니다');
+  if (!rateOpen_()) throw new Error('반 친구 평가는 12/16 개별 심사 때 강사가 열어요');
   const sc = SCORE_MAX.map((mx, k) => Math.max(0, Math.min(mx, Math.round(+((scores || [])[k]) || 0))));
   const total = sc.reduce((a, b) => a + b, 0);
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
