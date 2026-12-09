@@ -1194,10 +1194,30 @@ const adCard = (a, preview) => `<article class="igpost" data-ad="${esc(a.id || '
 // 예시 광고(하루온 텀블러) — 늘 피드 맨 뒤에 · 눌러도 집계 없음 · H-스토어 예시 상품으로 연결
 const EX_AD = { id: 'EX', ex: true, site: 'store', fmt: '4:5', img: 'img/ex/ad_ex.jpg?v=2', brand: '예시 — 하루온 키친', title: '보온 보냉 텀블러 2개 세트', desc: '첫 판매 가격 · 무료배송', cta: '지금 구매하기', text: '출근길에 담은 커피가 점심까지 따뜻해요. 둘이 하나씩 각자 색으로 들고 나가세요.', land: '#/store/ex', ageMin: 25, ageMax: 44, gender: '전체', interests: ['주방', '홈 · 리빙'] };
 const exAdFits = P => { const B = { '18~24': [18, 24], '25~34': [25, 34], '35~44': [35, 44], '45~54': [45, 54], '55~64': [55, 64], '65+': [65, 65] }[P.age]; return (!B || !(B[1] < EX_AD.ageMin || B[0] > EX_AD.ageMax)) && (!P.gender || EX_AD.gender === '전체' || EX_AD.gender === P.gender) && (!P.interest || EX_AD.interests.includes(P.interest)); };
+// H-피드 일반 게시물(12/9 사용자 — 피드가 진짜처럼 보이게 · 광고와 1:1로 섞음) — 지어낸 일상 계정만 · 실제 브랜드 · 인물 없음 · 노출 · 클릭 집계 없음 · ♥는 이 화면에서만
+const ORG = [
+  { id: 'onday.cafe', c: ['#E9D8C4', '#C9A27E'], fg: '#4A3426', em: '☕', big: '오늘의 라떼', sub: '우유 거품 드디어 성공', cap: '아침 9시, 창가 자리 차지 성공. 오늘은 오트밀크로', tag: '#카페기록 #라떼 #아침루틴', lk: 128, t: '2시간 전' },
+  { id: 'seoul.weather.note', c: ['#CFE3F7', '#7FA9D6'], fg: '#1F3A5A', em: '🧣', big: '내일 아침 영하 5도', sub: '출근길 장갑 · 목도리 챙기세요', cap: '체감 온도는 영하 9도까지 내려가요. 따뜻하게 입고 나가세요', tag: '#날씨 #출근길 #한파', lk: 342, t: '3시간 전' },
+  { id: 'jachi.recipe', c: ['#FFE7B8', '#F5B754'], fg: '#5A3A00', em: '🍳', big: '10분 계란볶음밥', sub: '밥 1공기 · 계란 2개 · 대파 반 대', cap: '대파 기름 먼저 내고 밥 넣기 → 계란은 한쪽에서 스크램블 → 굴소스 반 스푼이면 끝', tag: '#자취요리 #계란볶음밥 #10분요리', lk: 517, t: '5시간 전' },
+  { id: 'maeil.hanjul', c: ['#2E3A4F', '#1B2433'], fg: '#F3F5F8', em: '', big: '작게 시작해도\n매일 하면 커진다', sub: '', cap: '오늘 한 줄. 저장해 두고 힘들 때 다시 보기', tag: '#오늘의한줄 #동기부여', lk: 1024, t: '6시간 전' },
+  { id: 'dubu.the.cat', c: ['#FBE3E8', '#E9A6B6'], fg: '#5A2533', em: '🐈', big: '두부, 오늘도 식빵 굽는 중', sub: '난로 앞 자리는 양보 못 함', cap: '집사 퇴근 기다리다 잠든 두부. 이불 위가 제일 따뜻하대요', tag: '#고양이 #집사일기 #냥스타그램', lk: 893, t: '8시간 전' },
+  { id: 'weekend.hike', c: ['#D7EBD9', '#7DB38A'], fg: '#1F4A2A', em: '⛰️', big: '주말 산행 3시간 완주', sub: '정상에서 먹은 컵라면이 최고', cap: '해 뜨기 전에 출발해서 점심 전에 내려옴. 다음 주는 둘레길 코스로', tag: '#등산 #주말산행 #등린이', lk: 211, t: '어제' },
+  { id: 'run.with.me', c: ['#FFD9C7', '#FF8A5B'], fg: '#5A1F00', em: '🏃', big: '오늘 5km 32분', sub: '지난주보다 1분 빨라짐', cap: '추워도 뛰고 나면 개운해요. 이번 달 목표 50km 중 31km', tag: '#러닝 #러닝기록 #오운완', lk: 176, t: '어제' },
+  { id: 'bookmark.daily', c: ['#EDE6F7', '#A98BD6'], fg: '#35225A', em: '📚', big: '12월에 읽은 책 3권', sub: '소설 1 · 에세이 1 · 경제 1', cap: '퇴근길 지하철 30분이 독서 시간. 연말까지 2권 더 읽기', tag: '#독서기록 #책스타그램 #연말목표', lk: 264, t: '어제' },
+  { id: 'honja.tip', c: ['#DDF1F1', '#6CC0C0'], fg: '#0E4848', em: '🏠', big: '겨울철 결로 막는 법', sub: '환기 하루 2번 · 가구는 벽에서 5cm', cap: '창문 틈 문풍지 + 하루 두 번 10분 환기만 해도 곰팡이가 확 줄어요', tag: '#자취꿀팁 #겨울철 #결로', lk: 689, t: '2일 전' },
+  { id: 'dongne.bap', c: ['#F6E0CF', '#D98B5F'], fg: '#4F2410', em: '🍲', big: '동네 국밥 한 그릇', sub: '추운 날엔 역시 뜨끈한 국물', cap: '깍두기 리필 무한. 점심시간엔 줄 서니까 11시 반 전에 가세요', tag: '#동네맛집 #국밥 #점심메뉴', lk: 305, t: '2일 전' },
+  { id: 'trip.log.k', c: ['#CDE8F5', '#4FA3D1'], fg: '#0B3550', em: '🌊', big: '겨울 바다, 생각보다 좋다', sub: '사람 없고 바람만 많음', cap: '패딩 입고 걷는 해변. 따뜻한 커피 들고 가면 딱이에요', tag: '#겨울바다 #국내여행 #주말여행', lk: 452, t: '3일 전' },
+  { id: 'yearend.list', c: ['#FFF1C9', '#E8C25A'], fg: '#4D3B00', em: '📝', big: '올해 남은 날, 할 일 3가지', sub: '대청소 · 사진 정리 · 고마운 사람에게 연락', cap: '하나씩 지워 가는 재미. 여러분의 연말 리스트는?', tag: '#연말 #투두리스트 #정리', lk: 198, t: '3일 전' }
+];
+const orgCard = o => `<article class="igpost igorg"><div class="ighd"><span class="igav" style="background:${o.c[1]}">${esc(o.id.charAt(0).toUpperCase())}</span><div><b>${esc(o.id)}</b><small>${esc(o.t)}</small></div><span class="igdots">···</span></div>
+  <div class="igimg igposter" style="aspect-ratio:1/1;background:linear-gradient(160deg,${o.c[0]},${o.c[1]});color:${o.fg}">${o.em ? `<span class="pe">${o.em}</span>` : ''}<b>${esc(o.big).replace(/\n/g, '<br>')}</b>${o.sub ? `<span class="ps">${esc(o.sub)}</span>` : ''}</div>
+  <div class="igact"><button type="button" class="orglk" aria-label="좋아요">♡</button> &nbsp;💬 &nbsp;➤</div><p class="iglk">좋아요 <b>${o.lk.toLocaleString()}</b>개</p>
+  <p class="igtxt"><b>${esc(o.id)}</b> ${esc(o.cap)}\n<span class="igtag">${esc(o.tag)}</span></p></article>`;
+const orgMix = ads => { const o = ORG.slice(); for (let i = o.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; } return ads.map((a, i) => orgCard(o[i % o.length]) + adCard(a)).join(''); }; // 일반 1 : 광고 1 — 일반 게시물로 시작
 let feedP = {}; // 걸러 보기 조건 — 이 화면에서만(다시 들어오면 늘 '전체'부터)
 async function vFeed() {
   const P = feedP; const fr = isFriend();
-  view.innerHTML = `${feedBar()}<div class="lhead"><div><h1 style="font-size:22px">${fr ? '오늘 볼 광고' : 'H-피드'}</h1><div class="meta">${fr ? '👀 H-Academy 교육생들이 직접 만든 연습 광고예요 — 끌리면 눌러 보고 🛒 · 🔔 로 응원해 주세요! (실제 판매 · 결제 없음)' : '광고만 모아 보는 피드 · 우리 반 + 지인 · 고르면 그 타깃 광고만 남음(메타 타겟 원리)'}</div></div></div>
+  view.innerHTML = `${feedBar()}<div class="lhead"><div><h1 style="font-size:22px">${fr ? '오늘 볼 광고' : 'H-피드'}</h1><div class="meta">${fr ? '👀 「광고」 표시가 붙은 게시물이 H-Academy 교육생들이 직접 만든 연습 광고예요 — 끌리면 눌러 보고 🛒 · 🔔 로 응원해 주세요! (실제 판매 · 결제 없음)' : '인스타그램처럼 일반 게시물 사이에 광고가 섞여 나와요 · 우리 반 + 지인 · 고르면 그 타깃 광고만 남음(메타 타겟 원리)'}</div></div></div>
     <div class="fbar"><span class="fbl">${fr ? '나에게 맞는 광고만' : '고객 역할로 걸러 보기'}</span>
       <div class="fsel"><select id="pa" aria-label="연령" class="${P.age ? 'on' : ''}"><option value="">연령</option>${AD_BANDS.map(x => `<option value="${x}" ${P.age === x ? 'selected' : ''}>${x === '65+' ? '65세 이상' : x + '세'}</option>`).join('')}</select>
       <select id="pgd" aria-label="성별" class="${P.gender ? 'on' : ''}"><option value="">성별</option>${['여성', '남성'].map(x => `<option ${P.gender === x ? 'selected' : ''}>${x}</option>`).join('')}</select>
@@ -1217,7 +1237,8 @@ async function vFeed() {
       if ($('#pclr')) $('#pclr').onclick = e => { e.preventDefault(); feedP = {}; vFeed(); };
       return;
     }
-    $('#feed').innerHTML = `<p class="meta" style="margin:0 0 4px">${any ? '조건에 맞는 광고' : '전체 광고'} ${ads.length}개${any ? ` · <a href="#" id="pclr">조건 지우기</a>` : ''}</p>` + ads.map(a => adCard(a)).join('') + `<p class="cap" style="text-align:center">${fr ? '※ 교육용 연습 광고 · 이름 · 연락처는 받지 않습니다' : '※ 내 광고는 노출 · 클릭이 세지지 않음 · 노출 = 화면에 1초 이상 절반 넘게 보였을 때 · 한 사람 하루 한 번'}</p>`;
+    $('#feed').innerHTML = `<p class="meta" style="margin:0 0 4px">${any ? '조건에 맞는 광고' : '전체 광고'} ${ads.length}개${any ? ` · <a href="#" id="pclr">조건 지우기</a>` : ''}</p>` + orgMix(ads) + `<p class="cap" style="text-align:center">${fr ? '※ 교육용 연습 광고 · 이름 · 연락처는 받지 않습니다' : '※ 내 광고는 노출 · 클릭이 세지지 않음 · 노출 = 화면에 1초 이상 절반 넘게 보였을 때 · 한 사람 하루 한 번'} · 일반 게시물은 연습용 가상 계정(집계 없음)</p>`;
+    $$('.orglk').forEach(b => b.onclick = () => { const on = b.classList.toggle('on'); b.textContent = on ? '♥' : '♡'; const n = b.closest('.igorg').querySelector('.iglk b'); n.textContent = (parseInt(n.textContent.replace(/,/g, ''), 10) + (on ? 1 : -1)).toLocaleString(); });
     if ($('#pclr')) $('#pclr').onclick = e => { e.preventDefault(); feedP = {}; vFeed(); };
     const seen = new Set();
     const io = new IntersectionObserver(es => es.forEach(e => {
@@ -1226,7 +1247,7 @@ async function vFeed() {
       if (e.isIntersecting) { el._t = setTimeout(() => { if (seen.has(id)) return; seen.add(id); const k = 'adimp:' + id + ':' + new Date().toISOString().slice(0, 10); if (ss.get(k)) return; ss.set(k, 1); api('adEvent', { ...feedArgs(), id, kind: 'imp' }).catch(() => {}); }, 1000); }
       else clearTimeout(el._t);
     }), { threshold: 0.5 });
-    $$('.igpost').forEach(el => io.observe(el));
+    $$('.igpost[data-ad]').forEach(el => io.observe(el)); // 일반 게시물(igorg)은 노출 집계 안 함
     $$('[data-adclick]').forEach(a => a.onclick = async e => {
       e.preventDefault(); const id = a.dataset.adclick; const land = a.getAttribute('href');
       if (id === 'EX') { location.hash = land; return; }
