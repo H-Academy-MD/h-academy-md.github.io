@@ -932,8 +932,9 @@ function aiTutor_(p) {
   const ctx = p.ctx ? '\n\n[지금 만들고 있는 광고]\n' + String(JSON.stringify(p.ctx)).slice(0, 1500) : '';
   const body = { systemInstruction: { parts: [{ text: AI_SYS }] }, contents: hist.concat([{ role: 'user', parts: [{ text: q + ctx }] }]), generationConfig: { temperature: 0.4, maxOutputTokens: 2048, thinkingConfig: { thinkingLevel: 'low' } } }; // 생각(thinking)을 짧게 → 빨리 답함 · 답이 잘리지 않게 넉넉히
   const models = aiModels_();
-  let last = '', over = false;
-  for (const m of models) for (let t = 0; t < 2; t++) {
+  let last = '', over = false; const T0 = Date.now();
+  outer: for (const m of models) for (let t = 0; t < 2; t++) {
+    if (Date.now() - T0 > 25000) { over = true; break outer; } // 25초 넘게 못 받으면 그만 — 자주 묻는 질문으로
     const res = aiCall_(m, key, body);
     const code = res.getResponseCode(); const j = parse_(res.getContentText()) || {};
     if (code === 400 || code === 403 || code === 404) { last = m + ' ' + code + ' ' + String(((j.error || {}).message) || '').slice(0, 80); break; } // 모델 없음 · 이 키로 못 쓰는 모델 → 다음 모델
@@ -957,16 +958,23 @@ function aiCall_(m, key, body) {
   return res;
 }
 // 모델 이름 — 설정 탭 GEMINI_MODEL이 있으면 먼저 · 없거나 안 되면 차례로 시도(12/9 AI Studio 화면에 gemini-4-hydrogen 확인)
-function aiModels_() { return [cfg_('GEMINI_MODEL').trim(), 'gemini-flash-latest', 'gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.6-flash'].filter(Boolean); }
-// 편집기에서 한 번 실행 — 외부 서비스 연결 권한 허용 + 키 확인(실행 로그에 답이 나오면 성공)
+const AI_MODELS = ['gemini-flash-lite-latest', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-4-hydrogen', 'gemini-flash-latest', 'gemini-3.8-flash', 'gemini-3.6-flash']; // 가벼운(lite) 모델 먼저 — 짧은 질문엔 충분하고 빠름(12/9 flash-latest 72초)
+function aiModels_() { const c = cfg_('GEMINI_MODEL').trim(); return [c].concat(AI_MODELS.filter(m => m !== c)).filter(Boolean); }
+// 편집기에서 한 번 실행 — 외부 서비스 연결 권한 허용 + 키 확인 + 모델마다 걸린 시간을 재서 가장 빠른 모델을 설정 탭 GEMINI_MODEL에 저장
 function testAiTutor() {
   const key = cfg_('GEMINI_KEY').trim(); if (!key) { Logger.log('설정 탭에 GEMINI_KEY 가 없습니다'); return; }
-  for (const m of aiModels_()) {
+  const T0 = Date.now(); let best = null;
+  for (const m of AI_MODELS) {
+    if (Date.now() - T0 > 240000) { Logger.log('시간이 오래 걸려 여기서 멈춤(남은 모델은 건너뜀)'); break; }
     const t0 = Date.now(); const res = aiCall_(m, key, { contents: [{ role: 'user', parts: [{ text: 'CTR이 뭐예요? 한 문장으로.' }] }], generationConfig: { maxOutputTokens: 2048, thinkingConfig: { thinkingLevel: 'low' } } });
-    Logger.log(m + ' → ' + res.getResponseCode() + ' · ' + ((Date.now() - t0) / 1000).toFixed(1) + '초 · ' + res.getContentText().slice(0, 300));
-    if (res.getResponseCode() === 200) { Logger.log('성공 — AI 튜터가 이 모델로 답합니다: ' + m); return; }
+    const sec = (Date.now() - t0) / 1000; const code = res.getResponseCode(); const j = parse_(res.getContentText()) || {};
+    const a = ((((j.candidates || [])[0] || {}).content || {}).parts || []).filter(x => !x.thought).map(x => x.text || '').join('').trim();
+    Logger.log(m + ' → ' + code + ' · ' + sec.toFixed(1) + '초' + (code === 200 ? ' · ' + a.slice(0, 80) : ' · ' + String((j.error || {}).message || '').slice(0, 100)));
+    if (code === 200 && a && (!best || sec < best.sec)) best = { m: m, sec: sec };
   }
-  Logger.log('모두 실패 — 위 오류 내용을 Claude에게 보여 주세요(키는 보이지 않음)');
+  if (!best) { Logger.log('모두 실패 — 위 오류 내용을 Claude에게 보여 주세요(키는 보이지 않음)'); return; }
+  setCfg_('GEMINI_MODEL', best.m);
+  Logger.log('가장 빠른 모델: ' + best.m + '(' + best.sec.toFixed(1) + '초) → 설정 탭 GEMINI_MODEL에 저장했어요. AI 튜터가 이 모델을 먼저 씁니다.');
 }
 function cfg_(k) { const v = sh_('set').getDataRange().getValues(); for (const r of v) if (r[0] === k) return String(r[1]); return ''; }
 function setCfg_(k, val) { const sh = sh_('set'); const v = sh.getDataRange().getValues(); for (let i = 0; i < v.length; i++) if (v[i][0] === k) { sh.getRange(i + 1, 2).setValue(val); return; } sh.appendRow([k, val, '']); }
