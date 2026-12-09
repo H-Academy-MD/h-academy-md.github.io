@@ -726,12 +726,12 @@ function adminSet_(team, site, status, note) {
 function stats_() {
   const s = {};
   const bump = (t, k, ch) => { s[t] = s[t] || { sv: 0, fv: 0, alarm: 0, cart: 0, ch: {} }; s[t][k]++; if (ch !== undefined) { s[t].ch[ch] = s[t].ch[ch] || { sv: 0, fv: 0, alarm: 0, cart: 0 }; s[t].ch[ch][k]++; } };
-  sh_('visit').getDataRange().getValues().slice(1).forEach(r => bump(String(r[1]), r[2] === 'store' ? 'sv' : 'fv', r[3] || '직접'));
-  sh_('alarm').getDataRange().getValues().slice(1).forEach(r => bump(String(r[1]), 'alarm', r[4] || '직접'));
-  sh_('cart').getDataRange().getValues().slice(1).forEach(r => bump(String(r[1]), 'cart', r[5] || '직접'));
+  sh_('visit').getDataRange().getValues().slice(1).forEach(r => blocked_(r[4]) || bump(String(r[1]), r[2] === 'store' ? 'sv' : 'fv', r[3] || '직접'));
+  sh_('alarm').getDataRange().getValues().slice(1).forEach(r => blocked_(r[5]) || bump(String(r[1]), 'alarm', r[4] || '직접'));
+  sh_('cart').getDataRange().getValues().slice(1).forEach(r => blocked_(r[6]) || bump(String(r[1]), 'cart', r[5] || '직접'));
   sh_('like').getDataRange().getValues().slice(1).forEach(r => { const t = String(r[1]); s[t] = s[t] || { sv: 0, fv: 0, alarm: 0, cart: 0, ch: {} }; const k = r[2] === 'fund' ? 'flike' : 'slike'; s[t][k] = (s[t][k] || 0) + 1; });
-  sh_('lclick').getDataRange().getValues().slice(1).forEach(r => { const t = String(r[1]); s[t] = s[t] || { sv: 0, fv: 0, alarm: 0, cart: 0, ch: {} }; const k = r[2] === 'fund' ? 'fclick' : 'sclick'; s[t][k] = (s[t][k] || 0) + 1; });
-  s._lv = { store: 0, fund: 0 }; sh_('lview').getDataRange().getValues().slice(1).forEach(r => { if (r[1] === 'store' || r[1] === 'fund') s._lv[r[1]]++; });
+  sh_('lclick').getDataRange().getValues().slice(1).forEach(r => { if (blocked_(r[4])) return; const t = String(r[1]); s[t] = s[t] || { sv: 0, fv: 0, alarm: 0, cart: 0, ch: {} }; const k = r[2] === 'fund' ? 'fclick' : 'sclick'; s[t][k] = (s[t][k] || 0) + 1; });
+  s._lv = { store: 0, fund: 0 }; sh_('lview').getDataRange().getValues().slice(1).forEach(r => { if (!blocked_(r[3]) && (r[1] === 'store' || r[1] === 'fund')) s._lv[r[1]]++; });
   return s;
 }
 
