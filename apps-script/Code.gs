@@ -811,7 +811,7 @@ function personQuant_() {
   return out;
 }
 function rankFull_() { // 5분 캐시 — 여럿이 한꺼번에 열어도 시트를 한 번만 읽음 · 계산할 때마다 오늘 순위를 저장(다음 날 '오늘의 상승왕' 비교용)
-  const C = CacheService.getScriptCache(), hit = C.get('rankFull'); if (hit) return JSON.parse(hit);
+  const C = CacheService.getScriptCache(), hit = C.get('rankFull2'); if (hit) return JSON.parse(hit);
   const P = presAdmin_(), pq = personQuant_();
   const br = broughtIn_(PRES_FROM, PRES_TO); // 12/9 사용자 — 정량 점수엔 안 넣고, 조 종합 순위가 같으면 지인 링크(by)로 데려온 지인이 많은 조가 앞
   const rk = (L, tb) => { L.forEach(x => { x.r = 1 + L.filter(y => y.quant > x.quant || (tb && y.quant === x.quant && (br[y.id] || 0) > (br[x.id] || 0))).length; }); return L; };
@@ -821,11 +821,11 @@ function rankFull_() { // 5분 캐시 — 여럿이 한꺼번에 열어도 시�
     persons: rk(Object.keys(pq).map(k => { const i = k.indexOf('|'); return { id: k, team: k.slice(0, i), name: k.slice(i + 1), quant: pq[k].quant, pts: pq[k].pts }; })) };
   try { const t = {}, pp = {}; const K7 = ['ctr', 'thumb', 'visit', 'cartRate', 'alarmRate', 'qna', 'ask'], sn = x => [x.r].concat(K7.map(k => x.pts[k] && x.pts[k].v > 0 ? x.pts[k].rank : 0)); F.teams.forEach(x => { t[x.id] = sn(x); }); F.persons.forEach(x => { pp[x.id] = sn(x); }); PropertiesService.getScriptProperties().setProperty('rankSnap_' + today, JSON.stringify({ t: t, p: pp })); } catch (e) {}
   try { F.sales = salesBoard_(); } catch (e) { F.sales = null; }
-  try { C.put('rankFull', JSON.stringify(F), 300); } catch (e) {}
+  try { C.put('rankFull2', JSON.stringify(F), 300); } catch (e) {}
   return F;
 }
 // 매일 밤 23시대에 그날 순위를 저장(다음 날 '오늘의 상승왕' 비교 기준을 늘 그날 밤으로) — installRankTrigger를 편집기에서 한 번만 실행하면 매일 자동
-function rankSnapNightly() { try { CacheService.getScriptCache().remove('rankFull'); } catch (e) {} rankFull_(); }
+function rankSnapNightly() { try { CacheService.getScriptCache().remove('rankFull2'); } catch (e) {} rankFull_(); }
 function installRankTrigger() {
   ScriptApp.getProjectTriggers().forEach(t => { if (t.getHandlerFunction() === 'rankSnapNightly') ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('rankSnapNightly').timeBased().everyDays(1).atHour(23).inTimezone('Asia/Seoul').create();
