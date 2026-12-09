@@ -837,12 +837,12 @@ function installRankTrigger() {
 // 조 = 조 상품 페이지만 · 개인 = 1인 1페이지(대표 · 추가) 합계 · 상품 가격은 지금 공개된 페이지 기준 · 숫자 판단(전환율 · 객단가 읽기)은 12/14
 // 조별 공헌이익률(12/10 확정) — 12일차 판매 구성표 수정본에서 줄마다 (공헌이익 × 수량) ÷ (가격 × 수량) 다시 계산 · 고정비 빼기 전 · 7조는 '다 팔면' 이익 합계(VAT 뺀 값) ÷ 구성표 매출 · 9조 기본(산정 보류)은 뺌
 const TEAM_CM = { '1': 0.209, '2': 0.441, '3': 0.267, '4': 0.430, '5': 0.387, '6': 0.219, '7': 0.334, '8': 0.348, '9': 0.183 };
-const MAX_Q = 5; // 1건 최대 구매 수량(조가 최대구매수량을 정하지 않았을 때) — 넘는 수량은 추정 매출로 세지 않음
+const MAX_Q = 2; // 1건 최대 구매 수량(12/10) — 기본 2개 · 조가 최대구매수량을 정하면 1~3개 안에서 · 넘는 수량은 추정 매출로 세지 않음
 function salesBoard_() { // H-마켓 추정 매출(12/10) — 트래픽 × 전환율 × 객단가 · 스토어 장바구니 + 펀딩 알림 신청 · 지금 등록된 판매가 · 목표 = 지금 재고 × 판매가(+ 펀딩 목표 금액)
   const from = PRES_FROM, base = t => String(t).replace(/[ab]$/, ''), inR = t => day_(t) >= from;
   const pub = {}; rows_().slice(1).forEach(r => { pub[String(r[0]) + '|' + r[1]] = parse_(r[4]); });
   const sp = d => d ? Math.max(0, (+d.price || 0) - (d.discOn === '설정함' ? +d.disc || 0 : 0)) : 0;
-  const capOf = d => { const m = Math.floor(+(d && d.maxQty) || 0); return m > 0 ? m : MAX_Q; };
+  const capOf = d => { const m = Math.floor(+(d && d.maxQty) || 0); return m > 0 ? Math.max(MAX_Q - 1, Math.min(MAX_Q + 1, m)) : MAX_Q; };
   const cartVal = (d, opt, qty) => { if (!d) return 0; const b = sp(d), O = d.options || []; let left = capOf(d); const parts = String(opt || '').split(' / ').filter(Boolean);
     if (!parts.length) return b * Math.min(+qty || 1, left); let v = 0;
     parts.forEach(x => { if (left <= 0) return; const m = x.match(/^(.*?)(?: ×(\d+))?$/) || [x, x]; const o = O.find(z => z.name === m[1]); const q = Math.min(+m[2] || 1, left); left -= q; v += (b + (o ? +o.add || 0 : 0)) * q; }); return v; };

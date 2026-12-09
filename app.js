@@ -126,7 +126,7 @@ function demoApi(a, p) {
         const PL = {}; (d.preact || []).forEach(r => { if (r.kind !== 'cart' && r.kind !== 'alarm') return; const k = r.team + '|' + r.name; const q = PL[k] = PL[k] || { team: r.team, name: r.name, orders: 0, sales: 0 }; q.orders++; q.sales += 19900; });
         const PS = Object.values(PL).sort((a, b) => b.sales - a.sales), rkp = x => 1 + PS.filter(y => y.sales > x.sales).length;
         const sm = k => ST.reduce((a, x) => a + x[k], 0), SP = { traffic: (d.preact || []).filter(r => r.kind === 'visit').length, orders: PS.reduce((a, x) => a + x.orders, 0), sales: PS.reduce((a, x) => a + x.sales, 0) };
-        const SS = d.demoSales || { from: '2026-12-08', maxQ: 5, total: { traffic: sm('traffic') + SP.traffic, orders: sm('orders') + SP.orders, sales: sm('sales') + SP.sales }, team: { traffic: sm('traffic'), orders: sm('orders'), sales: sm('sales'), goal: sm('goal') }, person: SP, teams: ST, persons: PS };
+        const SS = d.demoSales || { from: '2026-12-08', maxQ: 2, total: { traffic: sm('traffic') + SP.traffic, orders: sm('orders') + SP.orders, sales: sm('sales') + SP.sales }, team: { traffic: sm('traffic'), orders: sm('orders'), sales: sm('sales'), goal: sm('goal') }, person: SP, teams: ST, persons: PS };
         const adm = vw.startsWith('demo-a'), mi = mk ? PS.find(x => x.team + '|' + x.name === mk) : null, mine = ST.find(x => x.team === mtm);
         R0.sales = { from: SS.from, maxQ: SS.maxQ, total: SS.total, team: SS.team, person: SS.person, nP: PS.length,
           teams: R0.blindT ? null : SS.teams.map(x => { const o = Object.assign({}, x); if (!adm && x.team !== mtm) { delete o.cm; delete o.cmRate; } return o; }),
@@ -308,7 +308,7 @@ const comboSel = (d, opts) => { const N = comboOf(d); const P = cartSel.parts ||
   return N.map((n, j) => { const vals = [...new Set(opts.map(o => o.parts[j]))]; const last = j === N.length - 1;
     return `<div class="f"><label for="optc${j}">${esc(n)} 선택</label><select id="optc${j}" class="optc" data-j="${j}" ${j > 0 && !P0[j - 1] ? 'disabled' : ''}><option value="">${j > 0 && !P0[j - 1] ? '먼저 ' + esc(N[j - 1]) + ' 선택' : '선택하세요'}</option>${vals.map(v => { const o = last ? opts.find(x => x.parts.every((p, q) => q === j ? p === v : p === P0[q])) : null; return `<option value="${esc(v)}" ${P0[j] === v ? 'selected' : ''}>${esc(v)}${o && num(o.add) ? ' (' + (num(o.add) > 0 ? '+' : '') + num(o.add).toLocaleString('ko-KR') + '원)' : ''}</option>`; }).join('')}</select></div>`; }).join(''); };
 // 옵션 여러 개 담기(12/7 — 스마트스토어처럼 옵션을 고를 때마다 선택 줄이 추가됨 · 같은 옵션은 한 번만 · 줄마다 수량 · ×로 삭제)
-const maxQ = d => Math.floor(+(d && d.maxQty) || 0) > 0 ? Math.floor(+d.maxQty) : 5; // 1건 최대 구매 수량 — 비우면 5개
+const maxQ = d => { const m = Math.floor(+(d && d.maxQty) || 0); return m > 0 ? Math.max(1, Math.min(3, m)) : 2; }; // 1건 최대 구매 수량 — 기본 2개 · 정하면 1~3개
 const qSum = () => (cartSel.lines || []).reduce((a, x) => a + x.q, 0);
 function optPick(d, i, draw) { if (i < 0) { draw(); return; } const L = cartSel.lines || (cartSel.lines = []); if (L.some(x => x.i === i)) toast('이미 선택한 옵션이에요 — 아래에서 수량을 바꿔 주세요'); else if (qSum() >= maxQ(d)) toast('1회 최대 ' + maxQ(d) + '개까지 담을 수 있어요'); else L.push({ i, q: 1 }); cartSel.opt = -1; cartSel.parts = []; draw(); }
 function bindOpts(root, d, draw) {
@@ -795,7 +795,7 @@ const STORE_SEC = [
   ['ret', '반품/교환', [['_retCourier', 'na', '반품/교환 택배사', ''], ['retFee', 'number', '반품배송비(편도)', '처음 배송비가 무료면 왕복 배송비가 청구됨', 1], ['exFee', 'number', '교환배송비(왕복)', '', 1], ['_retaddr', 'na', '반품/교환지', '']]],
   ['as', 'A/S, 특이사항', [['_astel', 'na', 'A/S전화번호', '실제 번호 넣지 않음'], ['asInfo', 'text', 'A/S안내', '예: 상품상세 참조 · 법에 없는 임의의 A/S · 청약철회 기준을 쓰면 이용정지될 수 있음', 1], ['sellerNote', 'textarea', '판매자 특이사항', '청약철회 · 배송기간 · 교환/반품 추가비용 등 특이사항이 있을 때만']]],
   ['addon', '추가상품', [['addonName', 'text', '추가상품명', '기본 상품과 함께 사면 좋은 상품 · 기본 상품과 같은 상품은 등록할 수 없음 · 없으면 비워 둠'], ['addonPrice', 'number', '추가상품가', '']]],
-  ['benefit', '구매/리뷰 혜택 조건', [['minQty', 'number', '최소구매수량', '2개부터 입력 · 비우면 1개'], ['maxQty', 'number', '최대구매수량', '1건(1회 주문)에 담을 수 있는 최대 수량 · 비우면 5개 · 넘는 수량은 추정 매출로 세지 않음'], ['_point', 'na', '포인트', ''], ['multiDisc', 'radio', '복수구매할인', '', 0, ['설정함', '설정안함']], ['review', 'text', '리뷰 포인트', '예: 텍스트 리뷰 500원 — 판매자 부담']]],
+  ['benefit', '구매/리뷰 혜택 조건', [['minQty', 'number', '최소구매수량', '2개부터 입력 · 비우면 1개'], ['maxQty', 'number', '최대구매수량', '1건(1회 주문)에 담을 수 있는 최대 수량 · 1~3개 · 비우면 2개 · 넘는 수량은 추정 매출로 세지 않음'], ['_point', 'na', '포인트', ''], ['multiDisc', 'radio', '복수구매할인', '', 0, ['설정함', '설정안함']], ['review', 'text', '리뷰 포인트', '예: 텍스트 리뷰 500원 — 판매자 부담']]],
   ['search', '검색설정', [['tags', 'text', '태그(최대 10개)', '쉼표로 나눔 · 사용 용도 · 사용자 특성 · 시즌 · 감성 단어로(예: 출근길텀블러, 커플선물, 겨울텀블러) · 브랜드 · 카테고리 · 무료배송 · 할인은 넣지 않음']]],
   ['code', '판매자코드', [['sellerCode', 'text', '판매자코드', '판매자만 봄 · 매입처 · 매입가 메모']]],
   ['display', '노출 채널 · 전시상태', [['display', 'radio', '전시상태', '', 0, ['전시중', '전시중지']]]],
@@ -1592,7 +1592,7 @@ async function vRank() {
       <div class="card kpis">${kpi('트래픽', nf(S.total.traffic), '상세 페이지 방문', 0)}${op('×')}${kpi('전환율', cvr(S.total.orders, S.total.traffic), `주문 ${nf(S.total.orders)}건 ÷ 트래픽`, 0)}${op('×')}${kpi('객단가', aov(S.total.sales, S.total.orders), '추정 매출 ÷ 주문', 0)}${op('=')}${kpi('추정 매출', won(S.total.sales), `조 ${won(S.team.sales)} · 개인 ${won(S.person.sales)}`, 1)}</div>
       <div class="dash2"><div class="card"><div class="dh"><b>조 추정 매출</b> <small class="meta">누르면 트래픽 · 전환율 · 객단가 · 목표</small></div>${teamBars}</div>
       <div class="card"><div class="dh"><b>개인 추정 매출 TOP 5</b> <small class="meta">개인 상품</small></div>${topBox}</div></div>
-      <p class="cap">※ 실제 결제가 아닌 가상 매출 · 지금 등록된 판매가(할인 · 옵션 추가금 포함) · 1건 최대 ${S.maxQ || 5}개(조가 최대구매수량을 정하면 그 값) · 펀딩은 고른 리워드 금액 · 달성률 = 추정 매출 ÷ 목표 매출(지금 재고 × 판매가 + 펀딩 목표 금액) · 추정 공헌이익 = 추정 매출 × 판매 구성표의 공헌이익률 · 트래픽은 같은 브라우저가 한 페이지를 하루 1번 · 반복 장바구니 · 신청은 1번 · 확인된 의심 기기는 빼고 · 정량 점수에는 들어가지 않아요</p></div>`;
+      <p class="cap">※ 실제 결제가 아닌 가상 매출 · 지금 등록된 판매가(할인 · 옵션 추가금 포함) · 1건 최대 ${S.maxQ || 2}개(최대구매수량을 정하면 1~3개 안에서 그 값) · 펀딩은 고른 리워드 금액 · 달성률 = 추정 매출 ÷ 목표 매출(지금 재고 × 판매가 + 펀딩 목표 금액) · 추정 공헌이익 = 추정 매출 × 판매 구성표의 공헌이익률 · 트래픽은 같은 브라우저가 한 페이지를 하루 1번 · 반복 장바구니 · 신청은 1번 · 확인된 의심 기기는 빼고 · 정량 점수에는 들어가지 않아요</p></div>`;
     const flagBox = (FL.teams.length || FL.persons.length) ? `<div class="seo" style="margin:0 0 14px"><b>⚠ 의심 활동 감지 — 강사 확인 중</b>${FL.teams.map(x => `<span>· <b>${esc(x.team)}조</b> — ${esc(x.at)}부터 10분 동안 같은 기기 종류에서 새 창 ${x.n}개가 한꺼번에 들어옴</span>`).join('')}${FL.persons.map(x => `<span>· <b>${esc(x.team)}조 ${esc(x.name)}</b> — ${esc(x.at)}부터 10분 동안 같은 기기 종류에서 새 창 ${x.n}개가 한꺼번에 들어옴</span>`).join('')}<span style="color:var(--sub)">한 사람이 새 창을 반복한 흔적 · 확인되면 그 지표는 0점 · 같은 브라우저의 반복 방문 · 장바구니 · 알림 신청은 원래 1번만 셉니다</span></div>` : '';
     view.innerHTML = `${mgrBar()}<div class="lhead"><div><h1 style="font-size:22px">🏆 정량 순위</h1><div class="meta">정량 50점 지표 7개의 순위 · 점수는 가리고 순위만 · 우리 반 안에서만 · 5분마다 갱신${R.at ? ' · ' + esc(R.at.slice(5, 16)) + ' 기준' : ''}</div></div></div>
       ${flagBox}${salesSec}<div class="sec"><h2>📊 심사 지표 <small class="meta" style="font-weight:500">정량 50점 · 지표 7개의 순위</small></h2>
