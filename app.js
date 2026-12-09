@@ -267,6 +267,8 @@ async function vList(site) {
 
 /* ===== 상세 — H-스토어 ===== */
 let cartSel = { opt: -1, qty: 1, add: false, wish: false, lines: [] };
+// 직접입력형 옵션(12/9) — 등록에서 '설정함' + 옵션명을 쓰면 상품 페이지에 고객이 글자를 써넣는 칸 · 써넣은 글자는 저장 · 집계하지 않음(cartSel.dir)
+const dirNames = d => d.optDirect === '설정함' ? String(d.optDirectNames || '').split(',').map(x => x.trim()).filter(Boolean).slice(0, 3) : [];
 let galCtx = null; // 연습 갤러리 상세면 { site, team, name, key, self } — 반응을 개인 집계로 보냄
 // 상세 맨 위 사진 — 대표이미지 + 추가이미지를 옆으로 넘겨 봄(휴대폰은 밀기 · PC는 화살표) · 오른쪽 아래 n/전체 (스마트스토어 상세와 같은 방식)
 function gallery(list, name, team, cls = 'st') {
@@ -297,6 +299,7 @@ const comboSel = (d, opts) => { const N = comboOf(d); const P = cartSel.parts ||
 function optPick(d, i, draw) { if (i < 0) { draw(); return; } const L = cartSel.lines || (cartSel.lines = []); if (L.some(x => x.i === i)) toast('이미 선택한 옵션이에요 — 아래에서 수량을 바꿔 주세요'); else L.push({ i, q: 1 }); cartSel.opt = -1; cartSel.parts = []; draw(); }
 function bindOpts(root, d, draw) {
   const o = root.querySelector('#opt'); if (o) o.onchange = e => optPick(d, +e.target.value, draw);
+  root.querySelectorAll('.optd').forEach(el => el.oninput = () => { (cartSel.dir || (cartSel.dir = []))[+el.dataset.k] = el.value; });
   root.querySelectorAll('.optc').forEach(el => el.onchange = () => { const j = +el.dataset.j; const P = (cartSel.parts || []).slice(0, j); P[j] = el.value; cartSel.parts = P; const n = (d.optNames || []).filter(Boolean).length; const i = P.length === n && P.every(Boolean) ? (d.options || []).findIndex(x => x.parts.every((p, q) => p === P[q])) : -1; if (i >= 0) optPick(d, i, draw); else draw(); });
   root.querySelectorAll('[data-lm]').forEach(b => b.onclick = () => { const x = cartSel.lines[+b.dataset.lm]; x.q = Math.max(1, x.q - 1); draw(); });
   root.querySelectorAll('[data-lp]').forEach(b => b.onclick = () => { const x = cartSel.lines[+b.dataset.lp]; x.q = Math.min(99, x.q + 1); draw(); });
@@ -334,6 +337,7 @@ function storeDetail(d, team, preview, bare) { // bare = 위 메뉴 · 경로 �
       <div class="meta">${shipTxt}${d.review ? ' · 리뷰 혜택: ' + esc(d.review) : ''}${num(d.minQty) > 1 ? ' · 최소 ' + num(d.minQty) + '개부터' : ''}</div>
       ${d.gift ? `<div class="meta">사은품 · ${esc(d.gift)}</div>` : ''}
       ${comboOf(d) ? comboSel(d, opts) : opts.length ? `<div class="f"><label for="opt">${esc(d.optName || '옵션')} 선택</label><select id="opt"><option value="-1">선택하세요</option>${opts.map((x, i) => `<option value="${i}">${esc(x.name)} (${num(x.add) ? (num(x.add) > 0 ? '+' : '') + num(x.add).toLocaleString('ko-KR') + '원' : '기본'})</option>`).join('')}</select></div>` : ''}
+      ${dirNames(d).map((n, k) => `<div class="f"><label for="optd${k}">${esc(n)} <small class="meta">직접 입력</small></label><input id="optd${k}" class="optd" data-k="${k}" maxlength="30" placeholder="직접 입력해 주세요(30자까지)" value="${esc((cartSel.dir || [])[k] || '')}"></div>`).join('')}
       ${LS.map(x => `<div class="rw"><div class="t"><span>${esc(x.o.name)}</span><button class="rwx" data-lx="${x.k}" aria-label="옵션 삭제">×</button></div><div style="display:flex;justify-content:space-between;align-items:center"><div class="qty"><button data-lm="${x.k}" aria-label="수량 줄이기">−</button><span class="num">${x.q}</span><button data-lp="${x.k}" aria-label="수량 늘리기">+</button></div><span class="num"><b>${won((P + num(x.o.add)) * x.q)}</b></span></div></div>`).join('')}
       ${d.addonName ? `<label class="chk"><input type="checkbox" id="addp" ${cartSel.add ? 'checked' : ''}> 추가상품 · ${esc(d.addonName)} (+${won(d.addonPrice)})</label>` : ''}
       ${tot ? `<div class="tot"><span>총 상품 금액</span><span class="num">${won(tot)}</span></div>` : ''}
@@ -457,6 +461,7 @@ function bindItem(site, team, d, draw) {
     bindOpts(document, d, draw);
     const go = async (btn, buy) => {
       if ((d.options || []).length && !(cartSel.lines || []).length) { const o = $('#opt') || $$('.optc').find(x => !x.value && !x.disabled) || $('.optc'); o.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => o.focus(), 350); toast('옵션을 먼저 골라 주세요'); return; }
+      { const DN = dirNames(d); const k = DN.findIndex((n, j) => !String((cartSel.dir || [])[j] || '').trim()); if (k >= 0) { const el = $('#optd' + k); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => el.focus(), 350); } toast(DN[k] + ' 칸을 채워 주세요'); return; } }
       const LS = (cartSel.lines || []).map(x => ({ o: (d.options || [])[x.i], q: x.q })).filter(x => x.o); const o = LS.length ? { name: LS.map(x => x.o.name + (x.q > 1 ? ' ×' + x.q : '')).join(' / ') } : null; const qtyAll = LS.reduce((a2, x) => a2 + x.q, 0) || cartSel.qty;
       btn.disabled = true;
       try {
@@ -745,7 +750,8 @@ const STORE_SEC = [
     ['optName', 'text', '옵션명', '단독형 예: 구성 · 조합형은 아래에서 옵션명 1~3개를 따로 씀(적용하면 여기 저절로 채워짐)', 1, null, null, ['optUse', '설정함']],
     ['optCombo', 'optcombo', '조합형 옵션 만들기', '옵션명마다 옵션값을 쉼표로 · 적용하면 아래 옵션목록에 조합이 자동으로 만들어짐(최대 100개)', 0, null, null, ['optType', '조합형']],
     ['options', 'options', '옵션목록(옵션값 · 옵션가 · 재고수량)', '판매 구성표 4단계 · 옵션가 = 그 구성 가격 − 판매가 · 옵션가 0원인 옵션이 모두 품절되면 상품이 품절로 바뀜', 1, null, '판매 구성표', ['optUse', '설정함']],
-    ['optDirect', 'radio', '직접입력형', '고객이 글자를 직접 써넣는 옵션(각인 문구 등)', 0, ['설정함', '설정안함']]]],
+    ['optDirect', 'radio', '직접입력형', '고객이 글자를 직접 써넣는 옵션(각인 문구 등)', 0, ['설정함', '설정안함']],
+    ['optDirectNames', 'text', '직접입력형 옵션명', '예: 각인 문구 · 여러 개면 쉼표로(3개까지) · 상품 페이지에 고객이 글자를 써넣는 칸이 생김', 1, null, null, ['optDirect', '설정함']]]],
   ['img', '상품이미지/동영상', [['thumb', 'image', '대표이미지', '1:1 정사각형 · 권장 1000×1000 · 글자 없이 제품 한 컷 가운데 크게 · 가격 · 할인율 · 배송비 · 홍보 문구 · 로고 · 워터마크 넣지 않기 · 판매 상품과 같은 것만(어기면 네이버쇼핑 검색 노출 제한) · 직접 찍은 사진이나 업체 제공 사진만', 1], ['extra', 'images', '추가이미지(0/9)', '권장 1000×1000 · 최대 9장 · 대표이미지 옆으로 넘겨 보는 사진 — 옵션별 사진(색상 · 구성)과 사용 장면을 한 장씩 · 글자 없이'],
     ['video', 'text', '동영상', '(선택) 유튜브 주소 · 권장 길이 최대 1분 · 상세정보 맨 위에서 재생 — 실제 스마트스토어는 파일을 올리면 10초 GIF가 자동으로 만들어짐'], ['videoTitle', 'longtext', '동영상 타이틀', '동영상을 넣을 때만 · 상품 상세 및 통합 검색 노출 때 쓰는 문구 · 상품과 관련 없는 내용은 판매금지될 수 있음', 0, [20, '']]]],
   ['detail', '상세설명', [['detail', 'detail7', '상세설명 — 7구간', '구간마다 사진 1~6장(한 장 세로 2,000px까지) + 글 — 핵심 문장(헤드카피)은 사진에 넣어도 됨(같은 문장을 글에도 한 번) · 가격 · 구성 · 배송 · 교환 조건은 꼭 글로 · 안심 · 행동유도는 H-스토어용(발송 · 교환 · 환불 / 장바구니 담기) · 개인정보(전화번호 · 이메일) · 외부 링크 넣지 않기', 1]]],
@@ -867,7 +873,7 @@ function fieldHtml(f) {
   }
   return '';
 }
-const DEPK = ['type', 'introType', 'preorder', 'discOn', 'optUse', 'optType'];
+const DEPK = ['type', 'introType', 'preorder', 'discOn', 'optUse', 'optType', 'optDirect'];
 const NUMK = ['price', 'stock', 'retFee', 'exFee', 'addonPrice', 'goal', 'disc', 'minQty'];
 // 스마트스토어 '검색 품질 체크'처럼 상품명 · 태그를 쓰는 동안 바로 안내(저장은 막지 않음) — 네이버 검색 SEO 가이드 요점
 const SEO_PROMO = ['무료배송', '무배', '할인', '세일', '특가', '최저가', '신상품', '신상', '주문폭주', '이벤트', '증정', '사은품', '당일발송', '품절임박', '1+1', '2+1', '초특가', '대박', '인기', '추천', '베스트'];
