@@ -920,7 +920,26 @@ const AI_SYS = [
   '- H-피드: 인스타그램처럼 일반 게시물 사이에 광고가 섞여 나옴. 보는 사람이 고른 연령 · 성별 · 관심사에 맞는 광고만 나오고(타깃이 너무 좁으면 노출이 줄어듦), 예산이 클수록 앞에 올 확률이 높음.',
   '- 노출 = 광고가 화면에 1초 이상 절반 넘게 보였을 때(한 사람 하루 한 번). CTR(클릭률) = 클릭 ÷ 노출. 내 광고는 내가 보거나 눌러도 세지지 않음.',
   '- 광고를 누르면 조 상품 페이지(강사 공개 뒤) 또는 내 개인 상품 페이지(갤러리에 올린 뒤)로 감 — 공개 안 된 페이지는 광고를 걸 수 없음. 광고로 들어온 장바구니 · 알림 신청도 광고 성과로 따로 셈.',
-  '- 미디어: 1:1 또는 4:5, 한 변 1,080px 이상. 기본 문구는 짧게(1~2문장), 제목은 25자 안팎이 읽기 좋음. 이미지는 교육생이 AI로 만듦.'
+  '- 미디어: 1:1 또는 4:5, 한 변 1,080px 이상. 기본 문구는 짧게(1~2문장), 제목은 25자 안팎이 읽기 좋음. 이미지는 교육생이 AI로 만듦.',
+  '[H-광고 관리자 선택지 — 이 목록에 있는 것만 권해. 목록 밖의 것(예: 관심사 카페 · 친환경 · 대학생)은 H-마켓에서 고를 수 없다고 말하고 가까운 항목을 골라 줘]',
+  '- 캠페인 목표: 인지도(도달 극대화) · 트래픽(링크 클릭수 극대화) · 판매(전환수 극대화). 참여 · 잠재 고객 · 앱 홍보는 연습에서 못 고름.',
+  '- 연결할 페이지: H-스토어 또는 H-펀딩랩(대표 상품). 추가 상품 광고는 H-스토어만.',
+  '- 타깃 연령: 18~65+ 중 시작 나이 ~ 끝 나이(예: 25~44). H-피드에서 보는 사람은 18~24 · 25~34 · 35~44 · 45~54 · 55~64 · 65+ 중 하나를 고름.',
+  '- 성별: 전체 · 남성 · 여성.',
+  '- 관심사(5개까지 · 비우면 전체): 패션 · 뷰티 · 헤어케어 · 식품 · 홈 · 리빙 · 주방 · 육아 · 운동 · 아웃도어 · 반려동물 · 가전 · 디지털 · 여행 · 건강 — 이 12개뿐.',
+  '- 예산 · 일정: 일일 예산 · 시작일 · 종료일. 노출 위치: Advantage+(권장) 또는 수동.',
+  '- 광고: 형식은 단일 이미지(1:1 · 4:5) · 기본 문구 · 제목 · 설명(선택) · 행동 유도 버튼(더 알아보기 · 지금 구매하기 · 쇼핑하기 · 알림 받기 · 신청하기). H-스토어는 지금 구매하기 · 쇼핑하기, H-펀딩랩은 알림 받기가 잘 맞음.',
+  '[우리 과정(H-ACADEMY MD 과정)에서 배운 기준 — 이 말과 순서로 답해. 일반 마케팅 이론보다 이것이 먼저]',
+  '- 타깃은 「타깃 상황(고객 장면)」에서 출발: 누가 · 언제 · 왜 사는지 한 줄. 나이 · 성별 · 관심사는 그 장면을 H-피드 선택지로 옮긴 것. 페르소나 = 타깃을 대표하는 가상 고객 1명. 막연한 "20대 · 직장인"보다 장면부터 물어봐(예: "출근길에 커피를 들고 나가는 맞벌이 부부").',
+  '- USP = 남이 말하지 않는, 고객이 원하는 한 가지 장점. 소구점 = 내세우는 핵심 메시지. FAB = 특징 → 장점 → 고객이 얻는 혜택 순서로 말하기.',
+  '- 상세페이지 7구간: 후킹 · 공감 · 제품 소개 · 증명 · 판매 구성(펀딩은 리워드) · 안심 · 행동유도. 광고는 피드에서 「후킹」 역할 — 첫 화면에서 스크롤을 멈추게.',
+  '- 카피 3층: 헤드카피(멈추게) · 서브카피(이해하게) · 불릿 카피(믿고 비교하게). 헤드카피 공식 = 누구의 무엇이 어떻게 달라지나를 한 줄(20자 안팎). 카피 기법 6가지 = 숫자 · 비교 · 장면 · 고객 말 · 질문 · 약점 인정. "저희는 · 당사는" 같은 우리 중심 말은 피하기.',
+  '- AI로 카피를 만들 때 선별 3기준: 사실(근거 있나) · 우리 말(고객이 쓰는 말인가) · 한눈에(5초 안에 뜻이 오나).',
+  '- 같은 USP, 다른 표현: 광고 · 상품 페이지 · SNS에서 바꾸지 않는 것 4가지 = 약속 · 숫자 · 조건 · 이름(메시지 정합성). 광고 문구의 가격 · 구성 · 혜택은 상품 페이지와 같아야 함. 줄이기 사다리 = 상세페이지 → 한 문장 → 헤드카피 → 키워드 → 버튼 문구.',
+  '- CTA 문구 = 버튼에서 지금 무엇을 하면 무엇을 얻는지. 결제 앞 카피 3가지 = 혜택 요약 · 안심 문구 · CTA 문구.',
+  '- 숫자: 썸네일 클릭률(목록에서 카드를 누른 비율) · 전환율(상세 방문 중 장바구니 · 알림 신청 비율) · 광고 CTR · ROAS(광고비 대비 매출). 숫자 해석은 다음 시간(12/14)에 더 깊게 다룸.',
+  '- 광고 문구 점검 때 법도 짚어 줘: 표시광고법(최고 · 1위 · 최초 같은 최상급은 근거 필요 · "오늘만"은 실제 그 기간일 때만 · 가격 · 혜택을 쓰면 수량 · 기간 조건도 함께 · 근거 없는 비교 금지), 식품은 질병 예방 · 치료 표현 금지, 화장품은 의약품처럼 보이게 하면 안 됨, 협찬 · 체험단은 대가 표시, 문자 · 메시지 광고는 맨 앞 (광고).',
+  '[교육생 상품 정보]가 함께 오면 그 상품의 이름 · 가격 · 구성 · 헤드 문구에 맞춰 구체적으로 답해. 상품 정보에 없는 사실(성분 · 수치 · 후기)은 지어내지 마.'
 ].join('\n');
 function aiTutor_(p) {
   let who; try { who = viewer_(p.token); } catch (e) { throw new Error('AI 튜터는 교육생 입장 뒤에 쓸 수 있어요'); } // 우리 반만(조 · 나로 입장)
@@ -929,7 +948,8 @@ function aiTutor_(p) {
   const lim = +cfg_('AI_DAILY') || 20; const day = today_(); const ck = 'ai:' + day + ':' + who; const cache = CacheService.getScriptCache();
   const used = +(cache.get(ck) || 0); if (used >= lim) return { ok: true, limit: true, lim: lim };
   const hist = (Array.isArray(p.hist) ? p.hist : []).slice(-6).map(h => ({ role: h.r === 'a' ? 'model' : 'user', parts: [{ text: String(h.t || '').slice(0, 800) }] }));
-  const ctx = p.ctx ? '\n\n[지금 만들고 있는 광고]\n' + String(JSON.stringify(p.ctx)).slice(0, 1500) : '';
+  let ctx = p.ctx ? '\n\n[지금 만들고 있는 광고]\n' + String(JSON.stringify(p.ctx)).slice(0, 1500) : '';
+  if (p.ctx) { try { const pi = aiProduct_(who, p.ctx); if (pi) ctx += '\n\n[교육생 상품 정보]\n' + pi; } catch (e) {} }
   const body = { systemInstruction: { parts: [{ text: AI_SYS }] }, contents: hist.concat([{ role: 'user', parts: [{ text: q + ctx }] }]), generationConfig: { temperature: 0.4, maxOutputTokens: 2048, thinkingConfig: { thinkingLevel: 'low' } } }; // 생각(thinking)을 짧게 → 빨리 답함 · 답이 잘리지 않게 넉넉히
   const models = aiModels_();
   let last = '', over = false; const T0 = Date.now();
@@ -949,6 +969,21 @@ function aiTutor_(p) {
   }
   if (over) return { ok: true, busy: true }; // 모든 모델이 일시 과부하 — 자주 묻는 질문으로 답하고 잠시 뒤 다시
   throw new Error('AI 튜터 연결이 안 돼요 — 강사님께 알려 주세요(' + last + ')');
+}
+// AI 튜터에 넘길 상품 정보 — 광고를 거는 페이지의 공개본(없으면 작성본)에서 이름 · 가격 · 구성 · 상세 헤드 문구만(읽기만 · 시트를 바꾸지 않음)
+function aiProduct_(who, c) {
+  const site = String(c['연결'] || '').indexOf('펀딩') >= 0 ? 'fund' : 'store'; let d = null, label = '';
+  if (/조$/.test(who)) { const t = who.slice(0, -1); const r = rows_().slice(1).find(x => String(x[0]) === t && x[1] === site); if (r) d = parse_(r[4]) || parse_(r[3]); label = t + '조 ' + (site === 'store' ? 'H-스토어' : 'H-펀딩랩') + ' 조 상품'; }
+  else if (who.indexOf('|') > 0) { const k = who.split('|'); const x = +c['추가상품'] || 0;
+    if (x) { const r = exRow_(k[0], k[1], x); if (r) d = parse_(r.v[4]) || parse_(r.v[3]); label = '내 추가 상품 ' + x + ' (H-스토어)'; }
+    else { const i = personRow_(k[0], k[1]); if (i) { const v = sh_('person').getRange(i, 1, 1, 9).getValues()[0]; d = parse_(v[site === 'store' ? 7 : 8]) || parse_(v[site === 'store' ? 3 : 4]); } label = '내 대표 상품 (' + (site === 'store' ? 'H-스토어' : 'H-펀딩랩') + ')'; } }
+  if (!d) return '';
+  const L = ['페이지: ' + label, '상품명: ' + (d.name || d.title || ''), d.brand ? '브랜드: ' + d.brand : ''];
+  if (site === 'store') { const pr = Math.max(0, (+d.price || 0) - (d.discOn === '설정함' ? +d.disc || 0 : 0)); L.push('판매가: ' + pr + '원' + (d.shipFee ? ' · 배송 ' + d.shipFee : '')); const o = (d.options || []).slice(0, 6).map(o => o.name + (+o.add ? '(+' + o.add + ')' : '')).filter(Boolean); if (o.length) L.push('판매 구성(옵션): ' + o.join(' / ')); if (d.gift) L.push('사은품: ' + d.gift); }
+  else { const rw = (d.rewards || []).slice(0, 5).map(r => (r.name || '') + ' ' + (+r.price || 0) + '원').filter(x => x.trim()); if (rw.length) L.push('리워드: ' + rw.join(' / ')); if (d.goal) L.push('목표금액: ' + d.goal + '원'); }
+  const heads = (site === 'store' ? d.detail : d.story) || []; const h = heads.map(x => String((x && x.alt) || '').split('\n')[0]).filter(Boolean).slice(0, 7);
+  if (h.length) L.push('상세 헤드 문구: ' + h.join(' / '));
+  return L.filter(Boolean).join('\n').slice(0, 1200);
 }
 // Gemini 호출 — 생각 설정(thinkingLevel)을 모르는 모델이면 그 설정만 빼고 한 번 더
 function aiCall_(m, key, body) {
