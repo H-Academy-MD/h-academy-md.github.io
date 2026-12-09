@@ -867,12 +867,12 @@ function salesBoard_() { // H-마켓 추정 매출(12/10) — 트래픽 × 전�
   const sum = k => teams.reduce((a, x) => a + x[k], 0) + P[k];
   return { from: from, at: now_(), maxQ: MAX_Q, total: { traffic: sum('traffic'), orders: sum('orders'), sales: sum('sales') }, team: { traffic: teams.reduce((a, x) => a + x.traffic, 0), orders: teams.reduce((a, x) => a + x.orders, 0), sales: teams.reduce((a, x) => a + x.sales, 0), goal: teams.reduce((a, x) => a + x.goal, 0) }, person: P, teams: teams, persons: persons };
 }
-// 교육생에게 보낼 추정 매출 — 공헌이익 금액은 우리 조 · 강사만 · 개인은 TOP 5 + 내 순위(나만) · 블라인드(조 12/13~ · 개인 12/14~) 동안은 순서를 가림
+// 교육생에게 보낼 추정 매출 — 공헌이익 금액은 우리 조 · 강사만 · 개인은 TOP 10 + 내 순위(나만) · 블라인드(조 12/13~ · 개인 12/14~) 동안은 순서를 가림
 function salesShape_(S, myTeam, myKey, admin, BT, BP) {
   if (!S) return null;
   const teams = BT ? null : S.teams.map(x => { const o = { team: x.team, traffic: x.traffic, orders: x.orders, sales: x.sales, goal: x.goal, rate: x.rate }; if (admin || x.team === myTeam) { o.cm = x.cm; o.cmRate = x.cmRate; } return o; });
   const L = S.persons || [], rk = x => 1 + L.filter(y => y.sales > x.sales).length;
-  const top = BP ? null : L.slice(0, 5).map(x => ({ team: x.team, name: x.name, sales: x.sales, orders: x.orders, r: rk(x) }));
+  const top = BP ? null : L.slice(0, 10).map(x => ({ team: x.team, name: x.name, sales: x.sales, orders: x.orders, r: rk(x) }));
   const mi = myKey ? L.find(x => x.team + '|' + x.name === myKey) : null;
   const mine = myTeam && S.teams.find(x => x.team === myTeam);
   return { from: S.from, maxQ: S.maxQ, total: S.total, team: S.team, person: S.person, teams: teams, top: top, nP: L.length,
