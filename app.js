@@ -355,13 +355,28 @@ function detailImgs(list, team) {
   return `<div class="dimgs real">${L.map(x => { const t = String(x.alt || '').split('\n'); return `<div class="dsec">${[x.url, ...(x.more || [])].filter(Boolean).map(u => img(u, t[0] || x.sec)).join('')}${x.alt ? `<div class="dtxt"><p class="dh">${esc(t[0])}</p>${t.slice(1).map(l => `<p>${esc(l)}</p>`).join('')}</div>` : ''}${ytFrame(x.video, t[0] || x.sec)}</div>`; }).join('')}</div>`;
 }
 
+// 리워드 구성 및 옵션(12/9 — 와디즈 '리워드 구성 타입'과 같게) — 옵션 없음 / 단일 옵션(옵션명 1 · 옵션값 쉼표) / 다중 옵션(옵션명 3단계까지) / 세트 구성(구성 10개까지 · 구성마다 옵션값) / 직접 입력(안내 문구)
+// H-펀딩랩은 알림 신청까지라 리워드 탭에 '고를 수 있는 옵션'으로 보여 줌(실제 선택 · 결제 없음)
+const rwVals = v => String(v || '').split(',').map(x => x.trim()).filter(Boolean);
+const rwOptView = r => { const o = r.opt || '옵션 없음'; let L = [];
+  if (o === '단일 옵션' || o === '다중 옵션') L = [0, 1, 2].slice(0, o === '단일 옵션' ? 1 : 3).map(j => [r['on' + j], rwVals(r['ov' + j])]).filter(x => x[0] && x[1].length).map(x => `<b>${esc(x[0])}</b>: ${x[1].map(esc).join(' / ')}`);
+  else if (o === '세트 구성') L = Array.from({ length: Math.min(10, num(r.sc) || 2) }, (_, j) => [r['sn' + j], rwVals(r['sv' + j])]).filter(x => x[0]).map((x, j) => `<b>${j + 1}. ${esc(x[0])}</b>${x[1].length ? ' — ' + x[1].map(esc).join(' / ') : ''}`);
+  else if (o === '직접 입력') return r.guide ? `<div class="d rwo">✏️ 직접 입력 — ${esc(r.guide)}</div>` : '';
+  return L.length ? `<div class="d rwo">${o === '세트 구성' ? '📦 세트 구성' : '🎨 옵션 선택'} · ${L.join(' · ')}</div>` : ''; };
+const rwOptEdit = (k, i, r) => { const o = r.opt || '옵션 없음'; const inp = (c, ph) => `<input data-row="${k}" data-i="${i}" data-c="${c}" value="${esc(r[c] || '')}" placeholder="${esc(ph)}">`;
+  if (o === '단일 옵션' || o === '다중 옵션') { const n = o === '단일 옵션' ? 1 : 3;
+    return `<div class="rwob"><div class="help">${o === '단일 옵션' ? '상품 하나에 고를 것이 한 가지(예: 색상)일 때 · 옵션값은 쉼표로' : '상품 하나에 고를 것이 여러 가지(예: 색상 · 사이즈)일 때 · 3단계까지 · 옵션값은 쉼표로'}</div>${Array.from({ length: n }, (_, j) => `<div class="row2"><div class="f"><label>옵션명${n > 1 ? ' ' + (j + 1) : ''}</label>${inp('on' + j, ['예: 색상', '예: 사이즈', '예: 각인'][j])}</div><div class="f"><label>옵션값</label>${inp('ov' + j, ['예: 화이트, 실버, 블랙', '예: S, M, L', '예: 있음, 없음'][j])}</div></div>`).join('')}</div>`; }
+  if (o === '세트 구성') { const n = Math.min(10, num(r.sc) || 2);
+    return `<div class="rwob"><div class="help">여러 상품을 묶은 세트에서 상품마다 고를 것이 있을 때(예: 1. 텀블러 — 블루, 레드 · 2. 빨대 — 실버, 골드) · 구성 10개까지 · 고를 것이 없는 구성은 옵션값을 비워 둠</div>${Array.from({ length: n }, (_, j) => `<div class="row2"><div class="f"><label>${j + 1}. 구성</label>${inp('sn' + j, j ? '예: 빨대' : '예: 텀블러')}</div><div class="f"><label>옵션값</label>${inp('sv' + j, j ? '예: 실버, 골드' : '예: 블루, 레드')}</div></div>`).join('')}${n < 10 ? `<button class="btn btn-line sm" type="button" data-setadd="${i}" style="width:auto">+ 구성 추가</button>` : ''}</div>`; }
+  if (o === '직접 입력') return `<div class="rwob"><div class="f"><label>안내 문구</label>${inp('guide', '예: 각인할 이름을 영문 10자 이내로 써 주세요(예: MINA)')}<div class="help">이름 · 문구처럼 고객이 직접 써야 하는 것 · 예시를 함께 쓰면 좋아요</div></div></div>`;
+  return ''; };
 /* ===== 상세 — H-펀딩랩 ===== */
 let ftab = 'story';
 function fundDetail(d, team, preview) {
   const rw = d.rewards || [];
   const pane = {
     story: `<div class="story" style="margin-top:16px">${detailImgs(d.story, team)}</div>`,
-    reward: `<div class="stack" style="margin-top:16px">${rw.map(r => `<div class="rw"><div class="t"><span>${r.badge && r.badge !== '사용 안함' ? `<span class="badge">${esc(r.badge)}</span>` : ''}${esc(r.name)}</span><span class="num">${num(r.disc) ? `<span class="strike">${won(num(r.price) + num(r.disc))}</span>` : ''}${won(r.price)}</span></div><div class="d">${esc(r.desc || '')} · 제한 수량 ${num(r.limit)}개 · 배송비 ${esc(d.shipFee || '무료')}</div></div>`).join('') || '<p class="meta">리워드 준비 중</p>'}</div>`,
+    reward: `<div class="stack" style="margin-top:16px">${rw.map(r => `<div class="rw"><div class="t"><span>${r.badge && r.badge !== '사용 안함' ? `<span class="badge">${esc(r.badge)}</span>` : ''}${esc(r.name)}</span><span class="num">${num(r.disc) ? `<span class="strike">${won(num(r.price) + num(r.disc))}</span>` : ''}${won(r.price)}</span></div><div class="d">${esc(r.desc || '')} · 제한 수량 ${num(r.limit)}개 · 배송비 ${esc(d.shipFee || '무료')}</div>${rwOptView(r)}</div>`).join('') || '<p class="meta">리워드 준비 중</p>'}</div>`,
     policy: `<div class="kv" style="margin-top:16px"><div>발송</div><div>${esc(d.shipPlan || '')}</div><div>배송비</div><div>${esc(d.shipFee || '무료')}</div><div>교환 · 환불</div><div>${esc(d.refund || '')}</div></div>`,
     maker: `<div class="kv" style="margin-top:16px"><div>메이커명</div><div>${esc(d.maker || '')}</div><div>SNS</div><div>${safeUrl(d.sns) ? `<a href="${esc(d.sns)}" target="_blank" rel="noopener">${esc(d.sns)}</a>` : esc(d.sns || '')}</div></div>`,
   }[ftab];
@@ -869,7 +884,7 @@ function fieldHtml(f) {
         <div class="row2"><div class="f"><label>리워드 금액<span class="req">*</span></label><input data-row="${k}" data-i="${i}" data-c="price" inputmode="numeric" value="${esc(r.price ?? '')}"></div><div class="f"><label>할인 표시(원)</label><input data-row="${k}" data-i="${i}" data-c="disc" inputmode="numeric" value="${esc(r.disc ?? '')}"><div class="help">정가 = 리워드 금액 + 할인</div></div></div>
         <div class="row2"><div class="f"><label>리워드명<span class="req">*</span></label><input data-row="${k}" data-i="${i}" data-c="name" value="${esc(r.name)}"></div><div class="f"><label>얼리버드 혜택 뱃지</label><select data-row="${k}" data-i="${i}" data-c="badge">${['사용 안함', '얼리버드', '슈퍼얼리버드', '울트라얼리버드'].map(b => `<option ${r.badge === b ? 'selected' : ''}>${b}</option>`).join('')}</select></div></div>
         <div class="f"><label>리워드 설명<span class="req">*</span></label><input data-row="${k}" data-i="${i}" data-c="desc" value="${esc(r.desc || '')}"></div>
-        <div class="row2"><div class="f"><label>제한 수량<span class="req">*</span></label><input data-row="${k}" data-i="${i}" data-c="limit" inputmode="numeric" value="${esc(r.limit ?? '')}"></div><div class="f"><label>리워드 구성 및 옵션</label><select data-row="${k}" data-i="${i}" data-c="opt">${['옵션 없음', '단일 옵션', '다중 옵션', '세트 구성', '직접 입력'].map(b => `<option ${r.opt === b ? 'selected' : ''}>${b}</option>`).join('')}</select></div></div></div>`).join('')}<button class="btn btn-line" data-addrow="${k}" style="width:auto;padding:8px 14px;font-size:13px">+ 리워드 추가</button>`;
+        <div class="row2"><div class="f"><label>제한 수량<span class="req">*</span></label><input data-row="${k}" data-i="${i}" data-c="limit" inputmode="numeric" value="${esc(r.limit ?? '')}"></div><div class="f"><label>리워드 구성 및 옵션</label><select data-row="${k}" data-i="${i}" data-c="opt">${['옵션 없음', '단일 옵션', '다중 옵션', '세트 구성', '직접 입력'].map(b => `<option ${r.opt === b ? 'selected' : ''}>${b}</option>`).join('')}</select></div></div>${rwOptEdit(k, i, r)}</div>`).join('')}<button class="btn btn-line" data-addrow="${k}" style="width:auto;padding:8px 14px;font-size:13px">+ 리워드 추가</button>`;
     }
   }
   return '';
@@ -964,7 +979,9 @@ function bindForm(rerender) {
     draft[k] = draft[k] && draft[k].length ? draft[k] : [{}];
     draft[k][i] = draft[k][i] || {};
     draft[k][i][c] = ['add', 'stock', 'price', 'disc', 'limit'].includes(c) ? num(el.value) : el.value; dirty(true);
+    if (k === 'rewards' && c === 'opt') rerender(); // 구성 타입을 바꾸면 그 타입의 입력 칸으로
   }));
+  $$('[data-setadd]').forEach(b => b.onclick = e => { e.preventDefault(); const r = draft.rewards[+b.dataset.setadd]; r.sc = Math.min(10, (num(r.sc) || 2) + 1); dirty(true); rerender(); });
   $$('[data-addrow]').forEach(b => b.onclick = e => { e.preventDefault(); const k = b.dataset.addrow; draft[k] = draft[k] && draft[k].length ? draft[k] : [k === 'rewards' ? { badge: '사용 안함', opt: '옵션 없음' } : {}]; draft[k].push(k === 'rewards' ? { badge: '사용 안함', opt: '옵션 없음' } : { name: '', add: 0, stock: 0 }); dirty(true); rerender(); });
   $$('[data-delrow]').forEach(b => b.onclick = e => { e.preventDefault(); const k = b.dataset.delrow; (draft[k] || []).splice(+b.dataset.i, 1); dirty(true); rerender(); });
   $$('[data-delimg]').forEach(b => b.onclick = e => { e.preventDefault(); draft[b.dataset.delimg].splice(+b.dataset.i, 1); dirty(true); rerender(); });
