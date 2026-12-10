@@ -437,7 +437,7 @@ function adSave_(owner, ad) {
   ad = ad || {};
   const site = site_(ad.site); const fmt = ad.fmt === '4:5' ? '4:5' : '1:1';
   const img = String(ad.img || ''); if (!/^https:\/\/lh3\.googleusercontent\.com\/d\/[\w-]+$/.test(img)) throw new Error('미디어(이미지)를 올려 주세요');
-  const text = clip_(ad.text, 300).trim(), title = clip_(ad.title, 40).trim();
+  const text = String(ad.text || '').replace(/\r\n?/g, '\n').replace(/\t/g, ' ').replace(/\n{3,}/g, '\n\n').slice(0, 300).trim(), title = clip_(ad.title, 40).trim(); // 기본 문구는 줄바꿈 살림(12/10) · 빈 줄은 1개까지
   if (!text) throw new Error('기본 문구를 써 주세요'); if (!title) throw new Error('제목을 써 주세요');
   let aMin = Math.max(18, Math.min(65, Math.round(+ad.ageMin || 18))), aMax = Math.max(18, Math.min(65, Math.round(+ad.ageMax || 65))); if (aMin > aMax) { const t = aMin; aMin = aMax; aMax = t; }
   const ints = (ad.interests || []).map(x => clip_(x, 12)).slice(0, 5);
