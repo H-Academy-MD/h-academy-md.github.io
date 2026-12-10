@@ -1232,7 +1232,10 @@ const adCard = (a, preview) => `<article class="igpost" data-ad="${esc(a.id || '
 // H-피드 — '오늘의 나(고객 역할)'를 고르면 그 타깃 광고만 노출됨 · 지인도 입장 없이
 // 예시 광고(하루온 텀블러) — 늘 피드 맨 뒤에 · 눌러도 집계 없음 · H-스토어 예시 상품으로 연결
 const EX_AD = { id: 'EX', ex: true, site: 'store', fmt: '4:5', img: 'img/ex/ad_ex.jpg?v=2', brand: '예시 — 하루온 키친', title: '보온 보냉 텀블러 2개 세트', desc: '첫 판매 가격 · 무료배송', cta: '지금 구매하기', text: '출근길에 담은 커피가 점심까지 따뜻해요. 둘이 하나씩 각자 색으로 들고 나가세요.', land: '#/store/ex', ageMin: 25, ageMax: 44, gender: '전체', interests: ['주방', '홈 · 리빙'] };
-const exAdFits = P => { const B = { '18~24': [18, 24], '25~34': [25, 34], '35~44': [35, 44], '45~54': [45, 54], '55~64': [55, 64], '65+': [65, 65] }[P.age]; return (!B || !(B[1] < EX_AD.ageMin || B[0] > EX_AD.ageMax)) && (!P.gender || EX_AD.gender === '전체' || EX_AD.gender === P.gender) && (!P.interest || EX_AD.interests.includes(P.interest)); };
+// 예시 광고 2(12/10 사용자) — 18일차 1인 1페이지 기획안 예시 '반려견 산책 가방' · 연결 페이지 없음(누르면 안내만) · 집계 없음
+const EX_AD2 = { id: 'EX2', ex: true, site: 'store', fmt: '1:1', img: 'img/ex/ad_dog.jpg?v=1', brand: '예시 — 개인 상품', title: '반려견 산책 허리 가방 3포켓', desc: '29,900원 · 배변봉투 1롤 증정 · 무료배송', cta: '지금 구매하기', text: '목줄 잡고, 봉투 꺼내고, 휴대폰은? 배변봉투 · 물병 · 휴대폰을 허리 하나에. 오늘 산책부터 두 손 자유롭게.', land: '', ageMin: 25, ageMax: 54, gender: '전체', interests: ['반려동물', '운동 · 아웃도어'] };
+const EX_ADS = [EX_AD, EX_AD2];
+const exAdFits = (P, A = EX_AD) => { const B = { '18~24': [18, 24], '25~34': [25, 34], '35~44': [35, 44], '45~54': [45, 54], '55~64': [55, 64], '65+': [65, 65] }[P.age]; return (!B || !(B[1] < A.ageMin || B[0] > A.ageMax)) && (!P.gender || A.gender === '전체' || A.gender === P.gender) && (!P.interest || A.interests.includes(P.interest)); };
 // H-피드 일반 게시물(12/9 사용자 — 피드가 진짜처럼 보이게 · 광고와 1:1로 섞음) — 지어낸 일상 계정만 · 실제 브랜드 · 인물 없음 · 노출 · 클릭 집계 없음 · ♥는 이 화면에서만
 const ORG = [
   { id: 'onday.cafe', img: 'img/org/cafe.jpg', c: ['#E9D8C4', '#C9A27E'], fg: '#4A3426', em: '☕', big: '오늘의 라떼', sub: '우유 거품 드디어 성공', cap: '아침 9시, 창가 자리 차지 성공. 오늘은 오트밀크로', tag: '#카페기록 #라떼 #아침루틴', lk: 128, t: '2시간 전' },
@@ -1270,10 +1273,10 @@ async function vFeed() {
   $('#feed').innerHTML = '<p class="meta">불러오는 중…</p>';
   try {
     const { ads } = await api('adFeed', { ...feedArgs(), persona: P });
-    if (exAdFits(P)) ads.push(EX_AD);
+    EX_ADS.forEach(A => { if (exAdFits(P, A)) ads.push(A); });
     const any = P.age || P.gender || P.interest;
     if (!ads.length) {
-      const total = any ? (await api('adFeed', { ...feedArgs(), persona: {} }).catch(() => ({ ads: [] }))).ads.length + 1 : 0;
+      const total = any ? (await api('adFeed', { ...feedArgs(), persona: {} }).catch(() => ({ ads: [] }))).ads.length + EX_ADS.length : 0;
       $('#feed').innerHTML = total ? `<div class="hint">이 조건(연령 · 성별 · 관심사)으로 설정된 광고는 없습니다 — 전체 광고 ${total}개 · <a href="#" id="pclr">조건 지우고 전체 보기</a></div>`
         : `<div class="hint">아직 게재된 광고가 없습니다.${fr ? ' 잠시 뒤 다시 들러 주세요.' : ' 광고 관리자에서 광고를 게시하면 여기에 뜹니다(12/10 광고 만들기).'}</div>`;
       if ($('#pclr')) $('#pclr').onclick = e => { e.preventDefault(); feedP = {}; vFeed(); };
@@ -1285,14 +1288,14 @@ async function vFeed() {
     const seen = new Set();
     const io = new IntersectionObserver(es => es.forEach(e => {
       const el = e.target; const id = el.dataset.ad;
-      if (id === 'EX') return;
+      if (/^EX/.test(id)) return;
       if (e.isIntersecting) { el._t = setTimeout(() => { if (seen.has(id)) return; seen.add(id); const k = 'adimp:' + id + ':' + new Date().toISOString().slice(0, 10); if (ss.get(k)) return; ss.set(k, 1); api('adEvent', { ...feedArgs(), id, kind: 'imp' }).catch(() => {}); }, 1000); }
       else clearTimeout(el._t);
     }), { threshold: 0.5 });
     $$('.igpost[data-ad]').forEach(el => io.observe(el)); // 일반 게시물(igorg)은 노출 집계 안 함
     $$('[data-adclick]').forEach(a => a.onclick = async e => {
       e.preventDefault(); const id = a.dataset.adclick; const land = a.getAttribute('href');
-      if (id === 'EX') { location.hash = land; return; }
+      if (/^EX/.test(id)) { if (!land || land === '#') toast('예시 광고예요 — 기획안 예시(반려견 산책 가방)라 연결된 상품 페이지는 없어요'); else location.hash = land; return; }
       try { await api('adEvent', { ...feedArgs(), id, kind: 'click' }); } catch (err) {}
       ss.set('adref:' + land, id); ss.set('lpback', '#/feed'); location.hash = land;
     });
