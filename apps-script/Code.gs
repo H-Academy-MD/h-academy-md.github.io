@@ -331,7 +331,7 @@ function personStats_(team, name, withMemo) {
   return st;
 }
 function galleryList_(site, inClass) {
-  const v = sh_('person').getDataRange().getValues(); const st = personStatsAll_(); const out = [];
+  const v = sh_('person').getDataRange().getValues(); const st = personStatsFast_(); const out = [];
   for (let i = 1; i < v.length; i++) {
     const d = parse_(v[i][site === 'store' ? 7 : 8]); if (!d) continue;
     const team = String(v[i][0]), name = String(v[i][1]); const x = (st[team + '|' + name] || {})[site] || {};
@@ -346,7 +346,7 @@ function galleryList_(site, inClass) {
 function galleryItem_(site, team, name, viewer) {
   const i = personRow_(team, name); if (!i) throw new Error('없는 페이지입니다');
   const d = parse_(sh_('person').getRange(i, site === 'store' ? 8 : 9).getValue()); if (!d) throw new Error('갤러리에서 내린 페이지입니다');
-  const x = (personStatsAll_()[team + '|' + name] || {})[site] || {};
+  const x = (personStatsFast_()[team + '|' + name] || {})[site] || {};
   let mine = null; const sv = sh_('pscore').getDataRange().getValues(); const rok = rateOkFn_();
   for (let j = 1; j < sv.length; j++) if (rok(sv[j]) && String(sv[j][1]) === team && String(sv[j][2]) === name && sv[j][3] === site && String(sv[j][4]) === viewer) mine = { scores: sv[j].slice(5, 10).map((n, k) => Math.min(SCORE_MAX[k], Math.round((+n || 0) * scF_(sv[j])))), memo: String(sv[j][11] || '') };
   const reacted = sh_('preact').getDataRange().getValues().slice(1).filter(r => String(r[1]) === team && String(r[2]) === name && r[3] === site && String(r[5]) === viewer).map(r => String(r[4]));
@@ -414,6 +414,16 @@ function adObj_(r) {
     campaign: x.campaign || '', adset: x.adset || '', adname: x.adname || '', desc: x.desc || '', start: x.start || '', end: x.end || '', placement: x.placement || 'Advantage+', x: +x.x || 0 }; // x = 개인 추가 상품 번호(0 = 대표 상품)
 }
 // 광고별 집계 — 반 친구(입장권) / 지인(f:) 나눠서 · 지인을 데려온 사람별 수
+// ── 바깥 손님 화면 빠르게(12/10) — 피드 · 개인 상품 목록 · 상품 페이지가 쓰는 집계를 잠깐(60초) 기억 · 점수 · 관리자 · 내 광고 관리자는 늘 새로 계산
+function cjson_(key, ttl, fn) {
+  const c = CacheService.getScriptCache(); try { const v = c.get(key); if (v) return JSON.parse(v); } catch (e) {}
+  const o = fn(); try { const s = JSON.stringify(o); if (s.length < 95000) c.put(key, s, ttl); } catch (e) {} return o;
+}
+function adStatsFast_() { return cjson_('fast:adst', 60, adStatsAll_); }
+function personStatsFast_() { return cjson_('fast:pst', 60, personStatsAll_); }
+// 5분마다 깨워 두기 — 한동안 아무도 안 들어오면 첫 손님이 느림(서버가 잠듦) · 강사가 setupWarm ▶ 한 번 실행하면 됨
+function warmUp() { try { const c = CacheService.getScriptCache(); c.remove('fast:adst'); c.remove('fast:pst'); adStatsFast_(); personStatsFast_(); } catch (e) {} }
+function setupWarm() { ScriptApp.getProjectTriggers().forEach(t => { if (t.getHandlerFunction() === 'warmUp') ScriptApp.deleteTrigger(t); }); ScriptApp.newTrigger('warmUp').timeBased().everyMinutes(5).create(); warmUp(); Logger.log('✅ 5분마다 깨워 두기 켬'); }
 function adStatsAll_() {
   const m = {}; const day = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd'); const brought = {};
   const own = {}; adRows_().forEach(x => { own[String(x[0])] = String(x[2]); }); // 지난 기록 중 내 광고(조원 · 본인 · 강사) 노출 · 클릭은 빼고 셈(12/9)
@@ -473,7 +483,7 @@ function adSave_(owner, ad) {
 const AGE_BANDS = { '18~24': [18, 24], '25~34': [25, 34], '35~44': [35, 44], '45~54': [45, 54], '55~64': [55, 64], '65+': [65, 65] };
 // 피드 — 진행 중 · 일정 안 · 오늘 예산이 남은 광고 중 '오늘의 나(고객 역할)'에 맞는 것만 · 예산이 클수록 앞에 올 확률이 높음
 function adFeed_(viewer, persona) {
-  const st = adStatsAll_(); const out = []; const day = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
+  const st = adStatsFast_(); const out = []; const day = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
   const band = AGE_BANDS[persona.age];
   const used = {}; adRows_().forEach(r => { const a = adObj_(r); const k = a.owner + (a.x ? '#x' : ''); used[k] = (used[k] || 0) + adWinSum_(st[a.id] || AD_ZERO, adWin_(a.owner)); });
   adRows_().forEach(r => {
@@ -519,7 +529,7 @@ function adLanding_(viewer, id) {
   if (a.owner.indexOf('|') < 0) return { ok: true, redirect: '#/' + a.site + '/' + a.owner };
   const [t, n] = a.owner.split('|'); const sk = a.x ? 'store:x' + a.x : a.site; let d, x;
   if (a.x) { const er = exRow_(t, n, a.x); d = er ? parse_(er.v[4]) : null; x = exStats_()[a.owner + '|' + sk] || {}; }
-  else { const i = personRow_(t, n); d = i ? parse_(sh_('person').getRange(i, a.site === 'store' ? 8 : 9).getValue()) : null; x = (personStatsAll_()[a.owner] || {})[a.site] || {}; }
+  else { const i = personRow_(t, n); d = i ? parse_(sh_('person').getRange(i, a.site === 'store' ? 8 : 9).getValue()) : null; x = (personStatsFast_()[a.owner] || {})[a.site] || {}; }
   if (!d) throw new Error('광고 주인이 페이지를 내렸습니다');
   const done = sh_('preact').getDataRange().getValues().slice(1).filter(q => String(q[1]) === t && String(q[2]) === n && q[3] === sk && String(q[5]) === viewer).map(q => String(q[4]));
   return { ok: true, site: a.site, extra: a.x || 0, team: t, name: viewer.indexOf('f:') === 0 ? maskName_(n) : n, pid: pid_(t, n) + (a.x ? 'x' + a.x : ''), item: d, alarms: x.alarm || 0, likes: x.like || 0, self: viewer === a.owner, reacted: done };
