@@ -1345,8 +1345,8 @@ const aiFaq = q => { const t = String(q || '').toLowerCase(); let best = null, s
 function aiFormText(secs) {
   const pic = v => typeof v === 'string' && /^(data:|https?:)/.test(v);
   const val = (f, v) => {
-    if (f[1] === 'options') return (v || []).filter(o => o && o.name).map(o => `${o.name} · 옵션가 ${num(o.add)}원 · 재고 ${num(o.stock)}`).join(' / ');
-    if (f[1] === 'rewards') return (v || []).filter(r => r && (r.name || r.price)).map(r => `${r.name || '(이름 없음)'} · ${num(r.price)}원${num(r.disc) ? ' · 할인 표시 ' + num(r.disc) + '원' : ''} · 제한 수량 ${num(r.limit)}${r.desc ? ' · 설명: ' + r.desc : ''}${r.opt && r.opt !== '옵션 없음' ? ' · ' + r.opt : ''}`).join('\n  ');
+    if (f[1] === 'options') { const b = Math.max(0, num(draft.price) - (draft.discOn === '설정함' ? num(draft.disc) : 0)); return (v || []).filter(o => o && o.name).map(o => `\n  ${o.name} · 옵션가 ${num(o.add)}원 → 고객 결제 금액 ${(b + num(o.add)).toLocaleString('ko-KR')}원(판매가 ${b.toLocaleString('ko-KR')} + 옵션가) · 재고 ${num(o.stock)}`).join(''); }
+    if (f[1] === 'rewards') return (v || []).filter(r => r && (r.name || r.price)).map(r => `${r.name || '(이름 없음)'} · 리워드 금액 ${num(r.price)}원${num(r.disc) ? ' · 할인 표시 ' + num(r.disc) + '원(정가 표시 ' + (num(r.price) + num(r.disc)).toLocaleString('ko-KR') + '원)' : ''} · 제한 수량 ${num(r.limit)}${r.desc ? ' · 설명: ' + r.desc : ''}${r.opt && r.opt !== '옵션 없음' ? ' · ' + r.opt : ''}`).join('\n  ');
     if (f[1] === 'detail7' || f[1] === 'detail3') return (v || []).map((x, i) => x && x.alt ? `\n  [구간 ${i + 1}${x.sec ? ' · ' + x.sec : ''}] ${String(x.alt).replace(/\n/g, ' / ')}` : '').join('');
     if (Array.isArray(v)) return v.filter(x => !pic(x) && typeof x !== 'object').join(', ');
     if (v && typeof v === 'object') return Object.keys(v).filter(k => !pic(v[k]) && typeof v[k] !== 'object').map(k => v[k]).join(' / ');
