@@ -1258,6 +1258,8 @@ const orgCard = o => `<article class="igpost igorg"><div class="ighd"><span clas
 // 빈도(12/9) — 일일 예산이 크면 피드 아래쪽에 한 번 더 나옴: 1만 원 이상 2번 · 3만 원 이상 3번(서버가 rep로 줌) · 돌 때마다 순서를 다시 섞고, 같은 광고가 바로 붙지 않게
 const adRep = a => +a.rep || (+a.budget >= 30000 ? 3 : +a.budget >= 10000 ? 2 : 1);
 const adRounds = ads => { const out = ads.slice(); for (let r = 2; r <= 3; r++) { const R = ads.filter(a => adRep(a) >= r).map(a => ({ a, w: Math.random() * Math.sqrt(+a.budget || 10000) })).sort((p, q) => q.w - p.w).map(x => x.a); R.forEach(a => { let k = out.length; while (k > 0 && ((out[k - 1] || {}).id === a.id || (out[k] || {}).id === a.id)) k--; out.splice(k, 0, a); }); } return out; }; // 같은 광고가 바로 붙으면 한 칸씩 앞으로
+// 인스타그램처럼 캡션은 2줄까지만 보이고 '… 더 보기'를 누르면 펼침(12/10 — 실제 피드 광고도 약 125자 · 2줄 뒤 잘림)
+function capClamp(root) { (root || document).querySelectorAll('.igtxt:not([data-cl])').forEach(p => { p.dataset.cl = 1; p.classList.add('clamp'); if (p.scrollHeight <= p.clientHeight + 2) { p.classList.remove('clamp'); return; } const m = document.createElement('button'); m.type = 'button'; m.className = 'igmore'; m.textContent = '더 보기'; m.onclick = () => { p.classList.remove('clamp'); m.remove(); }; p.after(m); }); }
 const orgMix = ads => { const o = ORG.slice(); for (let i = o.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; } return adRounds(ads).map((a, i) => orgCard(o[i % o.length]) + adCard(a)).join(''); }; // 일반 1 : 광고 1 — 일반 게시물로 시작
 let feedP = {}; // 걸러 보기 조건 — 이 화면에서만(다시 들어오면 늘 '전체'부터)
 async function vFeed() {
@@ -1283,6 +1285,7 @@ async function vFeed() {
       return;
     }
     $('#feed').innerHTML = `<p class="meta" style="margin:0 0 4px">${any ? '조건에 맞는 광고' : '전체 광고'} ${ads.length}개${any ? ` · <a href="#" id="pclr">조건 지우기</a>` : ''}</p>` + orgMix(ads) + `<p class="cap" style="text-align:center">${fr ? '※ 교육용 연습 광고 · 이름 · 연락처는 받지 않습니다' : '※ 내 광고 · 우리 조 광고는 노출 · 클릭이 세지지 않음 · 노출 = 화면에 1초 이상 절반 넘게 보였을 때 · 한 사람 하루 한 번'} · 일반 게시물은 연습용 가상 계정(집계 없음)</p>`;
+    capClamp($('#feed'));
     $$('.orglk').forEach(b => b.onclick = () => { const on = b.classList.toggle('on'); b.textContent = on ? '♥' : '♡'; const n = b.closest('.igorg').querySelector('.iglk b'); n.textContent = (parseInt(n.textContent.replace(/,/g, ''), 10) + (on ? 1 : -1)).toLocaleString(); });
     if ($('#pclr')) $('#pclr').onclick = e => { e.preventDefault(); feedP = {}; vFeed(); };
     const seen = new Set();
@@ -1467,7 +1470,7 @@ async function vAds(owner, editId) {
   let imgUrl = cur.img || '';
   const val = () => ({ id: cur.id || '', campaign: $('#cn').value, adset: $('#asn').value, adname: $('#adn').value, x: owner === 'me' && $('#adx') ? +$('#adx').value : 0, site: owner === 'me' && $('#adx') && +$('#adx').value ? 'store' : $('input[name=site]:checked').value, goal: ($('input[name=goal]:checked') || {}).value || '판매', fmt: $('input[name=fmt]:checked').value, img: imgUrl, text: $('#adtx').value, title: $('#adti').value, desc: $('#adde').value, cta: $('#adcta').value, ageMin: +$('#amin').value, ageMax: +$('#amax').value, gender: $('input[name=gender]:checked').value, interests: $$('input[name=ints]:checked').map(x => x.value).slice(0, 5), budget: +$('#bud').value || 10000, start: $('#sd').value, end: $('#ed').value, placement: $('input[name=pl]:checked').value, on: cur.id ? $('input[name=on]:checked').value === '1' : true });
   const pv = () => {
-    const a = { ...val(), brand }; $('#adpv').innerHTML = adCard(a, true);
+    const a = { ...val(), brand }; $('#adpv').innerHTML = adCard(a, true); capClamp($('#adpv'));
     const t = $('#adti').value.length, x = $('#adtx').value; $('#adtin').textContent = `${t}자${t > 25 ? ' — 25자 안팎으로' : ''}`;
     const sent = x.split(/[.!?。]\s*|\n/).filter(y => y.trim()).length; $('#adtxn').textContent = `${x.length}자 · ${sent}문장${sent > 2 ? ' — 1~2문장으로' : ''}`;
     const g = AD_GOALS.find(z => z[0] === a.goal) || AD_GOALS[5]; $('#perf').textContent = g[1];
