@@ -417,10 +417,15 @@ function fundDetail(d, team, preview) {
   <div class="ptabs">${[['story', '스토리'], ['reward', '리워드'], ['policy', '정책'], ['maker', '메이커 정보']].map(x => `<a href="#" data-pt="${x[0]}" class="${x[0] === ftab ? 'on' : ''}">${x[1]}</a>`).join('')}</div>${pane}`;
 }
 
+// 피드에서 미리 받아 두기(12/11) — 광고가 화면에 보이면 그 상품 페이지 정보를 미리 받아 두고, 누르면 기다리지 않고 바로 엶(60초 안)
+const PF = {};
+const pfGet = (k, fn) => { const o = PF[k]; if (o && Date.now() - o.t < 60000) return o.p; const pr = fn(); pr.catch(() => { delete PF[k]; }); PF[k] = { t: Date.now(), p: pr }; return pr; };
+const pfTake = k => { const o = PF[k]; if (o && Date.now() - o.t < 60000) { delete PF[k]; return o.p; } return null; };
+function pfLand(land) { try { const m = String(land || '').match(/^#\/(store|fund)\/([0-9]{1,2}[ab]?)$/); if (m) pfGet('item:' + m[1] + '|' + m[2], () => api('item', { team: m[2], site: m[1], anon: anonId(), dk: devKind() })); const l = String(land || '').match(/^#\/lp\/([A-Z0-9]+)$/); if (l) pfGet('lp:' + l[1], () => api('adLanding', { ...feedArgs(), id: l[1] })); } catch (e) {} }
 async function vItem(site, team) {
   loading();
   try {
-    const { item, likes, liked } = await api('item', { team, site, anon: anonId(), dk: devKind() });
+    const { item, likes, liked } = await (pfTake('item:' + site + '|' + team) || api('item', { team, site, anon: anonId(), dk: devKind() }));
     if (item) { item.likes = likes || 0; item._liked = !!liked; }
     if (!item) {
       const i = teamInfo(team);
@@ -1312,14 +1317,14 @@ async function vFeed() {
     const io = new IntersectionObserver(es => es.forEach(e => {
       const el = e.target; const id = el.dataset.ad;
       if (/^EX/.test(id)) return;
-      if (e.isIntersecting) { el._t = setTimeout(() => { if (seen.has(id)) return; seen.add(id); const k = 'adimp:' + id + ':' + new Date().toISOString().slice(0, 10); if (ss.get(k)) return; ss.set(k, 1); api('adEvent', { ...feedArgs(), id, kind: 'imp' }).catch(() => {}); }, 1000); }
+      if (e.isIntersecting) { const cta = el.querySelector('[data-adclick]'); if (cta) pfLand(cta.getAttribute('href')); el._t = setTimeout(() => { if (seen.has(id)) return; seen.add(id); const k = 'adimp:' + id + ':' + new Date().toISOString().slice(0, 10); if (ss.get(k)) return; ss.set(k, 1); api('adEvent', { ...feedArgs(), id, kind: 'imp' }).catch(() => {}); }, 1000); }
       else clearTimeout(el._t);
     }), { threshold: 0.5 });
     $$('.igpost[data-ad]').forEach(el => io.observe(el)); // 일반 게시물(igorg)은 노출 집계 안 함
     $$('[data-adclick]').forEach(a => a.onclick = async e => {
       e.preventDefault(); const id = a.dataset.adclick; const land = a.getAttribute('href');
       if (/^EX/.test(id)) { if (!land || land === '#') toast('예시 광고예요 — 기획안 예시(반려견 산책 가방)라 연결된 상품 페이지는 없어요'); else location.hash = land; return; }
-      try { await api('adEvent', { ...feedArgs(), id, kind: 'click' }); } catch (err) {}
+      pfLand(land); api('adEvent', { ...feedArgs(), id, kind: 'click' }).catch(() => {}); // 클릭 기록은 보내 두고 기다리지 않고 바로 이동(12/11)
       ss.set('adref:' + land, id); ss.set('lpback', '#/feed'); location.hash = land;
     });
   } catch (e) { $('#feed').innerHTML = errBox(e); }
@@ -1328,7 +1333,7 @@ async function vFeed() {
 async function vLanding(id) {
   loading();
   try {
-    const r = await api('adLanding', { ...feedArgs(), id });
+    const r = await (pfTake('lp:' + id) || api('adLanding', { ...feedArgs(), id }));
     if (r.redirect) { ss.set('adref:' + r.redirect, ss.get('adref:#/lp/' + id) || id); location.hash = r.redirect; return; }
     const site = r.site, team = r.team;
     ss.set('adref:' + location.hash, ss.get('adref:' + location.hash) || id);

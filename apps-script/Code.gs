@@ -81,8 +81,8 @@ function handle_(p) {
 function route_(p) {
   const a = p.action;
   // 누구나 (지인 포함)
-  if (a === 'list') return { ok: true, items: listPublic_(p.site) };
-  if (a === 'item') { const t = ts_(p.team, p.site), si = site_(p.site); const L = likeRows_(t, si); return { ok: true, item: getPublic_(t, si), likes: L.length, liked: !!p.anon && L.some(r => String(r[3]) === String(p.anon)) }; }
+  if (a === 'list') return { ok: true, items: cjson_('fast:list:' + site_(p.site), 60, () => listPublic_(p.site)) };
+  if (a === 'item') { const t = ts_(p.team, p.site), si = site_(p.site); const C = cjson_('fast:item:' + t + '|' + si, 60, () => { const L = likeRows_(t, si); return { item: getPublic_(t, si), likes: L.length, likers: L.map(r => String(r[3])) }; }); return { ok: true, item: C.item, likes: C.likes, liked: !!p.anon && C.likers.indexOf(String(p.anon)) >= 0 }; } // 상품 페이지 60초 기억(12/11) · 좋아요 · 강사 공개 때 바로 지움
   // 좋아요(♡) — 브라우저 표시로 한 사람 한 번 · 다시 누르면 취소
   if (a === 'like') return like_(ts_(p.team, p.site), site_(p.site), p.anon, p.on !== false, p.ch);
   // 목록 방문 · 썸네일 클릭(목록에서 상품 카드를 누름) — 썸네일 클릭률 = 썸네일 클릭 ÷ 목록 방문
@@ -680,6 +680,7 @@ function like_(team, site, anon, on, ch) {
   try {
     const sh = sh_('like'); const v = sh.getDataRange().getValues(); let at = 0;
     for (let i = 1; i < v.length; i++) if (String(v[i][1]) === team && v[i][2] === site && String(v[i][3]) === anon) { at = i + 1; break; }
+    try { CacheService.getScriptCache().remove('fast:item:' + team + '|' + site); } catch (e) {}
     if (on && !at) sh.appendRow([now_(), team, site, anon, ch_(ch)]);
     if (!on && at) sh.deleteRow(at);
     return { ok: true, liked: on, likes: likeRows_(team, site).length };
@@ -743,6 +744,7 @@ function adminRows_() {
 function adminSet_(team, site, status, note) {
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
+    try { CacheService.getScriptCache().removeAll(['fast:item:' + team + '|' + site, 'fast:list:' + site]); } catch (e) {}
     const i = rowIdx_(team, site);
     if (status === '공개') {
       const draft = sh_('item').getRange(i, 4).getValue();
