@@ -695,14 +695,14 @@ async function vGalItem(site, a, b) {
     if ((r.reacted || []).includes('alarm')) ss.set('gal_al_' + key, 1);
     const item = { ...r.item, alarms: r.stats.alarm, likes: r.stats.like || 0, _liked: (r.reacted || []).includes('like') };
     const scoreBox = () => r.self ? `<div class="hint">내 페이지입니다 — 방문 ${r.stats.visit} · ♥ ${r.stats.like || 0} · ${st ? '장바구니 ' + r.stats.cart : '알림 신청 ' + r.stats.alarm}${r.rateOpen ? ` · 평가 ${r.stats.n ? r.stats.avg + '점(' + r.stats.n + '명)' : '아직 없음'}` : ''} · <a href="#/practice/${site}${r.extra ? '/x' + r.extra : ''}">고치러 가기 →</a></div>`
-      : !r.inClass ? cheerBox(site, `예비 MD ${team}조 ${name}${ga(name)} 혼자 기획한 첫 ${st ? '상품이에요.' : '프로젝트예요.'}`) + (r.stats.n ? `<p class="cap" style="text-align:center">반 친구 평가 평균 ${r.stats.avg}점(${r.stats.n}명 · 상세페이지 심사 50점)</p>` : '')
+      : !r.inClass ? cheerBox(site, `예비 MD ${team}조 ${name}님이 혼자 기획한 첫 ${st ? '상품이에요.' : '프로젝트예요.'}`) + (r.stats.n ? `<p class="cap" style="text-align:center">반 친구 평가 평균 ${r.stats.avg}점(${r.stats.n}명 · 상세페이지 심사 50점)</p>` : '')
       : r.extra ? cheerBox(site, `반 친구 ${team}조 ${name}의 추가 상품이에요.`) + '<p class="cap" style="text-align:center">※ 반 친구 평가(상세페이지 심사)는 대표 상품에만 남겨요</p>' : !r.rateOpen ? cheerBox(site, `반 친구 ${team}조 ${name}의 1인 1페이지예요.`) + '<p class="cap" style="text-align:center">📝 반 친구 평가(상세페이지 심사)는 12/16 개별 심사 때 열려요</p>' : cheerBox(site, `반 친구 ${team}조 ${name}의 1인 1페이지예요.`) + `<form class="card" id="scf" style="display:flex;flex-direction:column;gap:10px;padding:18px"><b style="font-size:16px">평가 — 상세페이지 심사 50점 <span class="meta" style="font-weight:500">(${r.mine ? '내가 준 점수 · 고칠 수 있음' : '반 친구만 · 외부에는 평균만 보임'})</span></b>
         <div class="hint" style="margin:0">🎯 <b>평가 방향</b> — ${esc(SCORE_DIR)}</div>
         ${SCORE_ITEMS.map((x, k) => `<div class="f" style="margin:0"><label for="sc${k}">${esc(x[0])} <small class="meta">(0~${x[1]})</small></label><input id="sc${k}" type="number" min="0" max="${x[1]}" step="1" inputmode="numeric" value="${r.mine ? r.mine.scores[k] : ''}" required aria-describedby="scd${k}"><div class="help" id="scd${k}">${esc(x[2])}</div></div>`).join('')}
         <div class="f" style="margin:0"><label for="scm">한 줄 의견 <small class="meta">(받는 사람에게만 이름 없이 보임)</small></label><input id="scm" maxlength="120" value="${esc(r.mine ? r.mine.memo : '')}" placeholder="예: 첫 화면 문장이 고객 고민부터 시작해서 좋음 · 증명 사진이 약함"></div>
         <div class="bar"><span class="meta" id="sct">합계 —</span><button class="btn ${st ? 'btn-store' : 'btn-fund'}" type="submit" style="width:auto">${r.mine ? '점수 고치기' : '평가 남기기'}</button></div></form>` + (r.mine && auth.p ? `<div style="text-align:center;margin-top:12px"><button class="btn ${st ? 'btn-store' : 'btn-fund'}" id="nextRate" type="button" style="width:auto">다음 평가할 페이지 →</button><div class="meta" id="rateCnt" style="margin-top:6px"></div></div>` : '');
     const draw = () => {
-      view.innerHTML = bar + `<div class="pbanner"><span class="pill p-me">🌱 개인 실습</span><a href="#/gallery/${site}">← 개인 ${st ? '상품' : '프로젝트'} 목록</a><div class="pb1"><b>${esc(team)}조 ${esc(name)}</b>${ga(name)} 혼자 기획한 ${r.extra ? '추가 상품이에요' : '1인 1페이지예요'} ✨</div><div class="pb2">마음에 들면 ${st ? '🛒 장바구니로' : '🔔 알림 신청으로'} 응원해 주세요! · 조별 ${st ? '상품과' : '프로젝트와'} 별개 · 실제 판매 없음</div></div>`
+      view.innerHTML = bar + `<div class="pbanner"><span class="pill p-me">🌱 개인 실습</span><a href="#/gallery/${site}">← 개인 ${st ? '상품' : '프로젝트'} 목록</a><div class="pb1"><b>${esc(team)}조 ${esc(name)}</b>님이 혼자 기획한 ${r.extra ? '추가 상품이에요' : '1인 1페이지예요'} ✨</div><div class="pb2">마음에 들면 ${st ? '🛒 장바구니로' : '🔔 알림 신청으로'} 응원해 주세요! · 조별 ${st ? '상품과' : '프로젝트와'} 별개 · 실제 판매 없음</div></div>`
         + (st ? storeDetail(item, team, false, true) : fundDetail(item, team))
         + (!st && ftab !== 'story' ? '' : relBlock(item.rel))
         + `<div class="sec qnaBox" id="qna"></div><div class="sec">${scoreBox()}</div>`
@@ -1309,9 +1309,9 @@ async function vLanding(id) {
     if ((r.reacted || []).includes('alarm')) ss.set('gal_al_' + galCtx.key, 1);
     const item = { ...r.item, alarms: r.alarms, likes: r.likes || 0, _liked: (r.reacted || []).includes('like') };
     const draw = () => {
-      view.innerHTML = (site === 'store' ? storeBar() : fundBar()) + `<div class="pbanner"><span class="pill p-me">📣 광고 보고 오셨네요!</span><a href="#/feed">← H-피드로</a><div class="pb1"><b>${esc(team)}조 ${esc(r.name)}</b>${ga(r.name)} 혼자 기획한 연습 ${site === 'store' ? '상품' : '프로젝트'}이에요 ✨</div><div class="pb2">마음에 들면 ${site === 'store' ? '🛒 장바구니로' : '🔔 알림 신청으로'} 응원해 주세요! · 실제 판매 · 결제 없음</div></div>`
+      view.innerHTML = (site === 'store' ? storeBar() : fundBar()) + `<div class="pbanner"><span class="pill p-me">📣 광고 보고 오셨네요!</span><a href="#/feed">← H-피드로</a><div class="pb1"><b>${esc(team)}조 ${esc(r.name)}</b>님이 혼자 기획한 연습 ${site === 'store' ? '상품' : '프로젝트'}이에요 ✨</div><div class="pb2">마음에 들면 ${site === 'store' ? '🛒 장바구니로' : '🔔 알림 신청으로'} 응원해 주세요! · 실제 판매 · 결제 없음</div></div>`
         + (site === 'store' ? storeDetail(item, team, false, true) : fundDetail(item, team)) + (site === 'fund' && ftab !== 'story' ? '' : relBlock(item.rel))
-        + (r.self ? '' : cheerBox(site, `${team}조 ${r.name}${ga(r.name)} 혼자 기획한 연습 ${site === 'store' ? '상품이에요.' : '프로젝트예요.'}`))
+        + (r.self ? '' : cheerBox(site, `${team}조 ${r.name}님이 혼자 기획한 연습 ${site === 'store' ? '상품이에요.' : '프로젝트예요.'}`))
         + `<div class="fixbar" id="fixbar" aria-hidden="true"><div class="wrap">${site === 'store' ? storeBtns(item) : fundBtns(team, item)}</div></div>`;
       bindItem(site, team, item, draw); watchFix();
     };
