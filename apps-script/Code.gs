@@ -106,6 +106,7 @@ function route_(p) {
   if (a === 'qnaList') return (p.token && tok_(p.token)) ? qnaList_(p.token, qTarget_(p), site_(p.site)) : qnaPublic_(qTarget_(p), site_(p.site)); // 12/8 — 입장 안 한 손님은 읽기만(이름 가림 · 비밀글 숨김)
   if (a === 'qnaAsk') return qnaAsk_(p.token, qTarget_(p), site_(p.site), p.text, !!p.secret);
   if (a === 'qnaAnswer') return qnaAnswer_(p.token, String(p.id || ''), p.text);
+  if (a === 'qnaEdit') return qnaEdit_(p.token, String(p.id || ''), p.text);
   if (a === 'qnaDel') { need_(p.token, 'a'); return qnaSet_(String(p.id || ''), 11, 'Y'); }
   if (a === 'qnaMine') { const k = tok_(p.token); const o = { ok: true, store: 0, fund: 0 }; if (k.indexOf('t:') === 0) { const t = k.slice(2); qRows_().forEach(r => { if (!r.del && !r.answer && baseTeamS_(r.target) === t) o[r.site]++; }); } else if (k.indexOf('p:') === 0) { qRows_().forEach(r => { if (!r.del && !r.answer && r.target.split('#')[0] === k) o[r.site]++; }); } return o; } // 답변 기다리는 질문 수
   // 반 친구 작업 보기 — 심사 요청한 조 작업본만 · 반 입장권(조 · 개인 · 강사)으로 보기만
@@ -595,6 +596,14 @@ function qnaAsk_(token, target, site, text, secret) {
   add_('qna', [id, now_(), target, site, viewer, secret ? 'Y' : '', text, '', '', '', '']);
   qnaNotify_(target, site, secret ? '' : text);
   return { ok: true, id: id };
+}
+// 질문 고치기(12/10) — 남긴 본인만 · 답변이 달리기 전까지만 · 질문 시각은 그대로(질문 수 · 24시간 답변율에 영향 없음)
+function qnaEdit_(token, id, text) {
+  const viewer = viewer_(token); const r = qRows_().find(x => x.id === id && !x.del); if (!r) throw new Error('없는 질문입니다');
+  if (r.who !== viewer) throw new Error('내가 남긴 질문만 고칠 수 있어요');
+  if (r.answer) throw new Error('답변이 달린 질문은 고칠 수 없어요 — 궁금한 게 더 있으면 새 질문으로 남겨 주세요');
+  text = clip_(String(text || '').trim(), 300); if (text.replace(/\s/g, '').length < 8) throw new Error('질문을 조금 더 구체적으로 써 주세요(8글자 이상)');
+  sh_('qna').getRange(r.row, 7).setValue(text); return { ok: true };
 }
 function qnaAnswer_(token, id, text) {
   const r = qRows_().find(x => x.id === id && !x.del); if (!r) throw new Error('없는 질문입니다');
