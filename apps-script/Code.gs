@@ -1076,9 +1076,9 @@ function aiCheck_(p) {
   const txt = String(p.txt || '').slice(0, 14000); if (txt.replace(/\s/g, '').length < 20) throw new Error('점검할 내용이 아직 거의 없어요 — 칸을 조금 채운 뒤 눌러 주세요');
   const key = cfg_('GEMINI_KEY').trim(); if (!key) return { ok: true, nokey: true };
   const lim = +cfg_('AI_CHECK_DAILY') || 10; const ck = 'aic:' + today_() + ':' + who; const cache = CacheService.getScriptCache();
-  const used = +(cache.get(ck) || 0); if (used >= lim) return { ok: true, limit: true, lim: lim };
-  const site = p.site === 'fund' ? 'fund' : 'store'; let other = '';
-  if (!(+p.x)) { try { other = aiProduct_(who, { '연결': site === 'store' ? 'H-펀딩랩' : 'H-스토어' }, true); } catch (e) {} }
+  const adm = who === '강사', used = +(cache.get(ck) || 0); if (!adm && used >= lim) return { ok: true, limit: true, lim: lim }; // 강사는 횟수 제한 없음(확인용)
+  const site = p.site === 'fund' ? 'fund' : 'store'; let other = ''; const ow = adm && /^\d+$/.test(String(p.team || '')) ? p.team + '조' : who; // 강사가 조 화면에서 누르면 그 조의 다른 페이지와 비교
+  if (!(+p.x)) { try { other = aiProduct_(ow, { '연결': site === 'store' ? 'H-펀딩랩' : 'H-스토어' }, true); } catch (e) {} }
   const q = '[지금 점검할 페이지 — ' + (site === 'store' ? 'H-스토어 상품 등록' : 'H-펀딩랩 프로젝트') + (+p.x ? ' · 추가 상품(약식, H-스토어만)' : '') + ']\n' + txt + (other ? '\n\n[같은 상품의 다른 페이지(저장본) — 3번 · 5번 비교용]\n' + other : '\n\n[다른 페이지 정보 없음 — 3번은 ➖]');
   const body = { systemInstruction: { parts: [{ text: AI_CHECK_SYS }] }, contents: [{ role: 'user', parts: [{ text: q }] }], generationConfig: { temperature: 0.2, maxOutputTokens: 2048, thinkingConfig: { thinkingLevel: 'low' } } };
   let last = '', over = false; const T0 = Date.now();
@@ -1091,9 +1091,9 @@ function aiCheck_(p) {
     if (code !== 200) throw new Error('AI 점검이 잠깐 답을 못 했어요(' + code + ') — 잠시 뒤 다시 눌러 주세요');
     const c0 = (j.candidates || [])[0] || {}; const a = ((c0.content || {}).parts || []).filter(x => !x.thought).map(x => x.text || '').join('').trim();
     if (!a) throw new Error('AI 점검 결과를 만들지 못했어요 — 잠시 뒤 다시 눌러 주세요');
-    cache.put(ck, String(used + 1), 21600);
-    try { add_('ailog', [now_(), who, '[점검] ' + site + (+p.x ? ' x' + p.x : ''), a.slice(0, 300)]); } catch (e) {}
-    return { ok: true, a: a + (c0.finishReason === 'MAX_TOKENS' ? '\n…(길어서 잘렸어요)' : ''), left: lim - used - 1, lim: lim };
+    if (!adm) cache.put(ck, String(used + 1), 21600);
+    try { add_('ailog', [now_(), who, '[점검] ' + (adm && p.team ? p.team + '조 ' : '') + site + (+p.x ? ' x' + p.x : ''), a.slice(0, 300)]); } catch (e) {}
+    return { ok: true, a: a + (c0.finishReason === 'MAX_TOKENS' ? '\n…(길어서 잘렸어요)' : ''), left: adm ? null : lim - used - 1, lim: lim };
   }
   if (over) return { ok: true, busy: true };
   throw new Error('AI 점검 연결이 안 돼요 — 강사님께 알려 주세요(' + last + ')');

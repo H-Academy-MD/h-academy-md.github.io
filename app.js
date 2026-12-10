@@ -1360,11 +1360,11 @@ const aicLast = {}; // 다시 그려도 결과가 남게(화면 key별)
 function aicMount(secs, site, x, tok, keyName) {
   const box = $('#aicBox'); if (!box) return;
   const fmt = t => String(t).split('\n').filter(l => l.trim()).map(l => `<div class="${/^\s+/.test(l) ? 'aicd' : /^먼저 고칠 곳|^10줄 모두/.test(l.trim()) ? 'aicz' : 'aicl'}">${esc(l.trim()).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')}</div>`).join('');
-  const out = () => aicLast[keyName] ? `<div class="aicout">${fmt(aicLast[keyName].a)}</div><p class="cap" style="margin:8px 0 0">${esc(aicLast[keyName].at)} 점검 · 오늘 남은 횟수 ${aicLast[keyName].left}/${aicLast[keyName].lim} · 저장하지 않은 내용도 지금 화면 기준으로 봐요</p>` : '';
-  box.innerHTML = `<div class="aich"><b>🤖 AI 점검</b> <small class="meta">등록 전 셀프 점검 10줄 기준 · 1인 하루 10회</small><button class="btn btn-line" id="aicGo" style="margin-left:auto;width:auto;padding:8px 16px;font-size:14px">${aicLast[keyName] ? '다시 점검' : 'AI 점검 받기'}</button></div>
+  const out = () => aicLast[keyName] ? `<div class="aicout">${fmt(aicLast[keyName].a)}</div><p class="cap" style="margin:8px 0 0">${esc(aicLast[keyName].at)} 점검 · ${aicLast[keyName].left == null ? '강사 확인용(횟수 제한 없음)' : `오늘 남은 횟수 ${aicLast[keyName].left}/${aicLast[keyName].lim}${/^\d+[ab]?$/.test(keyName.replace(/(store|fund).*$/, '')) ? '(조 입장 — 조원이 함께 씀)' : ''}`} · 저장하지 않은 내용도 지금 화면 기준으로 봐요</p>` : '';
+  box.innerHTML = `<div class="aich"><b>🤖 AI 점검</b> <small class="meta">등록 전 셀프 점검 10줄 기준 · 하루 10회(조 화면은 조당 · 개인 화면은 1인당)</small><button class="btn btn-line" id="aicGo" style="margin-left:auto;width:auto;padding:8px 16px;font-size:14px">${aicLast[keyName] ? '다시 점검' : 'AI 점검 받기'}</button></div>
     <p class="cap" style="margin:6px 0 0">지금 입력한 글 · 칸 값을 읽고 고칠 곳만 짚어 줘요(이미지 속 글자는 못 읽음 · 고치는 건 직접) · 통과해도 반 친구 평가 점수가 정해지는 건 아니에요</p><div id="aicRes">${out()}</div>`;
   $('#aicGo').onclick = async () => { const b = $('#aicGo'); b.disabled = true; $('#aicRes').innerHTML = '<div class="meta" style="margin-top:10px">읽는 중… (10~20초)</div>';
-    try { const r = await api('aiCheck', { token: tok, site, x: x || 0, txt: aiFormText(secs) });
+    try { const r = await api('aiCheck', { token: tok, site, x: x || 0, team: keyName.replace(/(store|fund).*$/, '').replace(/[ab]$/, ''), txt: aiFormText(secs) });
       if (r.nokey) { $('#aicRes').innerHTML = '<div class="meta" style="margin-top:10px">AI 점검이 아직 준비되지 않았어요 — 강사님께 알려 주세요</div>'; return; }
       if (r.limit) { $('#aicRes').innerHTML = `<div class="meta" style="margin-top:10px">오늘 AI 점검 ${r.lim}회를 다 썼어요 — 내일 다시 쓸 수 있어요. 그동안은 셀프 점검 10줄로 직접 확인해 주세요</div>${out()}`; return; }
       if (r.busy) { $('#aicRes').innerHTML = `<div class="meta" style="margin-top:10px">지금 AI가 붐벼요 — 1분쯤 뒤 다시 눌러 주세요(횟수는 줄지 않았어요)</div>${out()}`; return; }
