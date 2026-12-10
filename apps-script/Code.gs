@@ -135,6 +135,7 @@ function route_(p) {
   if (a === 'gScore') { const w = gWho_(p); if (w.x) throw new Error('평가는 대표 상품에만 남겨요'); return galleryScore_(viewer_(p.token), site_(p.site), w.team, w.name, p.scores, p.memo); }
   // 광고 연습(메타 시뮬레이션) — 실제 집행 없음 · 우리 반 피드에서만
   if (a === 'aiTutor') return aiTutor_(p);
+  if (a === 'aiCheck') return aiCheck_(p);
   if (a === 'adMine') { const ow = adOwner_(p.token, p.owner); return { ok: true, ads: adMine_(ow), brought: adBrought_(ow), owner: ow, budget: adBudget_(ow), today: today_() }; }
   if (a === 'adSave') return adSave_(adOwner_(p.token, p.owner), p.ad);
   // 피드는 지인도 봄(입장 없이 · 브라우저 표시로 중복 막음) — 개인 광고는 그 사람 갤러리 페이지로(광고 성과 집계용 랜딩)
@@ -1033,7 +1034,7 @@ function aiTutor_(p) {
   throw new Error('AI 튜터 연결이 안 돼요 — 강사님께 알려 주세요(' + last + ')');
 }
 // AI 튜터에 넘길 상품 정보 — 광고를 거는 페이지의 공개본(없으면 작성본)에서 이름 · 가격 · 구성 · 상세 헤드 문구만(읽기만 · 시트를 바꾸지 않음)
-function aiProduct_(who, c) {
+function aiProduct_(who, c, full) { // full = AI 점검용(재고 · 옵션 재고 · 리워드 제한 수량까지)
   const site = String(c['연결'] || '').indexOf('펀딩') >= 0 ? 'fund' : 'store'; let d = null, label = '';
   if (/조$/.test(who)) { const t = who.slice(0, -1); const r = rows_().slice(1).find(x => String(x[0]) === t && x[1] === site); if (r) d = parse_(r[4]) || parse_(r[3]); label = t + '조 ' + (site === 'store' ? 'H-스토어' : 'H-펀딩랩') + ' 조 상품'; }
   else if (who.indexOf('|') > 0) { const k = who.split('|'); const x = +c['추가상품'] || 0;
@@ -1041,13 +1042,61 @@ function aiProduct_(who, c) {
     else { const i = personRow_(k[0], k[1]); if (i) { const v = sh_('person').getRange(i, 1, 1, 9).getValues()[0]; d = parse_(v[site === 'store' ? 7 : 8]) || parse_(v[site === 'store' ? 3 : 4]); } label = '내 대표 상품 (' + (site === 'store' ? 'H-스토어' : 'H-펀딩랩') + ')'; } }
   if (!d) return '';
   const L = ['페이지: ' + label, '상품명: ' + (d.name || d.title || ''), d.brand ? '브랜드: ' + d.brand : ''];
-  if (site === 'store') { const pr = Math.max(0, (+d.price || 0) - (d.discOn === '설정함' ? +d.disc || 0 : 0)); L.push('판매가: ' + pr + '원' + (d.shipFee ? ' · 배송 ' + d.shipFee : '')); const o = (d.options || []).slice(0, 6).map(o => o.name + (+o.add ? '(+' + o.add + ')' : '')).filter(Boolean); if (o.length) L.push('판매 구성(옵션): ' + o.join(' / ')); if (d.gift) L.push('사은품: ' + d.gift); }
-  else { const rw = (d.rewards || []).slice(0, 5).map(r => (r.name || '') + ' ' + (+r.price || 0) + '원').filter(x => x.trim()); if (rw.length) L.push('리워드: ' + rw.join(' / ')); if (d.goal) L.push('목표금액: ' + d.goal + '원'); }
+  if (site === 'store') { const pr = Math.max(0, (+d.price || 0) - (d.discOn === '설정함' ? +d.disc || 0 : 0)); L.push('판매가: ' + pr + '원' + (d.shipFee ? ' · 배송 ' + d.shipFee : '')); const o = (d.options || []).slice(0, 6).map(o => o.name + (+o.add ? '(+' + o.add + ')' : '')).filter(Boolean); if (o.length) L.push('판매 구성(옵션): ' + o.join(' / ')); if (d.gift) L.push('사은품: ' + d.gift); if (full) { L.push('재고수량: ' + (+d.stock || 0)); const os = (d.options || []).slice(0, 12).map(o => o.name + ' 옵션가 ' + (+o.add || 0) + '원 · 재고 ' + (+o.stock || 0)).filter(Boolean); if (os.length) L.push('옵션 재고: ' + os.join(' / ')); } }
+  else { const rw = (d.rewards || []).slice(0, 5).map(r => (r.name || '') + ' ' + (+r.price || 0) + '원').filter(x => x.trim()); if (rw.length) L.push('리워드: ' + rw.join(' / ')); if (d.goal) L.push('목표금액: ' + d.goal + '원'); if (full) { const rl = (d.rewards || []).slice(0, 8).map(r => (r.name || '') + ' 제한 수량 ' + (+r.limit || 0)).filter(x => x.trim()); if (rl.length) L.push('리워드 제한 수량: ' + rl.join(' / ')); } }
   const heads = (site === 'store' ? d.detail : d.story) || []; const h = heads.map(x => String((x && x.alt) || '').split('\n')[0]).filter(Boolean).slice(0, 7);
   if (h.length) L.push('상세 헤드 문구: ' + h.join(' / '));
-  return L.filter(Boolean).join('\n').slice(0, 1200);
+  return L.filter(Boolean).join('\n').slice(0, full ? 2500 : 1200);
 }
 // Gemini 호출 — 생각 설정(thinkingLevel)을 모르는 모델이면 그 설정만 빼고 한 번 더
+// ── 상세페이지 AI 점검(12/10) — 등록 화면 [AI 점검] · 18일차 '등록 전 셀프 점검 10줄' 기준 · 1인 하루 10회(광고 AI 튜터와 따로) · 글과 칸 값만 읽음(이미지는 안 읽음) · 고칠 곳만 짚고 대신 고쳐 주지 않음
+const AI_CHECK_SYS = [
+  '너는 H-ACADEMY MD 과정의 상세페이지 점검 튜터다. 교육생이 H-마켓(연습 사이트: H-스토어 = 스마트스토어 연습 · H-펀딩랩 = 와디즈 연습)에 등록 중인 상품 정보를 받아, 아래 「등록 전 셀프 점검 10줄」로 점검한다.',
+  '규칙: 받은 글과 칸 값만 보고 판단한다(이미지는 못 봄 — 이미지 안 글자는 판단하지 않음). 확인할 수 없는 줄은 ➖로 두고 이유를 짧게. 추측으로 ⚠️를 주지 않는다. 대신 고쳐 쓴 완성 문장을 길게 주지 말고, 어느 칸을 어떻게 고치면 되는지만 짧게. 쉬운 우리말 · 존댓말 · 마크다운 표 금지.',
+  '점검 10줄과 기준(12/7~12/8 9개 조 심사에서 반복된 실수):',
+  '1 재고 · 한정 수량 — 두 곳 합계 · 단위: 재고는 H-스토어 + H-펀딩랩 두 곳 합계가 팔 수량. 두 곳에 같은 큰 수를 각각 넣었으면(매체마다 전량) ⚠️. 세트 수와 낱개 수를 섞어 세면 ⚠️.',
+  '2 옵션 추가금 — 옵션 가격 − 판매가: 스토어 옵션가(추가금) 칸에는 그 구성 가격 − 판매가 차액만. 추가금 칸에 구성 가격 전체를 넣어 결제 금액이 판매가 + 구성 가격이 되면 ⚠️. 즉시할인을 켰으면 추가금은 할인된 판매가 기준.',
+  '3 가격 · 구성 — 스토어 · 펀딩랩 같게: 같은 구성은 두 곳 같은 가격(다른 페이지 정보가 주어질 때만 비교, 없으면 ➖).',
+  '4 정가 · 할인 — 실제 판매가 근거: 정가 · 할인은 실제로 그 가격에 판 근거가 있을 때만. 53,934원 → 53,900원 같은 끝전 할인 · 근거 없이 부풀린 정가는 ⚠️(표시광고법).',
+  '5 증정 수량 — 두 곳 합계: \'100대 한정\' · 사은품 수량은 두 곳 합쳐서. 상세 · 옵션 · 리워드의 한정 수량 숫자가 서로 다르면 ⚠️.',
+  '6 성능 수치 — 근거 한 줄 · 안 한 건 빼기: \'흡수 1L · 30% 감소\' 같은 수치에 \'※ 자체 테스트(조건 · 날짜)\' 같은 근거 한 줄이 없으면 ⚠️. 피부 · 식품 표현(민감 피부 · 저자극 · 저당)도 근거와 함께. 최고 · 1위 · 100% · 완벽 같은 단정도 근거 없으면 ⚠️.',
+  '7 인증 — 우리 제품 것만: 다른 회사 인증 · 해외 기관 이름을 우리 것처럼 쓰면 ⚠️. \'건강기능식품\' · \'재생\' · 치료 · 의약품처럼 읽히는 말은 식약처 인정일 때만(식품표시광고법 · 화장품법).',
+  '8 반품 · 환불 문구 — 개봉 불가 · 변심 불가 없음: \'포장 개봉 시 반품 불가\' · \'단순 변심 교환 · 환불 불가\'는 ⚠️ → \'사용 · 봉인 씰 훼손으로 가치가 떨어진 경우 불가\' · 수령 후 7일 안 청약철회 가능(전자상거래법 17조). 배송비 안내와 실제 배송비 칸이 다르면 ⚠️. 반품은 편도 · 교환은 왕복 배송비.',
+  '9 제공고시 — 빈칸 · 상세에 없는 참조 없음: 상품정보제공고시가 비었거나 \'상품상세 참조\'인데 상세 글에 그 내용(소재 · 치수 · 제조국 · 사용기한 · 성분 등)이 없으면 ⚠️. A/S 번호 \'000-0000\' 같은 빈 값도 ⚠️.',
+  '10 \'와디즈\' 없음 · 브랜드 · 카테고리 끝까지: 글에 \'와디즈\' · \'마이와디즈\'가 남아 있으면 ⚠️(H-펀딩랩으로). 브랜드 칸에 조 이름만 · 카테고리를 중간(예: \'잡화\')에서 멈추면 ⚠️(가장 아래 칸까지).',
+  '답 형식(꼭 이대로, 10줄 모두):',
+  'N 줄 이름 — ✅ 또는 ⚠️ 또는 ➖',
+  '   (⚠️일 때만) 지금: 문제가 된 칸 · 값을 짧게 → 이렇게: 고치는 방법 한 줄',
+  '   (➖일 때만) 이유 한 줄',
+  '맨 끝에 \'먼저 고칠 곳: …\' 한 줄(⚠️가 없으면 \'10줄 모두 통과 — 이미지 속 글자 · 숫자는 직접 한 번 더 확인해 주세요\').',
+].join('\n');
+function aiCheck_(p) {
+  let who; try { who = viewer_(p.token); } catch (e) { throw new Error('AI 점검은 교육생 입장 뒤에 쓸 수 있어요'); }
+  const txt = String(p.txt || '').slice(0, 14000); if (txt.replace(/\s/g, '').length < 20) throw new Error('점검할 내용이 아직 거의 없어요 — 칸을 조금 채운 뒤 눌러 주세요');
+  const key = cfg_('GEMINI_KEY').trim(); if (!key) return { ok: true, nokey: true };
+  const lim = +cfg_('AI_CHECK_DAILY') || 10; const ck = 'aic:' + today_() + ':' + who; const cache = CacheService.getScriptCache();
+  const used = +(cache.get(ck) || 0); if (used >= lim) return { ok: true, limit: true, lim: lim };
+  const site = p.site === 'fund' ? 'fund' : 'store'; let other = '';
+  if (!(+p.x)) { try { other = aiProduct_(who, { '연결': site === 'store' ? 'H-펀딩랩' : 'H-스토어' }, true); } catch (e) {} }
+  const q = '[지금 점검할 페이지 — ' + (site === 'store' ? 'H-스토어 상품 등록' : 'H-펀딩랩 프로젝트') + (+p.x ? ' · 추가 상품(약식, H-스토어만)' : '') + ']\n' + txt + (other ? '\n\n[같은 상품의 다른 페이지(저장본) — 3번 · 5번 비교용]\n' + other : '\n\n[다른 페이지 정보 없음 — 3번은 ➖]');
+  const body = { systemInstruction: { parts: [{ text: AI_CHECK_SYS }] }, contents: [{ role: 'user', parts: [{ text: q }] }], generationConfig: { temperature: 0.2, maxOutputTokens: 2048, thinkingConfig: { thinkingLevel: 'low' } } };
+  let last = '', over = false; const T0 = Date.now();
+  outer: for (const m of aiModels_()) for (let t = 0; t < 2; t++) {
+    if (Date.now() - T0 > 25000) { over = true; break outer; }
+    const res = aiCall_(m, key, body); const code = res.getResponseCode(); const j = parse_(res.getContentText()) || {};
+    if (code === 400 || code === 403 || code === 404) { last = m + ' ' + code; break; }
+    if (code >= 500) { over = true; last = m + ' ' + code; if (t === 0) { Utilities.sleep(1200); continue; } break; }
+    if (code === 429) { over = true; last = m + ' 429'; break; }
+    if (code !== 200) throw new Error('AI 점검이 잠깐 답을 못 했어요(' + code + ') — 잠시 뒤 다시 눌러 주세요');
+    const c0 = (j.candidates || [])[0] || {}; const a = ((c0.content || {}).parts || []).filter(x => !x.thought).map(x => x.text || '').join('').trim();
+    if (!a) throw new Error('AI 점검 결과를 만들지 못했어요 — 잠시 뒤 다시 눌러 주세요');
+    cache.put(ck, String(used + 1), 21600);
+    try { add_('ailog', [now_(), who, '[점검] ' + site + (+p.x ? ' x' + p.x : ''), a.slice(0, 300)]); } catch (e) {}
+    return { ok: true, a: a + (c0.finishReason === 'MAX_TOKENS' ? '\n…(길어서 잘렸어요)' : ''), left: lim - used - 1, lim: lim };
+  }
+  if (over) return { ok: true, busy: true };
+  throw new Error('AI 점검 연결이 안 돼요 — 강사님께 알려 주세요(' + last + ')');
+}
 function aiCall_(m, key, body) {
   const go = b => UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(m) + ':generateContent', { method: 'post', contentType: 'application/json', headers: { 'x-goog-api-key': key }, payload: JSON.stringify(b), muteHttpExceptions: true });
   const res = go(body);

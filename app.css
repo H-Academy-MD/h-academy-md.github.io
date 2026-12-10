@@ -507,3 +507,6 @@ tr.adtop td{border-top:2px solid var(--line)}
 .sbm{margin-top:10px;padding:10px 12px;background:var(--store-soft);border-radius:10px;font-size:14px}
 .rktab{margin:0 0 12px;flex-wrap:wrap}.rktab button small{font-weight:500;opacity:.8;margin-left:4px}
 @media(max-width:640px){.sbar summary{grid-template-columns:24px 80px minmax(30px,1fr) auto;gap:6px}.rktab button small{display:none}}
+
+/* 상세페이지 AI 점검(12/10) */
+.aich{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.aicout{margin-top:12px;padding:12px 16px;background:var(--bg);border-radius:10px;font-size:14px;line-height:1.7;color:var(--body)}.aicl{padding-top:4px;font-weight:600;color:var(--fg)}.aicd{padding:0 0 4px 18px;color:var(--body)}.aicz{margin-top:8px;padding-top:8px;border-top:1px dashed var(--line);font-weight:700;color:var(--fg)}
