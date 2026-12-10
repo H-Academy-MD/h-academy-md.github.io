@@ -1227,7 +1227,7 @@ const adCard = (a, preview) => `<article class="igpost" data-ad="${esc(a.id || '
   <div class="ighd"><span class="igav">${esc((a.brand || '?').replace(/[^가-힣A-Za-z0-9]/g, '').slice(0, 1) || '?')}</span><div><b>${esc(a.brand || '')}</b><small>광고${a.ex ? ' · 예시' : ''}</small></div><span class="igdots">···</span></div>
   <div class="igimg" style="aspect-ratio:${a.fmt === '4:5' ? '4/5' : '1/1'}">${a.img ? img(a.img, a.title || '광고 이미지', 'cover') : '<span class="meta">미디어(이미지)</span>'}</div>
   <a class="igcta ${a.site === 'fund' ? 'fd' : 'st'}" href="${preview ? '#' : esc(a.land || '#')}" data-adclick="${esc(a.id || '')}"><span><b>${esc(a.title || '제목')}</b>${a.desc ? `<small>${esc(a.desc)}</small>` : ''}</span><em>${esc(a.cta || '더 알아보기')} ›</em></a>
-  <div class="igact" aria-hidden="true">♡ &nbsp;💬 &nbsp;➤</div>
+  <div class="igact"><button type="button" class="adlk" aria-label="좋아요"${preview ? ' tabindex="-1"' : ''}>♡</button> &nbsp;💬 &nbsp;➤</div>
   <p class="igtxt"><b>${esc(a.brand || '')}</b> ${esc(a.text || '기본 문구')}</p></article>`;
 // H-피드 — '오늘의 나(고객 역할)'를 고르면 그 타깃 광고만 노출됨 · 지인도 입장 없이
 // 예시 광고(하루온 텀블러) — 늘 피드 맨 뒤에 · 눌러도 집계 없음 · H-스토어 예시 상품으로 연결
@@ -1286,6 +1286,7 @@ async function vFeed() {
     }
     $('#feed').innerHTML = `<p class="meta" style="margin:0 0 4px">${any ? '조건에 맞는 광고' : '전체 광고'} ${ads.length}개${any ? ` · <a href="#" id="pclr">조건 지우기</a>` : ''}</p>` + orgMix(ads) + `<p class="cap" style="text-align:center">${fr ? '※ 교육용 연습 광고 · 이름 · 연락처는 받지 않습니다' : '※ 내 광고 · 우리 조 광고는 노출 · 클릭이 세지지 않음 · 노출 = 화면에 1초 이상 절반 넘게 보였을 때 · 한 사람 하루 한 번'} · 일반 게시물은 연습용 가상 계정(집계 없음)</p>`;
     capClamp($('#feed'));
+    $$('.adlk').forEach(b => b.onclick = () => { const on = b.classList.toggle('on'); b.textContent = on ? '♥' : '♡'; }); // 광고 ♡ — 이 화면에서만(집계 없음)
     $$('.orglk').forEach(b => b.onclick = () => { const on = b.classList.toggle('on'); b.textContent = on ? '♥' : '♡'; const n = b.closest('.igorg').querySelector('.iglk b'); n.textContent = (parseInt(n.textContent.replace(/,/g, ''), 10) + (on ? 1 : -1)).toLocaleString(); });
     if ($('#pclr')) $('#pclr').onclick = e => { e.preventDefault(); feedP = {}; vFeed(); };
     const seen = new Set();
