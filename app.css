@@ -520,3 +520,6 @@ tr.adtop td{border-top:2px solid var(--line)}
 .igpoll .pollb button{position:relative;overflow:hidden;display:flex;justify-content:space-between;align-items:center;padding:11px 16px;border:2px solid currentColor;border-radius:999px;background:rgba(255,255,255,.75);color:inherit;font:inherit;font-size:15px;font-weight:700;cursor:pointer}
 .igpoll .pollb button i{position:absolute;left:0;top:0;bottom:0;width:0;background:currentColor;opacity:.16;transition:width .5s}
 .igpoll .pollb .pl,.igpoll .pollb .pp{position:relative}.igpoll.done .pollb button{cursor:default}.igpoll .pollb button.me{background:#fff}
+
+/* 강사 광고 표 — 반 친구 · 지인 나눠 보기(12/10) */
+.adtbl .adsub{display:none}.adtbl.split .adsub{display:table-row}.adtbl .adsub td{font-size:13px;color:var(--sub);border-top:0}
