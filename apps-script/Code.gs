@@ -417,7 +417,7 @@ function adStatsAll_() {
   const m = {}; const day = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd'); const brought = {};
   const own = {}; adRows_().forEach(x => { own[String(x[0])] = String(x[2]); }); // 지난 기록 중 내 광고(조원 · 본인 · 강사) 노출 · 클릭은 빼고 셈(12/9)
   sh_('adlog').getDataRange().getValues().slice(1).forEach(r => {
-    if (adSelf_(own[String(r[1])], r[3])) return;
+    if (adSelf_(own[String(r[1])], r[3]) || blocked_(r[3])) return; // 확인된 의심 기기도 뺌(12/10)
     const id = String(r[1]); const o = m[id] = m[id] || { imp: 0, click: 0, conv: 0, fimp: 0, fclick: 0, fconv: 0, today: 0 }; const k = String(r[2]); const f = String(r[3]).indexOf('f:') === 0;
     if (k === 'imp') { o.imp++; if (f) o.fimp++; const dd = day_(r[0]); o.d = o.d || {}; o.d[dd] = (o.d[dd] || 0) + 1; if (dd === day) o.today++; } else if (k === 'click') { o.click++; if (f) o.fclick++; } else if (k === 'conv') { o.conv++; if (f) o.fconv++; }
     if (f && r[4]) { const b = String(r[4]); (brought[b] = brought[b] || {})[String(r[3])] = 1; }
@@ -430,7 +430,7 @@ const AD_ZERO = { imp: 0, click: 0, conv: 0, fimp: 0, fclick: 0, fconv: 0, cost:
 function adMine_(owner) { const st = adStatsAll_(); const day = today_(); return adRows_().filter(r => String(r[2]) === owner).map(r => { const a = adObj_(r); a.stats = st[a.id] || AD_ZERO; a.plan = adPlan_(a, st, day); a.before = adWinSum_(a.stats, adWin_(a.owner), day); delete a.stats.d; return a; }); }
 function adAll_() { const st = adStatsAll_(); return adRows_().map(r => { const a = adObj_(r); a.stats = st[a.id] || AD_ZERO; a.brought = (st._brought || {})[a.owner] || 0; return a; }); }
 // 기간 안에 지인 링크(by)로 들어와 광고를 본 · 누른 서로 다른 지인 수 — { '1': 3, '3|홍길동': 1 }
-function broughtIn_(from, to) { const m = {}; sh_('adlog').getDataRange().getValues().slice(1).forEach(r => { const d = day_(r[0]); if (d < from || d > to) return; if (String(r[3]).indexOf('f:') !== 0 || !r[4]) return; (m[String(r[4])] = m[String(r[4])] || {})[String(r[3])] = 1; }); const o = {}; Object.keys(m).forEach(k => { o[k] = Object.keys(m[k]).length; }); return o; }
+function broughtIn_(from, to) { const m = {}; sh_('adlog').getDataRange().getValues().slice(1).forEach(r => { const d = day_(r[0]); if (d < from || d > to) return; if (String(r[3]).indexOf('f:') !== 0 || !r[4] || blocked_(r[3])) return; (m[String(r[4])] = m[String(r[4])] || {})[String(r[3])] = 1; }); const o = {}; Object.keys(m).forEach(k => { o[k] = Object.keys(m[k]).length; }); return o; }
 function adBrought_(owner) { return (adStatsAll_()._brought || {})[owner] || 0; }
 const AD_GOALS = ['인지도', '트래픽', '판매'];
 function adSave_(owner, ad) {
@@ -500,7 +500,7 @@ function adSelf_(owner, viewer) {
 function adEvent_(viewer, id, kind, by) {
   if (['imp', 'click', 'conv'].indexOf(kind) < 0) throw new Error('알 수 없는 기록');
   const r = adRows_().find(x => String(x[0]) === String(id)); if (!r) throw new Error('없는 광고입니다');
-  const owner = String(r[2]); if (adSelf_(owner, viewer)) return { ok: true, self: true }; // 내 광고(조원 · 본인 · 강사)는 세지 않음
+  const owner = String(r[2]); if (adSelf_(owner, viewer) || blocked_(viewer)) return { ok: true, self: true }; // 내 광고(조원 · 본인 · 강사)는 세지 않음
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     const day = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
@@ -800,7 +800,7 @@ function personQuant_() {
     if (kd === 'visit') { o[st ? 'sv' : 'fv']++; if (String(r[6] || '') === 'rel') o.rv++; } else if (kd === 'click') o[st ? 'sc' : 'fc']++; else if (kd === 'cart' && st) o.cart++; else if (kd === 'alarm' && !st) o.alarm++; });
   sh_('lview').getDataRange().getValues().slice(1).forEach(r => { if (!inR(r[0]) || !seenP(r[3], 'l' + r[1] + day_(r[0]))) return; if (r[1] === 'g:store') lv.store++; else if (r[1] === 'g:fund') lv.fund++; });
   const own = {}; adRows_().forEach(r => { const o = String(r[2]); if (o.indexOf('|') >= 0 && !(+(parse_(r[16]) || {}).x)) own[String(r[0])] = o; }); // 대표 상품 광고만
-  sh_('adlog').getDataRange().getValues().slice(1).forEach(r => { if (!inR(r[0]) || adSelf_(own[String(r[1])], r[3])) return; const o = q[own[String(r[1])]]; if (!o) return; if (r[2] === 'imp') o.imp++; else if (r[2] === 'click') o.click++; });
+  sh_('adlog').getDataRange().getValues().slice(1).forEach(r => { if (!inR(r[0]) || adSelf_(own[String(r[1])], r[3]) || blocked_(r[3])) return; const o = q[own[String(r[1])]]; if (!o) return; if (r[2] === 'imp') o.imp++; else if (r[2] === 'click') o.click++; });
   qRows_().forEach(r => { if (r.del || r.target.indexOf('p:') !== 0 || r.target.indexOf('#') >= 0 || !inR(r.at)) return; const o = q[r.target.slice(2)]; if (!o) return; o.qn++; if (r.answer && in24_(r.at, r.aat)) o.qa++; });
   const ask = {}; qRows_().forEach(r => { if (r.del || !q[r.who] || day_(r.at) > PQ_TO) return; (ask[r.who] = ask[r.who] || {})[r.target + '/' + r.site] = 1; }); // 질문 수 = 내가 질문한 서로 다른 상품 수(12/15까지 · 지금부터 셈)
   const L = lv.store + lv.fund;
@@ -932,7 +932,7 @@ function presAdmin_() {
   sh_('lview').getDataRange().getValues().slice(1).forEach(r => { if (inRange(r[0]) && (r[1] === 'store' || r[1] === 'fund') && seen(r[3], 'l' + r[1] + day_(r[0]))) lv++; });
   sh_('lclick').getDataRange().getValues().slice(1).forEach(r => { if (inRange(r[0]) && seen(r[4], 'k' + base(r[1]) + r[2] + day_(r[0]))) bump(r[1], 'lc'); });
   const owner = {}; adRows_().forEach(r => { owner[String(r[0])] = String(r[2]); });
-  sh_('adlog').getDataRange().getValues().slice(1).forEach(r => { if (!inRange(r[0])) return; const o = owner[String(r[1])]; if (!o || o.indexOf('|') >= 0 || adSelf_(o, r[3])) return; if (r[2] === 'imp') bump(o, 'imp'); else if (r[2] === 'click') bump(o, 'click'); });
+  sh_('adlog').getDataRange().getValues().slice(1).forEach(r => { if (!inRange(r[0])) return; const o = owner[String(r[1])]; if (!o || o.indexOf('|') >= 0 || adSelf_(o, r[3]) || blocked_(r[3])) return; if (r[2] === 'imp') bump(o, 'imp'); else if (r[2] === 'click') bump(o, 'click'); });
   const qa = {}; MAIN.forEach(t => { qa[t] = { n: 0, a: 0 }; }); qRows_().forEach(r => { const t = baseTeamS_(r.target); if (r.del || !qa[t] || !inRange(r.at)) return; qa[t].n++; if (r.answer && in24_(r.at, r.aat)) qa[t].a++; });
   MAIN.forEach(t => { q[t].qn = qa[t].n; q[t].qa = qa[t].a; }); // 답변율 = 질문 후 24시간 안에 단 답변만
   // 질문 수 = 조원이 나로 입장해 질문한 서로 다른 상품 수의 1인당 평균(12/14까지 · 지금부터 셈 · 조원 수 = '개인' 탭에 등록된 사람)
@@ -1142,7 +1142,7 @@ function site_(s) { if (s !== 'store' && s !== 'fund') throw new Error('사이�
 function dk_(a) { a = String(a || ''); return /^[a-z0-9]{1,13}$/.test(a) ? a : ''; } // 기기 종류(브라우저 · 화면 크기로 만든 짧은 값)
 function anon_(a) { a = String(a || ''); return /^[a-z0-9]{8,24}$/.test(a) ? a : ''; }
 // 12/9 강사 확인 — 6조 H-스토어에 09:33~09:53 같은 PC에서 새 창 반복으로 들어온 브라우저 28개 · 점수 집계와 의심 활동 표시에서 뺌(방문 · 장바구니 · 알림 · 썸네일 클릭 · 목록 노출 모두)
-const BLOCK_DEV = '0y4giadhmxfedakg,3qwk0tkamxfenj0d,4bf9yy45mxfelvev,4ow51ec2mxfenqvm,5un3haojmxfeqghf,7wc2vbjtmxfeie2z,82plbar7mxfelm65,9j1o20tjmxfeq2tq,d861y1z7mxfen0e8,egsi9wnjmxfevwkq,hjgf2mb5mxfesucl,huwj4dkmmxfewf45,ig2rau4pmxfen9w3,j7fz6ff2mxfelceo,k30y33abmxfezg3k,ljckmh6amxfel03e,ls18zbpqmxfeoxah,nhx2t1zlmxfe9pgf,nl1iwuormxfeoi6j,o0gdh8ogmxfepmc3,oc99gre9mxfeve49,oi7mtuuzmxfekrz8,ot7h565fmxfenzx5,pn6sr30omxfeqt1k,ru830skomxfer71f,rvyt4b9fmxferj9a,sol801otmxfepa0o,suszzagmmxfes0ao'.split(',');
+const BLOCK_DEV = ('0y4giadhmxfedakg,3qwk0tkamxfenj0d,4bf9yy45mxfelvev,4ow51ec2mxfenqvm,5un3haojmxfeqghf,7wc2vbjtmxfeie2z,82plbar7mxfelm65,9j1o20tjmxfeq2tq,d861y1z7mxfen0e8,egsi9wnjmxfevwkq,hjgf2mb5mxfesucl,huwj4dkmmxfewf45,ig2rau4pmxfen9w3,j7fz6ff2mxfelceo,k30y33abmxfezg3k,ljckmh6amxfel03e,ls18zbpqmxfeoxah,nhx2t1zlmxfe9pgf,nl1iwuormxfeoi6j,o0gdh8ogmxfepmc3,oc99gre9mxfeve49,oi7mtuuzmxfekrz8,ot7h565fmxfenzx5,pn6sr30omxfeqt1k,ru830skomxfer71f,rvyt4b9fmxferj9a,sol801otmxfepa0o,suszzagmmxfes0ao' + ',' + /* 4조 12/10 12:57~13:28 새 창 반복(강사 확인 12/10) */ '01f810jxmxh1rxug,0murd9qbmxh1hhld,29x771b2mxh1okgg,2rl1fznrmxh229l8,386ic66vmxh22mi1,3lqit8bvmxh15gyg,3q2c74jbmxh1tswr,41r5zjn2mxh1ass0,4kve3gvxmxh1li3d,4l7d9pgkmxh1j9e4,4wrr0nvzmxh1i1sa,569xapkzmxh1xlxp,6zb6wsh1mxh23b5t,7c2gia16mxh1tgki,870hoyfymxh1vtkr,8z75ee1kmxh1qahw,9d44tax8mxh12612,9djc10uimxh16cfx,9jsejrx8mxh19877,bz693zi9mxh1q7dv,c0spcfiqmxh1gogh,c2pdd6l0mxh184d1,dev0jrpgmxh21l6d,fj5toh9gmxh1gmyx,g2dqarspmxgruro4,gftz3svxmxfdq9h0,ggz2op06mxh1swe2,gni0t1fwmxh1gg81,gwid6dc7mxh1jmn5,gyxxmsutmxh1bdwo,hzvfc817mxh1q9hh,ij4mhobzmxh18o4z,itbbi0jbmxh16x9o,jisbnk87mxh1a2ek,jw7khxagmxh1shvy,k6bszxqbmxh149nu,kflilldrmxh12xo0,kotgapowmxh1kpbq,md5po0uemxh1nul7,mwtsp844mxh1y7i1,ns72czo1mxh20cnw,ot72q8c0mxh1r6r9,pd8rw9onmxh1h1g4,pg9penpumxh1m537,q93m8mgzmxh1xn6s,rf3y1mximxfdolwv,rhw8w2t4mxh10o5v,rw1ywu56mxh11ol1,s4ybtvv9mxh21d8g,swlxdm45mxh1kd5x,tfj0zfp7mxgrzrlf,tqcidkaqmxh1hisz,trnmivsvmxh12jsq,tzz5xlxrmxh1iob3,v4b1inhlmxh1o3xj,v9daua5gmxh1m2dq,wn9tbxo0mxh1zl3u,wqsk7gdjmxh1x6vf,wsy56623mxh14sx1,x07iwb72mxh1p6jh,x4wtjm7ymxh114cs,xz9rsirlmxh13ggt,xzoc550amxh10788,ylmm5ymkmxh1g67e,ys1e4t2mmxh1y0qf,yxgtvhp1mxh17mgl,yzo45ssgmxh20lk2').split(',');
 function blocked_(dev) { return BLOCK_DEV.indexOf(String(dev || '').replace(/^f:/, '')) >= 0; }
 function once_() { const m = {}; return (dev, key) => { dev = String(dev || ''); if (blocked_(dev)) return false; if (!dev) return true; const k = dev + '#' + key; if (m[k]) return false; m[k] = 1; return true; }; } // 기기 표시 없는 옛 기록은 그대로 셈
 function floodFlags_() { // 의심 활동(12/8 보강) — 같은 기기 종류(브라우저 · 화면 크기 같음)의 처음 보는 브라우저(기록 3번 이하)가 한 페이지에 10분 안에 20개 이상 → 한 사람이 새 창을 반복한 흔적 · 단톡방 지인은 기기가 제각각이라 안 걸림 · 기기 종류가 없는 옛 기록은 판단하지 않음
