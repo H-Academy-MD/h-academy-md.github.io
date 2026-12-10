@@ -869,8 +869,8 @@ function salesBoard_() { // H-마켓 추정 매출(12/10) — 트래픽 × 전�
   sh_('pextra').getDataRange().getValues().slice(1).forEach(v => { const k = String(v[0]) + '|' + String(v[1]); (G[k] = G[k] || {})['store:x' + v[2]] = parse_(v[4]); });
   const P = { traffic: 0, orders: 0, sales: 0 }, PP = {}, pm = {};
   sh_('preact').getDataRange().getValues().slice(1).forEach(r => { if (!inR(r[0])) return; const kind = String(r[4]), site = String(r[3]), k = String(r[1]) + '|' + String(r[2]), who = String(r[5]); if (['visit', 'cart', 'alarm'].indexOf(kind) < 0 || !who || blocked_(r[7])) return;
-    const key = who + '#' + kind + site + k + (kind === 'visit' ? day_(r[0]) : ''); if (pm[key]) return; pm[key] = 1; const g = G[k] || {}; const q = PP[k] = PP[k] || { team: String(r[1]), name: String(r[2]), traffic: 0, orders: 0, sales: 0 };
-    if (kind === 'visit') { P.traffic++; q.traffic++; } else { const v = kind === 'alarm' ? minRw(g.fund) : sp(g[site] || g.store); P.orders++; P.sales += v; q.orders++; q.sales += v; } });
+    const key = who + '#' + kind + site + k + (kind === 'visit' ? day_(r[0]) : ''); if (pm[key]) return; pm[key] = 1; const g = G[k] || {}; if (site.indexOf('store:x') === 0 && !g[site]) return; const q = PP[k] = PP[k] || { team: String(r[1]), name: String(r[2]), traffic: 0, orders: 0, sales: 0 };
+    if (kind === 'visit') { P.traffic++; q.traffic++; } else { const v = kind === 'alarm' ? minRw(g.fund) : sp(site === 'store' ? g.store : g[site]); P.orders++; P.sales += v; q.orders++; q.sales += v; } });
   const teams = MAIN.map(t => T[t]).sort((a, b) => b.sales - a.sales || b.orders - a.orders || +a.team - +b.team);
   teams.forEach(x => { x.rate = x.goal ? x.sales / x.goal : null; x.cmRate = TEAM_CM[x.team] || 0; x.cm = Math.round(x.sales * x.cmRate); });
   const persons = Object.keys(PP).map(k => PP[k]).filter(x => x.sales > 0).sort((a, b) => b.sales - a.sales || b.orders - a.orders);
