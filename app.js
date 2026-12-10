@@ -211,7 +211,10 @@ const go = h => { location.hash = h; };
 const storeBar = () => `<div class="siteBar"><a class="logo st" href="#/store"><b>H-</b>스토어</a><nav><a class="back" href="#/">H-마켓</a><a class="back" href="#/store">전체 상품</a></nav></div>`;
 const fundBar = () => `<div class="siteBar"><a class="logo" href="#/fund"><b>H-</b>펀딩랩</a><nav><a class="back" href="#/">H-마켓</a><a class="back" href="#/fund">오픈예정</a></nav></div>`;
 // 조별 / 개인 나눔 탭 — 조 결과물(사이트 목록)과 교육생 1인 1페이지(개인 갤러리)를 섞지 않음
-const splitTab = (site, cur) => { const st = site === 'store'; return `<div class="sorttab split" role="tablist">${[['team', '#/' + site, st ? '조별 상품' : '조별 프로젝트', '9개 팀'], ['me', '#/gallery/' + site, st ? '개인 상품' : '개인 프로젝트', '교육생 1인 1페이지']].map(x => `<a class="${x[0] === cur ? 'on' : ''}" href="${x[1]}" role="tab">${x[2]} <small>${x[3]}</small></a>`).join('')}</div>`; };
+const SCNT = { store: {}, fund: {} }; // 탭 이름 옆 개수(12/10) — 조별 · 개인 상품 수
+const cntTxt = n => n != null ? `(${n}개)` : '';
+async function cntFill(site) { const C = SCNT[site]; try { if (C.team == null) C.team = ((await api('list', { site })).items || []).filter(it => it.team !== 'ex').length; if (C.me == null) C.me = ((await api('gList', { ...feedArgs(), site })).items || []).length; } catch (e) { return; } document.querySelectorAll('.split [data-cnt]').forEach(sp => { sp.textContent = cntTxt(C[sp.dataset.cnt]); }); }
+const splitTab = (site, cur) => { const st = site === 'store'; return `<div class="sorttab split" role="tablist">${[['team', '#/' + site, st ? '조별 상품' : '조별 프로젝트', '9개 팀'], ['me', '#/gallery/' + site, st ? '개인 상품' : '개인 프로젝트', '교육생 1인 1페이지']].map(x => `<a class="${x[0] === cur ? 'on' : ''}" href="${x[1]}" role="tab">${x[2]}<span data-cnt="${x[0]}">${cntTxt(SCNT[site][x[0]])}</span> <small>${x[3]}</small></a>`).join('')}</div>`; };
 // 교육생 위 메뉴 — 할 일 4가지(조 등록 · 개인 연습 · 광고 · 발표 평가)만 · 사이트(H-스토어 · H-펀딩랩 · H-피드)는 메인에서
 const mgrBar = () => { const h = location.hash; const on = (...x) => x.some(y => h.startsWith(y)) ? ' style="color:var(--fg);font-weight:700"' : ''; return `<div class="siteBar"><a class="logo" href="#/my">교육생</a><nav><a class="back" href="#/manage"${on('#/manage')}>조 등록</a><a class="back" href="#/practice"${on('#/practice')}>개인 연습</a><a class="back" href="#/ads">광고 ↗</a><a class="back" href="#/pres">발표 평가</a><a class="back" href="#/">H-마켓</a></nav></div>`; };
 const ph = (t, big) => { const i = teamInfo(t) || { n: '상품', c: '리빙' }; return `<div class="ph" style="background:${CATC[i.c] || '#4D5B66'};${big ? 'border-radius:14px;aspect-ratio:1/1;' : ''}">${esc(i.n.split(' ')[0])}</div>`; };
@@ -248,7 +251,7 @@ async function vList(site) {
   loading();
   const st = site === 'store';
   try {
-    const { items } = await api('list', { site });
+    const { items } = await api('list', { site }); SCNT[site].team = items.filter(it => it.team !== 'ex').length;
     // 정렬: 인기순(H-스토어 장바구니 · H-펀딩랩 알림 신청) 또는 조 순서 — 예시 · 공개 전은 경쟁에서 빼고 맨 뒤
     const mode = ss.get('sort_' + site) || 'pop';
     const score = it => st ? it.carts : it.alarms;
@@ -271,6 +274,7 @@ async function vList(site) {
       <div class="lhead"><div><h1 style="font-size:24px">${st ? '전체 상품' : '오픈예정 프로젝트'}</h1><div class="meta">${st ? '예비 MD 9개 팀이 직접 고르고 등록한 상품이에요 — 마음에 들면 🛒 담아 주세요' : '🔔 알림 신청하면 오픈 소식을 가장 먼저 받아요'}</div></div>
       <div class="sorttab">${[['pop', '인기순'], ['team', '조 순서']].map(x => `<button class="${(x[0] === 'pop') === pop ? 'on' : ''}" data-sort="${x[0]}" ${x[0] === 'pop' && !hasScore ? 'disabled title="곧 열림"' : ''}>${x[1]}</button>`).join('')}</div></div>
       <div class="grid3 ${st ? 'g-st' : 'g-fd'}">${all}</div>${pop ? `<p class="cap">※ 인기순 = ${st ? '장바구니 담기' : '알림 신청'} 많은 순 · 같으면 조 순서</p>` : ''}`;
+    cntFill(site);
     $$('[data-sort]').forEach(b => b.onclick = () => { ss.set('sort_' + site, b.dataset.sort); vList(site); });
     // 썸네일 클릭률 — 목록 방문(한 사람 한 번) · 카드 클릭(한 사람 한 조 한 번)
     if (!ss.get('lv_' + site)) { ss.set('lv_' + site, 1); api('listView', { site, ch: CH, anon: anonId(), dk: devKind() }).catch(() => {}); }
@@ -644,7 +648,7 @@ async function vGallery(site) {
   const st = site === 'store'; loading();
   const bar = st ? storeBar() : fundBar();
   try {
-    const { items, rate } = await api('gList', { ...feedArgs(), site });
+    const { items, rate } = await api('gList', { ...feedArgs(), site }); SCNT[site].me = items.length;
     const R = auth.p && rate ? await rateInfo().catch(() => null) : null; // 서버 새 버전 배포 전이면 null(현황 없이 그대로)
     let mode = ss.get('gsort_' + site) || 'pop'; if ((mode === 'todo' && !R) || (mode === 'score' && !rate)) mode = 'pop';
     const rated = it => R && R.done.has(site + '|' + it.pid);
@@ -663,6 +667,7 @@ async function vGallery(site) {
         <div class="meta num">${st ? '장바구니' : '알림 신청'} <b style="color:var(--${st ? 'store' : 'fund'})">${sc(it)}</b> · <span class="lkm">♥ ${it.like || 0}</span>${rate ? ` · 평가 ${it.n ? it.avg + '점' : '—'}` : ''}</div>${rated(it) ? '<div class="meta" style="color:var(--' + (st ? 'store' : 'fund') + ');font-weight:700">✓ 내가 평가함</div>' : ''}</div></a>`).join('')}</div>`
       : `<div class="empty" style="padding:40px 16px;aspect-ratio:auto">🌱 교육생 1인 1페이지가 곧 올라와요 — 조금만 기다려 주세요!</div>`}
       <p class="cap">※ 수업 연습용 가상 페이지 — 실제 판매 · 결제 · 배송 없음${rate ? ' · 평가 = 우리 반 교육생이 상세페이지 심사 배점(50점)으로 남긴 평균' : ''}</p>`;
+    cntFill(site);
     $$('[data-gs]').forEach(b => b.onclick = () => { ss.set('gsort_' + site, b.dataset.gs); vGallery(site); });
     // 썸네일 클릭률(개인 상품) — 목록 방문 한 사람 한 번 · 카드 클릭 한 사람 한 페이지 한 번
     if (!ss.get('glv_' + site)) { ss.set('glv_' + site, 1); api('listView', { site, gal: 1, ch: CH, anon: anonId(), dk: devKind() }).catch(() => {}); }
