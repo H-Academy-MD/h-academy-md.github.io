@@ -621,8 +621,7 @@ function vMy() {
       ${card('#/rank', '🏆', '정량 순위', '조 순위 · 지표별 1위 · 오늘의 상승왕 · 명예의 전당 · 내 순위(점수는 가리고 순위만)', '12/8~')}
       ${card('#/peek', '👀', '다른 조 작업 보기', '심사 요청한 조 작업본을 미리보기로 — 보기만 · 반 안에서만(조로 입장해도 볼 수 있음)', '지금부터')}
       ${card('#/ads/me', '📱', '내 광고 만들기', '내 1인 1페이지로 광고를 만들어 지인에게 공유', '12/10~')}
-      ${card('#/pres', '🎤', '조 발표 평가', '다른 조 발표를 PSSD 5항목으로 평가 · 우리 조는 빼고', '12/15')}
-      ${card('#/hmoney', '💰', 'H-머니 구매 체험', '1인 15만 H-머니로 반 친구 대표 상품 사 보기 · 산 이유 한 줄 · 마감 뒤 결과 공개', '12/16')}</div>
+      ${card('#/pres', '🎤', '조 발표 평가', '다른 조 발표를 PSSD 5항목으로 평가 · 우리 조는 빼고', '12/15')}</div>
     <p class="cap" style="text-align:center">구경은 <a href="#/">H-마켓</a>(H-스토어 · H-펀딩랩 · H-피드) · <a href="#/admin">강사 입장</a>${auth.t || auth.p ? ' · <a href="#" id="myout">모두 나가기</a>' : ''}</p>`;
   // 새 질문 표시 — 조(조로 입장) · 내 1인 1페이지(나로 입장)
   [['qbT', auth.t], ['qbP', auth.p]].forEach(([id, tk]) => { if (!tk) return; api('qnaMine', { token: tk }).then(q => { const n = (q.store || 0) + (q.fund || 0); const el = $('#' + id); if (el && n) { el.hidden = false; el.textContent = '💬 새 질문 ' + n; } }).catch(() => {}); });
