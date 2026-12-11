@@ -31,7 +31,9 @@ const SHEETS = {
   ad: ['광고', ['광고 ID', '만든 시각', '주인', '사이트', '캠페인 목표', '형식', '이미지', '기본 문구', '제목', '행동 유도', '연령(최소-최대)', '성별', '상세 타겟팅', '일일 예산(가상)', '상태', '수정 시각', '기타(이름 · 설명 · 일정)']],
   adlog: ['광고기록', ['시각', '광고 ID', '종류', '누가(f: = 지인)', '데려온 사람']],
   ailog: ['AI튜터', ['시각', '누가', '질문', '답변(앞부분)']],
-  pscore: ['개인평가', ['시각', '조', '이름', '사이트', '평가자', '상품 이해도 · USP(25)', '기획력 · 흐름(10)', '콘텐츠 · 메시지(5)', '가독성(5)', '구매전환 · 완성도(5)', '합계(50)', '한 줄 의견', '배점']],
+  pscore: ['개인평가', ['시각', '조', '이름', '사이트', '평가자', '상품 이해도 · USP(25)', '기획력 · 흐름(10)', '콘텐츠 · 메시지(5)', '가독성(5)', '구매전환 · 완성도(5)', '합계(50)', '한 줄 의견', '배점', '세부 응답(1~5)']],
+  shop: ['쇼미', ['갱신 시각', '조', '이름', '사이트', '이미지 버전', '페이지 읽은 내용', '자주 묻는 답(JSON)']],
+  shoplog: ['쇼미기록', ['시각', '조', '이름', '사이트', '묻는 사람', '질문', '답']],
 };
 
 /* ---------- 처음 한 번 실행 ---------- */
@@ -133,10 +135,12 @@ function route_(p) {
   if (a === 'gItem') { const v = viewerAny_(p.token, p.anon); const w = gWho_(p); return w.x ? exItem_(w.team, w.name, w.x, v) : galleryItem_(site_(p.site), w.team, w.name, v); }
   if (a === 'gReact') { const w = gWho_(p); return galleryReact_(viewerAny_(p.token, p.anon), w.x ? 'store:' + w.x : site_(p.site), w.team, w.name, p.kind, p.ch, p.dk); }
   if (a === 'gMine') { const v = viewer_(p.token); const ok = rateOkFn_(); return { ok: true, open: rateOpen_(), scored: sh_('pscore').getDataRange().getValues().slice(1).filter(r => String(r[4]) === v && ok(r)).map(r => ({ site: String(r[3]), pid: pid_(String(r[1]), String(r[2])) })) }; } // 내가 평가한 페이지(12/16 개별 심사 — 전체 평가 진행 현황)
-  if (a === 'gScore') { const w = gWho_(p); if (w.x) throw new Error('평가는 대표 상품에만 남겨요'); return galleryScore_(viewer_(p.token), site_(p.site), w.team, w.name, p.scores, p.memo); }
+  if (a === 'gScore') { const w = gWho_(p); if (w.x) throw new Error('평가는 대표 상품에만 남겨요'); return galleryScore_(viewer_(p.token), site_(p.site), w.team, w.name, p.scores, p.memo, p.answers); }
   // 광고 연습(메타 시뮬레이션) — 실제 집행 없음 · 우리 반 피드에서만
   if (a === 'aiTutor') return aiTutor_(p);
   if (a === 'aiCheck') return aiCheck_(p);
+  if (a === 'shopAsk') return shopAsk_(p); // 쇼미(AI 쇼핑 도우미 · 12/11)
+  if (a === 'shopBuild') return shopBuild_(p);
   if (a === 'adMine') { const ow = adOwner_(p.token, p.owner); return { ok: true, ads: adMine_(ow), brought: adBrought_(ow), owner: ow, budget: adBudget_(ow), today: today_() }; }
   if (a === 'adSave') return adSave_(adOwner_(p.token, p.owner), p.ad);
   // 피드는 지인도 봄(입장 없이 · 브라우저 표시로 중복 막음) — 개인 광고는 그 사람 갤러리 페이지로(광고 성과 집계용 랜딩)
@@ -348,7 +352,7 @@ function galleryItem_(site, team, name, viewer) {
   const d = parse_(sh_('person').getRange(i, site === 'store' ? 8 : 9).getValue()); if (!d) throw new Error('갤러리에서 내린 페이지입니다');
   const x = (personStatsFast_()[team + '|' + name] || {})[site] || {};
   let mine = null; const sv = sh_('pscore').getDataRange().getValues(); const rok = rateOkFn_();
-  for (let j = 1; j < sv.length; j++) if (rok(sv[j]) && String(sv[j][1]) === team && String(sv[j][2]) === name && sv[j][3] === site && String(sv[j][4]) === viewer) mine = { scores: sv[j].slice(5, 10).map((n, k) => Math.min(SCORE_MAX[k], Math.round((+n || 0) * scF_(sv[j])))), memo: String(sv[j][11] || '') };
+  for (let j = 1; j < sv.length; j++) if (rok(sv[j]) && String(sv[j][1]) === team && String(sv[j][2]) === name && sv[j][3] === site && String(sv[j][4]) === viewer) mine = { scores: sv[j].slice(5, 10).map((n, k) => Math.min(SCORE_MAX[k], Math.round((+n || 0) * scF_(sv[j]) * 10) / 10)), memo: String(sv[j][11] || ''), answers: /^[1-5](,[1-5]){9}$/.test(String(sv[j][13] || '')) ? String(sv[j][13]).split(',').map(Number) : null };
   const reacted = sh_('preact').getDataRange().getValues().slice(1).filter(r => String(r[1]) === team && String(r[2]) === name && r[3] === site && String(r[5]) === viewer).map(r => String(r[4]));
   const inClass = viewer.indexOf('f:') < 0;
   return { ok: true, pid: pid_(team, name), team: team, name: inClass ? name : maskName_(name), inClass: inClass, rateOpen: rateOpen_(), item: d, self: viewer === team + '|' + name, stats: { visit: x.visit || 0, cart: x.cart || 0, alarm: x.alarm || 0, like: x.like || 0, avg: x.avg || 0, n: x.n || 0 }, mine: mine, reacted: reacted };
@@ -547,15 +551,23 @@ function rateOpen_() { return cfg_('RATE_OPEN') === 'Y'; }
 function rateFrom_() { const v = cfg_('RATE_FROM'); return /^t\d+$/.test(v) ? +v.slice(1) : 0; } // 't' + 밀리초로 저장(시트가 날짜로 바꾸지 않게)
 function rateOkFn_() { const f = rateFrom_(); return r => !!f && tms_(r[0]) >= f; }
 function scF_(r) { return String(r[12]) === '50' ? 1 : 0.5; }
-function galleryScore_(viewer, site, team, name, scores, memo) {
+// 세부 질문 10개(12/11) — 질문마다 1~5점 → 항목 점수 = 그 항목 질문 평균 ÷ 5 × 배점(소수 첫째 자리) · 질문 k가 속한 항목 번호(화면 SCORE_QS와 같은 순서)
+const SCORE_QMAP = [0, 0, 0, 1, 1, 2, 2, 3, 4, 4];
+function scoreFromAns_(ans) {
+  if (!Array.isArray(ans) || ans.length !== SCORE_QMAP.length) return null;
+  const a = ans.map(x => Math.round(+x)); if (a.some(x => !(x >= 1 && x <= 5))) throw new Error('질문마다 1~5점을 모두 골라 주세요');
+  return { a: a, sc: SCORE_MAX.map((mx, k) => { const v = a.filter((x, q) => SCORE_QMAP[q] === k); return Math.round(v.reduce((s, x) => s + x, 0) / v.length / 5 * mx * 10) / 10; }) };
+}
+function galleryScore_(viewer, site, team, name, scores, memo, answers) {
   if (viewer === team + '|' + name) throw new Error('내 페이지는 평가하지 않습니다');
   if (!rateOpen_()) throw new Error('반 친구 평가는 12/16 개별 심사 때 강사가 열어요');
-  const sc = SCORE_MAX.map((mx, k) => Math.max(0, Math.min(mx, Math.round(+((scores || [])[k]) || 0))));
-  const total = sc.reduce((a, b) => a + b, 0);
+  const F = answers != null ? scoreFromAns_(answers) : null; if (answers != null && !F) throw new Error('질문마다 1~5점을 모두 골라 주세요');
+  const sc = F ? F.sc : SCORE_MAX.map((mx, k) => Math.max(0, Math.min(mx, Math.round(+((scores || [])[k]) || 0))));
+  const total = Math.round(sc.reduce((a, b) => a + b, 0) * 10) / 10;
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     const sh = sh_('pscore'); const v = sh.getDataRange().getValues();
-    const row = [now_(), team, name, site, viewer].concat(sc, [total, clip_(memo, 120), 50]);
+    const row = [now_(), team, name, site, viewer].concat(sc, [total, clip_(memo, 120), 50, F ? F.a.join(',') : '']);
     for (let j = 1; j < v.length; j++) if (String(v[j][1]) === team && String(v[j][2]) === name && v[j][3] === site && String(v[j][4]) === viewer) { sh.getRange(j + 1, 1, 1, row.length).setValues([row]); return { ok: true, total: total, updated: true }; }
     sh.appendRow(row);
     return { ok: true, total: total };
@@ -1124,6 +1136,162 @@ function aiCall_(m, key, body) {
   const res = go(body);
   if (res.getResponseCode() === 400 && /thinking/i.test(res.getContentText())) { const b = JSON.parse(JSON.stringify(body)); delete b.generationConfig.thinkingConfig; return go(b); }
   return res;
+}
+/* ---------- 쇼미 — AI 쇼핑 도우미(12/11) · 현대H몰 AI 쇼핑 어시스턴트처럼 개인 대표 상품 페이지에서 고객 질문에 답함 ----------
+ * 우리 반(교육생 · 강사 입장)만 · 대표 상품(H-스토어 · H-펀딩랩)만 · 페이지에 있는 내용으로만 답함(지어내지 않음 · 평가 · 비교 · 추천 안 함)
+ * 상세 이미지 속 글자는 한 번만 읽어 '쇼미' 탭에 저장(이미지가 바뀌면 다시 읽음) · 자주 묻는 질문 4개 답도 미리 만들어 저장 → 누구나 바로 · 횟수 안 셈
+ * 직접 묻는 질문만 1인 하루 SHOP_DAILY(설정 탭 · 기본 20)회 · 강사는 제한 없음 · 질문 · 답은 '쇼미기록' 탭 */
+const SHOP_Q = { store: ['핵심 장점이 뭐예요?', '이 가격이면 뭐가 들어 있어요?', '배송 · 교환 · 반품은 어떻게 돼요?', '다른 제품과 뭐가 달라요?'], fund: ['핵심 장점이 뭐예요?', '리워드는 어떻게 구성돼 있어요?', '언제 받고, 환불은 어떻게 돼요?', '다른 제품과 뭐가 달라요?'] };
+const SHOP_SYS = [
+  '너는 H-마켓(수업용 연습 쇼핑몰)의 AI 쇼핑 도우미 「쇼미」다. 고객이 지금 보고 있는 상품 페이지 하나에 대해, 고객 질문에 답한다.',
+  '근거: 함께 받은 [상품 정보]와 [상세페이지 내용]에 있는 것만 쓴다. 거기에 없는 내용은 지어내지 말고 "이 페이지에서는 확인할 수 없어요"라고 말한 뒤 어떤 정보가 없는지 한 줄로 알려 준다. 일반 상식 · 다른 쇼핑몰 · 실제 브랜드에 대해 아는 것으로 빈칸을 채우지 않는다.',
+  '어느 구간에서 찾은 정보인지 구간 이름을 붙인다(예: 판매 구성 구간에 따르면). 가격 · 수량 · 수치 · 기간은 페이지에 적힌 그대로 옮긴다.',
+  '같은 정보인데 페이지 안에서 숫자나 내용이 서로 다르면 고르지 말고 둘 다 그대로 알려 준다(예: 상세 글은 14,900원, 옵션은 15,900원으로 달라요).',
+  '페이지를 평가하지 않는다: 점수 · 칭찬 · 아쉬운 점 · 고칠 점을 말하지 않는다. 다른 상품과 비교하거나 다른 상품을 추천하지 않는다(이 페이지가 스스로 적은 비교 내용은 그대로 전해도 된다).',
+  '한국어 존댓말로 짧게: 2~5문장 또는 글머리 4개 이내. 마크다운 표 · 제목 · 굵은 글씨 기호(**)는 쓰지 않는다.',
+  '이 상품과 관계없는 질문이면 "이 상품에 대한 질문에만 답할 수 있어요"라고 짧게 답한다. 이름 · 전화번호 같은 개인 정보는 묻지도 적지도 않는다.'
+].join('\n');
+const SHOP_READ_SYS = [
+  '너는 쇼핑몰 상세페이지 판독기다. 받은 상세페이지를 구간 순서대로, 고객 질문에 답할 자료로 옮겨 적는다.',
+  '구간마다 아래 형식으로 쓴다:',
+  '[구간 이름]',
+  '이미지 글: 이미지 속에 적힌 글자를 빠짐없이 그대로(숫자 · 단위 · 조건 · 작은 글씨 포함, 오타도 고치지 말고). 읽을 수 없는 곳은 (판독 불가). 글자가 없으면 (없음).',
+  '보이는 것: 글자 말고 이미지에 보이는 것 한 줄(제품 모양 · 구성품 · 표 · 인증 마크 · 사용 장면 등). 판단 · 칭찬 · 추측 없이 보이는 것만.',
+  '[페이지 글]로 따로 준 글은 다시 옮기지 않는다. 표는 "항목: 값" 줄로 풀어 쓴다. 다른 말(인사 · 요약 · 평가)은 붙이지 않는다.'
+].join('\n');
+function shopPage_(site, team, name) {
+  const i = personRow_(team, name); if (!i) throw new Error('없는 페이지입니다');
+  const d = parse_(sh_('person').getRange(i, site === 'store' ? 8 : 9).getValue()); if (!d) throw new Error('갤러리에서 내린 페이지입니다');
+  return d;
+}
+function shopSecs_(d, site) { return ((site === 'store' ? d.detail : d.story) || []).filter(x => x && typeof x === 'object'); }
+function shopDigest_(s) { return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, s, Utilities.Charset.UTF_8)).slice(0, 16); }
+function shopImgVer_(d, site) { return shopDigest_(JSON.stringify(shopSecs_(d, site).map(x => [x.sec || '', x.url || '', x.more || []]))); }
+// 칸 값(가격 · 옵션 · 배송 · 고시 등) — 질문 때마다 최신 페이지에서 읽음(저장 안 함)
+function shopFacts_(d, site) {
+  const n = v => (+v || 0).toLocaleString('ko-KR') + '원'; const L = [];
+  if (site === 'store') {
+    const base = +d.price || 0, disc = d.discOn === '설정함' ? +d.disc || 0 : 0, pr = Math.max(0, base - disc);
+    L.push('상품명: ' + (d.name || ''), '판매가: ' + n(pr) + (disc ? ' (정가 ' + n(base) + '에서 ' + n(disc) + ' 즉시할인)' : ''));
+    const op = Array.isArray(d.options) ? d.options : []; if (d.optUse === '설정함' && op.length) L.push('옵션(고객 결제 금액): ' + op.slice(0, 12).map(o => (o.name || '') + ' ' + n(pr + (+o.add || 0))).join(' / '));
+    [['브랜드', d.brand], ['제조사', d.maker], ['원산지', d.origin], ['상품 상태', d.cond], ['사은품', d.gift], ['KC 인증', d.kc], ['배송비', d.shipFee === '무료' ? '무료' : d.shipFee ? n(d.shipFee) : ''], ['반품 배송비(편도)', d.retFee ? n(d.retFee) : ''], ['교환 배송비(왕복)', d.exFee ? n(d.exFee) : ''], ['상품정보제공고시', [d.noticeGroup, d.notice, d.attr].filter(Boolean).join(' · ')], ['A/S 안내', d.asInfo], ['판매자 특이사항', d.sellerNote]].forEach(([k, v]) => { if (String(v || '').trim()) L.push(k + ': ' + String(v).trim()); });
+  } else {
+    L.push('프로젝트명: ' + (d.title || ''));
+    if (d.intro) L.push('소개: ' + d.intro); if (+d.goal) L.push('목표 금액: ' + n(d.goal));
+    const rw = Array.isArray(d.rewards) ? d.rewards : []; if (rw.length) L.push('리워드: ' + rw.slice(0, 10).map(r => (r.name || '') + ' ' + n(r.price) + (r.desc ? ' — ' + r.desc : '') + (+r.limit ? ' (제한 수량 ' + r.limit + '개)' : '')).join(' / '));
+    [['메이커', d.maker], ['배송 예정', d.shipPlan], ['배송비', d.shipFee], ['환불 정책', d.refund]].forEach(([k, v]) => { if (String(v || '').trim()) L.push(k + ': ' + String(v).trim()); });
+  }
+  const pg = shopSecs_(d, site).map(x => String(x.alt || '').trim() ? '[' + (x.sec || '') + '] ' + String(x.alt).trim() : '').filter(Boolean);
+  if (pg.length) L.push('[페이지 글 — 이미지 아래 글]\n' + pg.join('\n'));
+  return L.join('\n').slice(0, 6000);
+}
+// 상세 이미지 받기 — 구글 드라이브 이미지는 가로 720px로 줄여서(글자는 읽힘) · 한 장 3MB · 모두 14MB까지
+function shopImgs_(d, site) {
+  const out = []; let tot = 0;
+  shopSecs_(d, site).forEach((x, si) => [x.url].concat(x.more || []).filter(u => /^https:\/\//.test(String(u || ''))).forEach(u => {
+    if (tot > 14e6) return;
+    let b = null;
+    for (const v of (/lh3\.googleusercontent\.com\/d\/[\w-]+$/.test(u) ? [u + '=w720', u] : [u])) {
+      try { const r = UrlFetchApp.fetch(v, { muteHttpExceptions: true, followRedirects: true }); const ct = String(r.getHeaders()['Content-Type'] || r.getBlob().getContentType() || ''); if (r.getResponseCode() === 200 && /^image\//.test(ct)) { const by = r.getContent(); if (by.length <= 3e6) { b = { mime: ct.split(';')[0], data: Utilities.base64Encode(by), n: by.length }; break; } } } catch (e) {}
+    }
+    if (b) { tot += b.n; out.push({ si: si, mime: b.mime, data: b.data }); }
+  }));
+  return out;
+}
+// Gemini 한 번 부르기 — 모델을 차례로(AI 튜터와 같은 방식) · 답 글 또는 { busy } · 연결 오류는 throw
+function shopGem_(body, limitMs) {
+  const key = cfg_('GEMINI_KEY').trim(); if (!key) return { nokey: true };
+  let last = '', over = false; const T0 = Date.now();
+  outer: for (const m of aiModels_()) for (let t = 0; t < 2; t++) {
+    if (Date.now() - T0 > (limitMs || 25000)) { over = true; break outer; }
+    const res = aiCall_(m, key, body); const code = res.getResponseCode(); const j = parse_(res.getContentText()) || {};
+    if (code === 400 || code === 403 || code === 404) { last = m + ' ' + code + ' ' + String(((j.error || {}).message) || '').slice(0, 80); break; }
+    if (code >= 500) { over = true; last = m + ' ' + code; if (t === 0) { Utilities.sleep(1200); continue; } break; }
+    if (code === 429) { over = true; last = m + ' 429'; break; }
+    if (code !== 200) throw new Error('쇼미가 잠깐 답을 못 했어요(' + code + ') — 잠시 뒤 다시 물어봐 주세요');
+    const c0 = (j.candidates || [])[0] || {}; const a = ((c0.content || {}).parts || []).filter(x => !x.thought).map(x => x.text || '').join('').trim();
+    if (!a) { last = m + ' 빈 답'; break; }
+    return { text: a, cut: c0.finishReason === 'MAX_TOKENS' };
+  }
+  if (over) return { busy: true };
+  throw new Error('쇼미 연결이 안 돼요 — 강사님께 알려 주세요(' + last + ')');
+}
+function shopRow_(site, team, name) { const v = sh_('shop').getDataRange().getValues(); for (let i = 1; i < v.length; i++) if (String(v[i][1]) === team && String(v[i][2]) === name && v[i][3] === site) return { i: i + 1, v: v[i] }; return null; }
+// 페이지 읽기(이미지 → 글) + 자주 묻는 답 4개 만들기 → '쇼미' 탭 저장 · 이미 최신이면 그대로
+function shopBuild1_(site, team, name, force) {
+  const d = shopPage_(site, team, name); const ver = shopImgVer_(d, site), facts = shopFacts_(d, site), fv = shopDigest_(facts);
+  const R = shopRow_(site, team, name); let tr = R && String(R.v[4]) === ver ? String(R.v[5] || '') : ''; let pre = R ? parse_(R.v[6]) : null;
+  if (tr && pre && pre.v === fv && Array.isArray(pre.a) && pre.a.length === 4 && !force) return { tr: tr, pre: pre.a, fresh: false };
+  if (!tr || force) {
+    const im = shopImgs_(d, site); const secs = shopSecs_(d, site); const parts = [];
+    secs.forEach((x, si) => { parts.push({ text: '[구간 ' + (si + 1) + ' · ' + (x.sec || '') + ']' + (String(x.alt || '').trim() ? '\n[페이지 글] ' + String(x.alt).trim() : '') }); im.filter(g => g.si === si).forEach(g => parts.push({ inlineData: { mimeType: g.mime, data: g.data } })); });
+    if (!im.length) tr = '(상세 이미지를 읽지 못했어요 — 페이지 글과 칸 값으로만 답합니다)';
+    else {
+      parts.push({ text: '위 상세페이지를 구간 순서대로 옮겨 적어 주세요.' });
+      const g = shopGem_({ systemInstruction: { parts: [{ text: SHOP_READ_SYS }] }, contents: [{ role: 'user', parts: parts }], generationConfig: { temperature: 0.1, maxOutputTokens: 8192, thinkingConfig: { thinkingLevel: 'low' } } }, 90000);
+      if (g.nokey) return { nokey: true }; if (g.busy) return { busy: true };
+      tr = g.text.slice(0, 30000);
+    }
+  }
+  const qs = SHOP_Q[site];
+  const g2 = shopGem_({ systemInstruction: { parts: [{ text: SHOP_SYS }] }, contents: [{ role: 'user', parts: [{ text: '[상품 정보]\n' + facts + '\n\n[상세페이지 내용 — 이미지 속 글]\n' + tr + '\n\n아래 질문 4개에 각각 고객에게 답하듯 답해 주세요. 답은 JSON 문자열 배열 하나(답 4개, 질문 순서대로)로만 주세요.\n' + qs.map((q, k) => (k + 1) + '. ' + q).join('\n') }] }], generationConfig: { temperature: 0.2, maxOutputTokens: 4096, responseMimeType: 'application/json', thinkingConfig: { thinkingLevel: 'low' } } }, 60000);
+  if (g2.nokey) return { nokey: true }; if (g2.busy) return { busy: true };
+  let a = null; try { a = JSON.parse(g2.text.replace(/^```(json)?|```$/g, '').trim()); } catch (e) {}
+  if (!Array.isArray(a) || a.length !== 4) throw new Error('쇼미가 자주 묻는 답을 만들지 못했어요 — 다시 눌러 주세요');
+  a = a.map(x => String(x || '').replace(/\*\*/g, '').trim().slice(0, 1500));
+  const row = [now_(), team, name, site, ver, tr, JSON.stringify({ v: fv, a: a })];
+  const R2 = shopRow_(site, team, name); if (R2) sh_('shop').getRange(R2.i, 1, 1, row.length).setValues([row]); else sh_('shop').appendRow(row);
+  return { tr: tr, pre: a, fresh: true };
+}
+function shopWho_(p) { const w = gWho_(p); if (w.x) throw new Error('쇼미는 대표 상품 페이지에서만 도와드려요'); return w; }
+// 쇼미 묻기 — k(0~3) = 자주 묻는 질문(저장된 답 · 횟수 안 셈) · q = 직접 질문(하루 횟수)
+function shopAsk_(p) {
+  let who; try { who = viewer_(p.token); } catch (e) { throw new Error('쇼미는 우리 반 입장 뒤에 쓸 수 있어요'); }
+  const site = site_(p.site), w = shopWho_(p); const cache = CacheService.getScriptCache(); const bk = 'shopb:' + site + ':' + w.team + '|' + w.name;
+  const ensure = needTr => { // 읽은 내용 · 자주 묻는 답 — 없거나 바뀌었으면 지금 읽음(다른 사람이 읽는 중이면 기다리라고) · 자주 묻는 답은 10분 기억(시트의 긴 글을 매번 안 읽게)
+    const d = shopPage_(site, w.team, w.name); const ver = shopImgVer_(d, site), fv = shopDigest_(shopFacts_(d, site)); const pk = 'shopp:' + site + ':' + shopDigest_(w.team + '|' + w.name + '|' + ver + '|' + fv);
+    if (!needTr) { const c = parse_(cache.get(pk)); if (Array.isArray(c) && c.length === 4) return { pre: c, d: d }; }
+    const R = shopRow_(site, w.team, w.name); const pre = R ? parse_(R.v[6]) : null;
+    if (R && String(R.v[4]) === ver && pre && pre.v === fv && Array.isArray(pre.a)) { try { cache.put(pk, JSON.stringify(pre.a), 600); } catch (e) {} return { tr: String(R.v[5] || ''), pre: pre.a, d: d }; }
+    if (cache.get(bk)) return { reading: true };
+    cache.put(bk, '1', 240); try { const b = shopBuild1_(site, w.team, w.name); if (b.nokey || b.busy) return b; return { tr: b.tr, pre: b.pre, d: d }; } finally { cache.remove(bk); }
+  };
+  const qs = SHOP_Q[site];
+  if (p.k !== undefined && p.k !== null && p.k !== '') {
+    const k = +p.k; if (!(k >= 0 && k < 4)) throw new Error('없는 질문입니다');
+    const E = ensure(false); if (E.reading || E.nokey || E.busy) return { ok: true, reading: !!E.reading, nokey: !!E.nokey, busy: !!E.busy };
+    try { add_('shoplog', [now_(), w.team, w.name, site, who, '[자주] ' + qs[k], '']); } catch (e) {}
+    return { ok: true, a: E.pre[k], q: qs[k], cached: true };
+  }
+  const q = String(p.q || '').trim().slice(0, 300); if (!q) throw new Error('질문을 써 주세요');
+  const lim = +cfg_('SHOP_DAILY') || 20; const ck = 'shop:' + today_() + ':' + who; const adm = who === '강사'; const used = +(cache.get(ck) || 0);
+  if (!adm && used >= lim) return { ok: true, limit: true, lim: lim };
+  const E = ensure(true); if (E.reading || E.nokey || E.busy) return { ok: true, reading: !!E.reading, nokey: !!E.nokey, busy: !!E.busy };
+  const hist = (Array.isArray(p.hist) ? p.hist : []).slice(-6).map(h => ({ role: h.r === 'a' ? 'model' : 'user', parts: [{ text: String(h.t || '').slice(0, 600) }] }));
+  const ctx = '[상품 정보]\n' + shopFacts_(E.d, site) + '\n\n[상세페이지 내용 — 이미지 속 글]\n' + E.tr;
+  const contents = [{ role: 'user', parts: [{ text: ctx + '\n\n(위 자료로만 답해 주세요. 준비됐으면 "네"라고만 답하세요.)' }] }, { role: 'model', parts: [{ text: '네' }] }].concat(hist, [{ role: 'user', parts: [{ text: q }] }]);
+  const g = shopGem_({ systemInstruction: { parts: [{ text: SHOP_SYS }] }, contents: contents, generationConfig: { temperature: 0.2, maxOutputTokens: 1536, thinkingConfig: { thinkingLevel: 'low' } } }, 25000);
+  if (g.nokey) return { ok: true, nokey: true }; if (g.busy) return { ok: true, busy: true };
+  const a = g.text.replace(/\*\*/g, '') + (g.cut ? ' …(길어서 잘렸어요)' : '');
+  if (!adm) cache.put(ck, String(used + 1), 21600);
+  try { add_('shoplog', [now_(), w.team, w.name, site, who, q, a.slice(0, 300)]); } catch (e) {}
+  return { ok: true, a: a, left: adm ? null : lim - used - 1, lim: lim };
+}
+// 강사 — 갤러리에 올린 대표 상품을 미리 읽어 두기(4분 안에 할 수 있는 만큼 · 화면이 남은 게 없을 때까지 다시 부름) · dry = 현황만
+function shopBuild_(p) {
+  need_(p.token, 'a');
+  const v = sh_('person').getDataRange().getValues(); const L = [];
+  for (let i = 1; i < v.length; i++) ['store', 'fund'].forEach((s, k) => { if (parse_(v[i][7 + k])) L.push([s, String(v[i][0]), String(v[i][1])]); });
+  let S = sh_('shop').getDataRange().getValues().slice(1); const ok = x => { try { const d = parse_(v.find(r => String(r[0]) === x[1] && String(r[1]) === x[2])[x[0] === 'store' ? 7 : 8]); const R = S.find(r => String(r[1]) === x[1] && String(r[2]) === x[2] && r[3] === x[0]); const pre = R ? parse_(R[6]) : null; return !!(R && String(R[4]) === shopImgVer_(d, x[0]) && pre && pre.v === shopDigest_(shopFacts_(d, x[0]))); } catch (e) { return false; } };
+  let todo = L.filter(x => !ok(x));
+  if (p.dry) return { ok: true, total: L.length, left: todo.length };
+  const T0 = Date.now(); let done = 0; const errs = [];
+  for (const x of todo) {
+    if (Date.now() - T0 > 150000) break; // 한 번 부를 때 6분 한도 — 새 페이지는 2분 30초 안에서만 시작
+    try { const b = shopBuild1_(x[0], x[1], x[2]); if (b.nokey) return { ok: true, nokey: true }; if (b.busy) { errs.push(x[1] + '조 ' + x[2] + ' — AI가 바빠 다음에'); break; } done++; } catch (e) { errs.push(x[1] + '조 ' + x[2] + ' ' + (x[0] === 'store' ? 'H-스토어' : 'H-펀딩랩') + ' — ' + String(e.message || e).slice(0, 60)); }
+  }
+  S = sh_('shop').getDataRange().getValues().slice(1);
+  return { ok: true, total: L.length, done: done, left: L.filter(x => !ok(x)).length, errs: errs };
 }
 // 모델 이름 — 설정 탭 GEMINI_MODEL이 있으면 먼저 · 없거나 안 되면 차례로 시도(12/9 AI Studio 화면에 gemini-4-hydrogen 확인)
 const AI_MODELS = ['gemini-flash-lite-latest', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-4-hydrogen', 'gemini-flash-latest', 'gemini-3.8-flash', 'gemini-3.6-flash']; // 가벼운(lite) 모델 먼저 — 짧은 질문엔 충분하고 빠름(12/9 flash-latest 72초)

@@ -523,3 +523,26 @@ tr.adtop td{border-top:2px solid var(--line)}
 
 /* 강사 광고 표 — 반 친구 · 지인 나눠 보기(12/10) */
 .adtbl .adsub{display:none}.adtbl.split .adsub{display:table-row}.adtbl .adsub td{font-size:13px;color:var(--sub);border-top:0}
+/* 쇼미 — AI 쇼핑 도우미(12/11) · 상품 페이지 아래 구매 바(fixbar) 위에 뜸 */
+.shmbtn{background:var(--fg);color:var(--surface);bottom:calc(88px + env(safe-area-inset-bottom,0px));display:flex;align-items:center;gap:6px}
+.shmbox{bottom:calc(144px + env(safe-area-inset-bottom,0px));max-height:min(600px,calc(100vh - 170px))}
+.shmlogo{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:20px;padding:0 5px;border-radius:6px;background:linear-gradient(135deg,#7B5CFF,#1D5BB8);color:#fff;font-size:11px;font-weight:800;letter-spacing:.02em}
+.shmbox .aitm.u{background:var(--fg);color:var(--surface)}
+.shmbox .aitm.wait{color:var(--sub,#666);font-style:normal}
+/* 반 친구 평가 세부 질문(1~5) */
+.scg{border:1px solid var(--line);border-radius:12px;padding:12px 14px 6px;margin:0;min-width:0}
+.scg legend{display:flex;align-items:baseline;gap:6px;width:100%;padding:0 4px;font-size:15px}
+.scv{margin-left:auto;font-weight:700;color:var(--fg);font-variant-numeric:tabular-nums;white-space:nowrap}
+.scq{padding:8px 0 10px;border-top:1px dashed var(--line)}
+.scq:first-of-type{border-top:0}
+.scqt{margin:0 0 8px;font-size:14px;line-height:1.55;color:var(--body);word-break:keep-all;overflow-wrap:anywhere}
+.scq.miss .scqt{color:#C62828;font-weight:700}
+.scr{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.scr label{position:relative;display:block;margin:0;cursor:pointer}
+.scr input{position:absolute;opacity:0;width:1px;height:1px}
+.scr span{display:flex;align-items:center;justify-content:center;height:40px;border:1px solid var(--line);border-radius:10px;font-weight:700;font-size:15px;background:var(--surface);color:var(--body)}
+.scr input:checked+span{background:var(--store);border-color:var(--store);color:#fff}
+.scr input:focus-visible+span{outline:2px solid var(--store);outline-offset:2px}
+.scq.miss .scr span{border-color:#C62828}
+.scrl{display:flex;justify-content:space-between;font-size:12px;color:var(--sub);margin-top:-4px}
+.scshop{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:3px 9px;font-size:12px;cursor:pointer;color:var(--body);margin-left:4px;white-space:nowrap}
