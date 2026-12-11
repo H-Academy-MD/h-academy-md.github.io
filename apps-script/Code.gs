@@ -34,6 +34,7 @@ const SHEETS = {
   pscore: ['개인평가', ['시각', '조', '이름', '사이트', '평가자', '상품 이해도 · USP(25)', '기획력 · 흐름(10)', '콘텐츠 · 메시지(5)', '가독성(5)', '구매전환 · 완성도(5)', '합계(50)', '한 줄 의견', '배점', '세부 응답(1~5)']],
   shop: ['쇼미', ['갱신 시각', '조', '이름', '사이트', '이미지 버전', '페이지 읽은 내용', '자주 묻는 답(JSON)']],
   shoplog: ['쇼미기록', ['시각', '조', '이름', '사이트', '묻는 사람', '질문', '답']],
+  hmoney: ['H머니', ['시각', '산 사람', '조', '이름', '상품명', '가격', '종류', '이유', '취소 시각']],
 };
 
 /* ---------- 처음 한 번 실행 ---------- */
@@ -141,6 +142,10 @@ function route_(p) {
   if (a === 'aiCheck') return aiCheck_(p);
   if (a === 'shopAsk') return shopAsk_(p); // 쇼미(AI 쇼핑 도우미 · 12/11)
   if (a === 'shopBuild') return shopBuild_(p);
+  if (a === 'hmAct') return hmAct_(p); // H-머니 구매 체험(12/11)
+  if (a === 'hmMine') { const w = hmPersonViewer_(p.token); return { ok: true, open: rateOpen_() && !hmClosed_(), closed: hmClosed_(), mine: hmMine_(w) }; }
+  if (a === 'hmResult') return hmResult_(p);
+  if (a === 'hmClose') { need_(p.token, 'a'); const on = p.on === 'Y'; setCfg_('HM_CLOSED', on ? 'Y' : ''); add_('log', [now_(), on ? 'H-머니 마감' : 'H-머니 다시 열기', '', '']); return { ok: true, closed: on }; }
   if (a === 'adMine') { const ow = adOwner_(p.token, p.owner); return { ok: true, ads: adMine_(ow), brought: adBrought_(ow), owner: ow, budget: adBudget_(ow), today: today_() }; }
   if (a === 'adSave') return adSave_(adOwner_(p.token, p.owner), p.ad);
   // 피드는 지인도 봄(입장 없이 · 브라우저 표시로 중복 막음) — 개인 광고는 그 사람 갤러리 페이지로(광고 성과 집계용 랜딩)
@@ -157,7 +162,7 @@ function route_(p) {
   if (a === 'rankClass') { viewer_(p.token); return rankClass_(p.token); } // 12/8~ 정량 순위(교육생 화면 · 반 안에서만) — 정량 지표 순위만, 발표 평가 점수는 빼고
   // 강사 (강사 비밀번호)
   if (a === 'adminLogin') return login_(p.pw, 'ADMIN_PW', 'a');
-  if (a === 'adminList') { need_(p.token, 'a'); return { ok: true, rows: adminRows_(), stats: stats_(), persons: personsAll_(), ads: adAll_(), rateOpen: rateOpen_(), rateFrom: rateFrom_() ? Utilities.formatDate(new Date(rateFrom_()), 'Asia/Seoul', 'MM/dd HH:mm') : '' }; }
+  if (a === 'adminList') { need_(p.token, 'a'); return { ok: true, rows: adminRows_(), stats: stats_(), persons: personsAll_(), ads: adAll_(), rateOpen: rateOpen_(), hmClosed: hmClosed_(), rateFrom: rateFrom_() ? Utilities.formatDate(new Date(rateFrom_()), 'Asia/Seoul', 'MM/dd HH:mm') : '' }; }
   if (a === 'adminSet') { need_(p.token, 'a'); return adminSet_(ts_(p.team, p.site), site_(p.site), p.status, p.note); }
   if (a === 'ping') return { ok: true, time: now_() };
   throw new Error('알 수 없는 요청');
@@ -355,7 +360,8 @@ function galleryItem_(site, team, name, viewer) {
   for (let j = 1; j < sv.length; j++) if (rok(sv[j]) && String(sv[j][1]) === team && String(sv[j][2]) === name && sv[j][3] === site && String(sv[j][4]) === viewer) mine = { scores: sv[j].slice(5, 10).map((n, k) => Math.min(SCORE_MAX[k], Math.round((+n || 0) * scF_(sv[j]) * 10) / 10)), memo: String(sv[j][11] || ''), answers: /^[1-5](,[1-5]){9}$/.test(String(sv[j][13] || '')) ? String(sv[j][13]).split(',').map(Number) : null };
   const reacted = sh_('preact').getDataRange().getValues().slice(1).filter(r => String(r[1]) === team && String(r[2]) === name && r[3] === site && String(r[5]) === viewer).map(r => String(r[4]));
   const inClass = viewer.indexOf('f:') < 0;
-  return { ok: true, pid: pid_(team, name), team: team, name: inClass ? name : maskName_(name), inClass: inClass, rateOpen: rateOpen_(), item: d, self: viewer === team + '|' + name, stats: { visit: x.visit || 0, cart: x.cart || 0, alarm: x.alarm || 0, like: x.like || 0, avg: x.avg || 0, n: x.n || 0 }, mine: mine, reacted: reacted };
+  let hm = null; if (site === 'store' && inClass && viewer !== team + '|' + name) { try { hm = hmState_(viewer, team, name, d); } catch (e) {} }
+  return { ok: true, pid: pid_(team, name), team: team, name: inClass ? name : maskName_(name), inClass: inClass, rateOpen: rateOpen_(), hm: hm, item: d, self: viewer === team + '|' + name, stats: { visit: x.visit || 0, cart: x.cart || 0, alarm: x.alarm || 0, like: x.like || 0, avg: x.avg || 0, n: x.n || 0 }, mine: mine, reacted: reacted };
 }
 function exItem_(team, name, x, viewer) {
   const r = exRow_(team, name, +x.slice(1)); const d = r ? parse_(r.v[4]) : null; if (!d) throw new Error('갤러리에서 내린 페이지입니다');
@@ -1140,6 +1146,68 @@ function aiCall_(m, key, body) {
   const res = go(body);
   if (res.getResponseCode() === 400 && /thinking/i.test(res.getContentText())) { const b = JSON.parse(JSON.stringify(body)); delete b.generationConfig.thinkingConfig; return go(b); }
   return res;
+}
+/* ---------- H-머니 구매 체험(12/11 사용자 확정 · 12/16 개별 심사와 함께) ----------
+ * 1인 15만 H-머니(설정 탭 HM_BUDGET) · 개인 대표 상품(H-스토어)만 · 상품당 1개 · 내 상품은 못 삼 · 구매 이유 한 줄(10자 이상) 필수
+ * 예산(15만)을 넘는 상품은 '갖고 싶어요'만 — 1인 1개(다른 상품에 누르면 앞의 것은 취소) · 안 눌러도 됨
+ * 강사가 반 친구 평가를 열면 함께 열림 · 강사가 마감하면 더 못 바꾸고 결과(구매자 수 · 갖고 싶어요 · 이유 — 이름 없이) 공개
+ * 실제 결제 · 추정 매출 · 정량 점수와 무관 · 기록은 'H머니' 탭(취소는 지우지 않고 취소 시각만 적음) */
+const HM_BUDGET_DEF = 150000;
+function hmBudget_() { return +cfg_('HM_BUDGET') || HM_BUDGET_DEF; }
+function hmClosed_() { return cfg_('HM_CLOSED') === 'Y'; }
+function hmPrice_(d) { return d ? Math.max(0, (+d.price || 0) - (d.discOn === '설정함' ? +d.disc || 0 : 0)) : 0; }
+function hmRows_() { return sh_('hmoney').getDataRange().getValues().slice(1).map((r, i) => ({ i: i + 2, at: r[0], who: String(r[1]), team: String(r[2]), name: String(r[3]), title: String(r[4]), price: +r[5] || 0, kind: String(r[6]), why: String(r[7] || ''), off: String(r[8] || '') !== '' })); }
+function hmMine_(who, rows) {
+  const R = (rows || hmRows_()).filter(x => !x.off && x.who === who); const B = R.filter(x => x.kind === 'buy'); const used = B.reduce((a, x) => a + x.price, 0); const w = R.find(x => x.kind === 'wish');
+  const it = x => ({ pid: pid_(x.team, x.name), team: x.team, name: x.name, title: x.title, price: x.price, why: x.why });
+  return { budget: hmBudget_(), used: used, left: hmBudget_() - used, buys: B.map(it), wish: w ? it(w) : null };
+}
+// 상품 페이지에 보낼 H-머니 상태 — 교육생(개인 입장) · H-스토어 대표 상품만
+function hmState_(viewer, team, name, d) {
+  if (viewer.indexOf('|') < 0) return null;
+  const m = hmMine_(viewer); const price = hmPrice_(d); const pid = pid_(team, name);
+  const b = m.buys.find(x => x.pid === pid); const own = m.wish && m.wish.pid === pid;
+  return { open: rateOpen_() && !hmClosed_(), closed: hmClosed_(), budget: m.budget, left: m.left, price: price, over: price > m.budget, buy: b ? { why: b.why } : null, wish: own ? { why: m.wish.why } : null, wishOther: m.wish && !own ? m.wish.title : '' };
+}
+function hmPersonViewer_(token) { let who; try { who = viewer_(token); } catch (e) { throw new Error('H-머니는 나로 입장(조 · 이름 · 본인 번호)한 뒤에 쓸 수 있어요'); } if (who.indexOf('|') < 0) throw new Error('H-머니는 나로 입장(조 · 이름 · 본인 번호)한 뒤에 쓸 수 있어요'); return who; }
+function hmAct_(p) {
+  const who = hmPersonViewer_(p.token); const kind = String(p.kind || '');
+  if (['buy', 'wish', 'cancel'].indexOf(kind) < 0) throw new Error('알 수 없는 요청');
+  if (hmClosed_()) throw new Error('H-머니 구매가 마감됐어요');
+  if (!rateOpen_()) throw new Error('H-머니는 12/16 개별 심사 때 반 친구 평가와 함께 열려요');
+  const w = gWho_(p); if (w.x) throw new Error('H-머니는 개인 대표 상품에서만 쓸 수 있어요');
+  if (who === w.team + '|' + w.name) throw new Error('내 상품은 살 수 없어요');
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const rows = hmRows_(); const mine = rows.filter(x => !x.off && x.who === who); const here = mine.filter(x => x.team === w.team && x.name === w.name);
+    if (kind === 'cancel') { const k2 = p.what === 'wish' ? 'wish' : 'buy'; const t = here.filter(x => x.kind === k2); if (!t.length) return { ok: true, mine: hmMine_(who) }; t.forEach(x => sh_('hmoney').getRange(x.i, 9).setValue(now_())); return { ok: true, mine: hmMine_(who) }; }
+    const d = shopPage_('store', w.team, w.name); const price = hmPrice_(d); const budget = hmBudget_(); if (!price) throw new Error('가격이 없는 상품이에요');
+    const why = String(p.why || '').replace(/\s+/g, ' ').trim().slice(0, 100); if (why.length < 10) throw new Error('이유를 10자 이상 써 주세요');
+    const title = String(d.name || '').slice(0, 80); let switched = '';
+    if (kind === 'buy') {
+      if (price > budget) throw new Error('예산(' + budget.toLocaleString('ko-KR') + ' H-머니)을 넘는 상품이에요 — 갖고 싶어요만 누를 수 있어요');
+      if (here.some(x => x.kind === 'buy')) throw new Error('이미 산 상품이에요(상품당 1개)');
+      const used = mine.filter(x => x.kind === 'buy').reduce((a, x) => a + x.price, 0);
+      if (used + price > budget) throw new Error('남은 H-머니(' + (budget - used).toLocaleString('ko-KR') + ')가 모자라요 — 다른 상품 구매를 취소하면 살 수 있어요');
+    } else {
+      if (price <= budget) throw new Error('갖고 싶어요는 예산(' + budget.toLocaleString('ko-KR') + ' H-머니)을 넘는 상품에만 있어요');
+      if (here.some(x => x.kind === 'wish')) throw new Error('이미 갖고 싶어요를 눌렀어요');
+      mine.filter(x => x.kind === 'wish').forEach(x => { switched = x.title; sh_('hmoney').getRange(x.i, 9).setValue(now_()); }); // 1인 1개 — 앞의 것은 취소
+    }
+    sh_('hmoney').appendRow([now_(), who, w.team, w.name, title, price, kind, why, '']);
+    return { ok: true, switched: switched, mine: hmMine_(who) };
+  } finally { lock.releaseLock(); }
+}
+// 결과 — 마감 뒤 교육생 · 강사(마감 전에도) · 상품별 구매자 수 · 갖고 싶어요 수 · 이유(이름 없이)
+function hmResult_(p) {
+  let who; try { who = viewer_(p.token); } catch (e) { throw new Error('반 안에서만 볼 수 있어요 — 입장해 주세요'); }
+  const adm = who === '강사'; if (!hmClosed_() && !adm) return { ok: true, closed: false };
+  const rows = hmRows_().filter(x => !x.off); const P = {};
+  sh_('person').getDataRange().getValues().slice(1).forEach(v => { const d = parse_(v[7]); if (d) P[String(v[0]) + '|' + String(v[1])] = { pid: pid_(String(v[0]), String(v[1])), team: String(v[0]), name: String(v[1]), title: String(d.name || ''), price: hmPrice_(d), buy: 0, wish: 0, why: [] }; });
+  rows.forEach(x => { const o = P[x.team + '|' + x.name]; if (!o) return; o[x.kind === 'wish' ? 'wish' : 'buy']++; o.why.push({ k: x.kind, t: x.why }); });
+  const L = Object.keys(P).map(k => P[k]).sort((a, b) => b.buy - a.buy || b.wish - a.wish || a.price - b.price);
+  const people = {}; rows.forEach(x => { people[x.who] = 1; });
+  return { ok: true, closed: hmClosed_(), budget: hmBudget_(), people: Object.keys(people).length, buys: rows.filter(x => x.kind === 'buy').length, wishes: rows.filter(x => x.kind === 'wish').length, items: L, log: adm ? hmRows_().map(x => [String(x.at instanceof Date ? Utilities.formatDate(x.at, 'Asia/Seoul', 'yyyy-MM-dd HH:mm:ss') : x.at), x.who, x.team, x.name, x.title, x.price, x.kind === 'wish' ? '갖고 싶어요' : '구매', x.why, x.off ? '취소' : '']) : null };
 }
 /* ---------- 쇼미 — AI 쇼핑 도우미(12/11) · 현대H몰 AI 쇼핑 어시스턴트처럼 개인 대표 상품 페이지에서 고객 질문에 답함 ----------
  * 우리 반(교육생 · 강사 입장)만 · 대표 상품(H-스토어 · H-펀딩랩)만 · 페이지에 있는 내용으로만 답함(지어내지 않음 · 평가 · 비교 · 추천 안 함)
