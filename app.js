@@ -7,6 +7,8 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const won = n => (+n || 0).toLocaleString('ko-KR') + '원';
+const FAIRNOTE = '<p class="cap fairnote">※ 같은 기기에서 새 창 · 시크릿 창을 반복한 접속은 자동으로 걸러져 집계에서 빠집니다.</p>'; // 12/12 사용자 — 경고 문구(억제)
+
 const num = s => +String(s ?? '').replace(/[^0-9.-]/g, '') || 0;
 const safeUrl = u => (/^(https:\/\/|img\/)/.test(String(u || '')) ? String(u) : '');
 const ss = { get: k => { try { return JSON.parse(sessionStorage.getItem(k)); } catch (e) { return null; } }, set: (k, v) => { try { sessionStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
@@ -451,7 +453,7 @@ async function vItem(site, team) {
     logVisit(team, site);
     const draw = () => {
       view.innerHTML = (site === 'store' ? storeDetail(item, team) : fundDetail(item, team)) + (site === 'fund' && ftab !== 'story' ? '' : relBlock(item.rel))
-        + (team === 'ex' ? '' : `<div class="sec qnaBox" id="qna"></div>` + cheerBox(site, '예비 MD ' + team + '조가 함께 기획한 ' + (site === 'store' ? '상품이에요.' : '프로젝트예요.')))
+        + (team === 'ex' ? '' : `<div class="sec qnaBox" id="qna"></div>` + FAIRNOTE + cheerBox(site, '예비 MD ' + team + '조가 함께 기획한 ' + (site === 'store' ? '상품이에요.' : '프로젝트예요.')))
         + `<div class="fixbar" id="fixbar" aria-hidden="true"><div class="wrap">${site === 'store' ? storeBtns(item) : fundBtns(team, item)}</div></div>`;
       bindItem(site, team, item, draw);
       watchFix(); if (team !== 'ex') qnaMount({ team, site });
@@ -631,7 +633,7 @@ function vMy() {
 async function vPractice() {
   if (!auth.p) return loginPage();
   const me = JSON.parse(ss.get('me') || '{}');
-  view.innerHTML = `${mgrBar()}<div class="lhead"><div><h1 style="font-size:22px">개인 연습 — ${esc(me.name || '')}</h1><div class="meta">${esc(me.team || '')}조 · 각자 고른 상품으로 1인 1페이지 · 갤러리에 올리면 H-마켓 '개인 상품' 칸에 공개(조별 상품과 따로)</div></div><button class="btn btn-line sm" id="lo" style="width:auto">나가기</button></div><div id="pg"><p class="meta">불러오는 중…</p></div>`;
+  view.innerHTML = `${mgrBar()}<div class="lhead"><div><h1 style="font-size:22px">개인 연습 — ${esc(me.name || '')}</h1><div class="meta">${esc(me.team || '')}조 · 각자 고른 상품으로 1인 1페이지 · 갤러리에 올리면 H-마켓 '개인 상품' 칸에 공개(조별 상품과 따로)</div></div><button class="btn btn-line sm" id="lo" style="width:auto">나가기</button></div><div class="hint" style="margin-bottom:12px">⚠ <b>같은 기기에서 새 창 · 시크릿 창을 반복한 접속은 자동으로 걸러져 집계에서 빠집니다</b> — 숫자는 지인 링크 · 광고로 데려온 진짜 고객이 만들어요</div><div id="pg"><p class="meta">불러오는 중…</p></div>`;
   $('#lo').onclick = () => { logout(['p']); go('#/manage'); };
   let st, pid;
   try { ({ stats: st, pid } = await api('meStats', { token: auth.p })); } catch (e) { if (/입장/.test(e.message)) { logout(['p']); return loginPage(); } $('#pg').innerHTML = errBox(e); return; }
@@ -754,7 +756,7 @@ async function vGalItem(site, a, b) {
       view.innerHTML = bar + `<div class="pbanner"><span class="pill p-me">🌱 개인 실습</span><a href="#/gallery/${site}">← 개인 ${st ? '상품' : '프로젝트'} 목록</a><div class="pb1"><b>${esc(team)}조 ${esc(name)}</b>님이 혼자 기획한 ${r.extra ? '추가 상품이에요' : '1인 1페이지예요'} ✨</div><div class="pb2">마음에 들면 ${st ? '🛒 장바구니로' : '🔔 알림 신청으로'} 응원해 주세요! · 조별 ${st ? '상품과' : '프로젝트와'} 별개 · 실제 판매 없음</div></div>`
         + (st ? storeDetail(item, team, false, true) : fundDetail(item, team))
         + (!st && ftab !== 'story' ? '' : relBlock(item.rel))
-        + `<div class="sec qnaBox" id="qna"></div>${hmBox(r)}<div class="sec">${scoreBox()}</div>`
+        + `<div class="sec qnaBox" id="qna"></div>${FAIRNOTE}${hmBox(r)}<div class="sec">${scoreBox()}</div>`
         + `<div class="fixbar" id="fixbar" aria-hidden="true"><div class="wrap">${st ? storeBtns(item) : fundBtns(team, item)}</div></div>`;
       bindItem(site, team, item, draw); watchFix(); qnaMount({ pid, site });
       if (r.inClass && !r.extra && viewTok() && (r.rateOpen || auth.a)) shopMount(site, pid, `${team}조 ${name}`); hmBind(r, pid, draw); // 12/16 반 친구 평가를 열 때 함께 보임(그 전에는 강사만)
@@ -790,7 +792,7 @@ async function vManage() {
     const { mine } = await api('mine', { token: tokT(), team: tm });
     const s = mine.stats || {}; const pc = (a, b) => b ? (a / b * 100).toFixed(1) + '%' : '—';
     const base = location.origin + location.pathname;
-    box.innerHTML = `<div id="qnaAlert"></div><div class="hint" style="margin-bottom:12px">📝 <b>지금부터 미리 등록해 보세요</b> — 임시저장하고 <b>미리보기</b>로 실제 화면처럼 보면서 고치기 · 다 되면 '저장하기(심사 요청)' → 강사가 공개(12/8 · 12/9) · 공개 뒤에도 고칠 수 있어요 · 심사 요청한 작업본은 반 친구들도 '다른 조 작업 보기'에서 볼 수 있어요</div><div class="mgr">
+    box.innerHTML = `<div id="qnaAlert"></div><div class="hint" style="margin-bottom:12px">⚠ <b>같은 기기에서 새 창 · 시크릿 창을 반복한 접속은 자동으로 걸러져 집계에서 빠집니다</b> — 숫자는 지인 링크 · 광고로 데려온 진짜 고객이 만들어요</div><div class="hint" style="margin-bottom:12px">📝 <b>지금부터 미리 등록해 보세요</b> — 임시저장하고 <b>미리보기</b>로 실제 화면처럼 보면서 고치기 · 다 되면 '저장하기(심사 요청)' → 강사가 공개(12/8 · 12/9) · 공개 뒤에도 고칠 수 있어요 · 심사 요청한 작업본은 반 친구들도 '다른 조 작업 보기'에서 볼 수 있어요</div><div class="mgr">
       <a class="mbtn" href="#/manage/store"><b>H-스토어 상품 등록</b><span>스마트스토어 상품 등록과 같은 순서 · 미리 등록 가능 · 공개 12/8</span><span class="pill ${pill(mine.store)}" style="width:max-content">${esc(mine.store)}</span></a>
       <a class="mbtn" href="#/manage/fund"><b>H-펀딩랩 프로젝트 만들기</b><span>와디즈 프로젝트 만들기와 같은 메뉴 · 미리 등록 가능 · 공개 12/9</span><span class="pill ${pill(mine.fund)}" style="width:max-content">${esc(mine.fund)}</span></a>
       <a class="mbtn adm" href="#/admin"><b>관리자 메뉴</b><span>강사 전용 · 심사 · 공개 · 집계</span></a></div>
@@ -1876,6 +1878,7 @@ async function vPresAdmin() {
     <div class="sec"><h2>최종 점수</h2><div class="card tblw"><table><thead><tr><th>순위</th><th>조</th><th class="r">정량(50)</th><th class="r">교육생(25)</th><th class="r">강사(25)</th><th class="r">합계(100)</th><th class="r">지인 <small class="meta">(동점 시)</small></th></tr></thead><tbody>
       ${rows.sort((a, b) => rk[a.team] - rk[b.team] || order(a.team) - order(b.team)).map(x => `<tr><td>${rk[x.team]}위</td><td><b>${esc(x.team)}조</b> <small class="meta">${esc((teamInfo(x.team) || {}).n || '')}</small></td><td class="r num">${x.quant}</td><td class="r num">${x.n ? x.stu + ` <small class="meta">(${x.n}명)</small>` : '—'}</td><td class="r num">${x.instItems ? x.inst : '—'}</td><td class="r num"><b>${x.total}</b></td><td class="r num">${br(x.team)}명</td></tr>`).join('')}
     </tbody></table></div><p class="cap">※ 교육생 = 평가한 교육생 합계(5~25점)의 평균 · 강사 = 강사 합계 그대로 · 아직 평가가 없으면 0으로 계산</p></div>
+    ${(() => { const Hd = R.holds || []; return Hd.length ? `<div class="card" style="padding:14px 16px;margin:0 0 14px"><b>⏸ 자동 보류</b> <span class="meta">— 12/12부터 한 조에만 · 같은 기기 종류 · 1분 안 5대 / 10분 안 8대 이상 새 브라우저 → 집계에서 잠시 뺌(기록은 그대로) · 확인 뒤 풀거나 그대로 두기</span>${Hd.map(g => `<div class="bar" style="margin:8px 0 0;gap:10px;justify-content:flex-start;flex-wrap:wrap"><b>${esc(g.team)}조</b> <span class="meta">${esc(g.from)} ~ ${esc(g.to)} · 새 브라우저 ${g.n}대 ${g.released ? '· <b>풀림(집계에 셈)</b>' : '· 보류 중'}</span><button class="btn btn-line sm" style="width:auto" data-hold="${esc(g.id)}" data-on="${g.released ? 'N' : 'Y'}">${g.released ? '다시 보류' : '풀기'}</button></div>`).join('')}</div>` : ''; })()}
     ${(() => { const F = R.flags || { teams: {}, persons: {} }; const T = Object.keys(F.teams || {}), P = Object.keys(F.persons || {}); return (T.length || P.length) ? `<div class="seo" style="margin:0 0 14px"><b>⚠ 의심 활동 감지</b> <span class="meta">(교육생 '정량 순위' 화면에도 같은 안내가 보임)</span>${T.map(t => `<span>· <b>${esc(t)}조</b> — ${esc(F.teams[t].at)}부터 10분 동안 같은 기기 종류 새 창 ${F.teams[t].n}개</span>`).join('')}${P.map(k => `<span>· <b>${esc(k.replace('|', '조 '))}</b> — ${esc(F.persons[k].at)}부터 10분 동안 같은 기기 종류 새 창 ${F.persons[k].n}개</span>`).join('')}<span style="color:var(--sub)">기준: 브라우저 종류 · 화면 크기가 같은 새 창(기록 3번 이하)이 한 페이지에 10분 안에 20개 이상 — 단톡방 지인처럼 기기가 제각각이면 안 걸림 · 12/8 오후 이후 기록부터 판단 · 같은 기기의 반복 방문 · 장바구니 · 알림 신청 · 목록 클릭은 점수에서 1번만 셈</span></div>` : ''; })()}
     <div class="sec"><h2>H-마켓 정량 <small class="meta" style="font-weight:500">지표 7개 · 배점 = 광고 CTR 7.5 · 썸네일 7.5 · 방문 5 · 장바구니 10 · 알림 신청 10 · Q&A 답변율 5 · Q&A 질문 수 5 · 9개 조 순위대로(1위 배점 전부 → 9위 1/9) · 같으면 같은 순위 · 기록이 0이면 0점</small></h2><div class="card tblw"><table><thead><tr><th>조</th>${QK.map(q => `<th class="r">${q[1]} <small>${PW_T[q[0]]}</small></th>`).join('')}<th class="r">합계</th></tr></thead><tbody>
       ${rows.slice().sort((a, b) => order(a.team) - order(b.team)).map(x => `<tr><td>${esc(x.team)}조</td>${QK.map(q => `<td class="r num">${q[2](x)} <small class="meta">${x.pts[q[0]].rank}위 · ${x.pts[q[0]].pt}</small></td>`).join('')}<td class="r num"><b>${x.quant}</b></td></tr>`).join('')}
@@ -1887,6 +1890,7 @@ async function vPresAdmin() {
       ${rows.slice().sort((a, b) => order(a.team) - order(b.team)).map(x => `<tr><td>${esc(x.team)}조</td>${x.items.map((v, k) => `<td class="r num">${x.n ? v : '—'} <small class="meta">/ ${x.instItems ? x.instItems[k] : '—'}</small></td>`).join('')}<td class="meta">${x.memos.length ? x.memos.map(esc).join('<br>') : '—'}</td></tr>`).join('')}
     </tbody></table></div><p class="cap">※ 누가 몇 점을 줬는지는 시트 '발표평가' 탭</p></div>`;
   $('#prf').onclick = vPresAdmin;
+  $$('[data-hold]').forEach(b => b.onclick = async () => { b.disabled = true; try { await api('holdOk', { token: auth.a, id: b.dataset.hold, on: b.dataset.on }); toast(b.dataset.on === 'Y' ? '풀었어요 — 다시 집계에 셈' : '다시 보류했어요'); vPresAdmin(); } catch (e) { toast(e.message); b.disabled = false; } }); // 자동 보류(12/12)
   $$('[data-open]').forEach(b => b.onclick = async () => { try { await api('presOpen', { token: auth.a, team: b.dataset.open }); toast(b.dataset.open ? `🎤 ${b.dataset.open}조 평가를 열었어요` : '평가를 닫았어요'); vPresAdmin(); } catch (e) { toast(e.message); } });
 }
 

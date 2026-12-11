@@ -142,6 +142,7 @@ function route_(p) {
   if (a === 'aiCheck') return aiCheck_(p);
   if (a === 'shopAsk') return shopAsk_(p); // 쇼미(AI 쇼핑 도우미 · 12/11)
   if (a === 'shopBuild') return shopBuild_(p);
+  if (a === 'holdOk') { need_(p.token, 'a'); const id = String(p.id || '').slice(0, 80); const L = String(cfg_('HOLD_OK') || '').split(',').map(x => x.trim()).filter(Boolean).filter(x => x !== id); if (p.on === 'Y') L.push(id); setCfg_('HOLD_OK', L.join(',')); try { CacheService.getScriptCache().removeAll(['hold1', 'rankFull2', 'fast:adst', 'fast:pst']); } catch (e) {} add_('log', [now_(), p.on === 'Y' ? '자동 보류 풀기' : '자동 보류 다시', id, '']); return { ok: true }; } // 자동 보류(12/12)
   if (a === 'hmAct') return hmAct_(p); // H-머니 구매 체험(12/11)
   if (a === 'hmMine') { const w = hmPersonViewer_(p.token); return { ok: true, open: rateOpen_() && !hmClosed_(), closed: hmClosed_(), mine: hmMine_(w) }; }
   if (a === 'hmResult') return hmResult_(p);
@@ -432,7 +433,7 @@ function cjson_(key, ttl, fn) {
 function adStatsFast_() { return cjson_('fast:adst', 60, adStatsAll_); }
 function personStatsFast_() { return cjson_('fast:pst', 60, personStatsAll_); }
 // 5분마다 깨워 두기 — 한동안 아무도 안 들어오면 첫 손님이 느림(서버가 잠듦) · 강사가 setupWarm ▶ 한 번 실행하면 됨
-function warmUp() { try { const c = CacheService.getScriptCache(); c.remove('fast:adst'); c.remove('fast:pst'); adStatsFast_(); personStatsFast_(); } catch (e) {} }
+function warmUp() { try { const c = CacheService.getScriptCache(); try { HOLD_MEMO = null; const r = holdCalc_(); c.put('hold1', JSON.stringify(r), 900); HOLD_MEMO = r; } catch (e) {} c.remove('fast:adst'); c.remove('fast:pst'); adStatsFast_(); personStatsFast_(); } catch (e) {} } // 자동 보류도 5분마다 미리 계산(12/12)
 function setupWarm() { ScriptApp.getProjectTriggers().forEach(t => { if (t.getHandlerFunction() === 'warmUp') ScriptApp.deleteTrigger(t); }); ScriptApp.newTrigger('warmUp').timeBased().everyMinutes(5).create(); warmUp(); Logger.log('✅ 5분마다 깨워 두기 켬'); }
 function adStatsAll_() {
   const m = {}; const day = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd'); const brought = {};
@@ -521,7 +522,7 @@ function adSelf_(owner, viewer) {
 function adEvent_(viewer, id, kind, by) {
   if (['imp', 'click', 'conv'].indexOf(kind) < 0) throw new Error('알 수 없는 기록');
   const r = adRows_().find(x => String(x[0]) === String(id)); if (!r) throw new Error('없는 광고입니다');
-  const owner = String(r[2]); if (adSelf_(owner, viewer) || blocked_(viewer)) return { ok: true, self: true }; // 내 광고(조원 · 본인 · 강사)는 세지 않음
+  const owner = String(r[2]); if (adSelf_(owner, viewer) || blockedHard_(viewer)) return { ok: true, self: true }; // 내 광고(조원 · 본인 · 강사)는 세지 않음
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     const day = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
@@ -997,7 +998,8 @@ function presAdmin_() {
       memos: S.concat(I ? [I] : []).filter(r => r[9]).map(r => String(r[9])), total: Math.round((qt + stu + inst) * 10) / 10 };
   });
   let flags = { teams: {}, persons: {} }; try { flags = floodFlags_(); } catch (e) {}
-  return { ok: true, open: cfg_('PRES_OPEN'), from: PRES_FROM, to: PRES_TO, lv: lv, rows: out, flags: flags, brought: broughtIn_(PRES_FROM, PRES_TO) }; // brought = 동점일 때 앞세우는 지인 수(12/9)
+  let holds = []; try { holds = holdAll_().groups; } catch (e) {}
+  return { ok: true, open: cfg_('PRES_OPEN'), from: PRES_FROM, to: PRES_TO, lv: lv, rows: out, flags: flags, holds: holds, brought: broughtIn_(PRES_FROM, PRES_TO) }; // brought = 동점일 때 앞세우는 지인 수(12/9)
 }
 
 /* ---------- 도구 ---------- */
@@ -1405,7 +1407,33 @@ function dk_(a) { a = String(a || ''); return /^[a-z0-9]{1,13}$/.test(a) ? a : '
 function anon_(a) { a = String(a || ''); return /^[a-z0-9]{8,24}$/.test(a) ? a : ''; }
 // 12/9 강사 확인 — 6조 H-스토어에 09:33~09:53 같은 PC에서 새 창 반복으로 들어온 브라우저 28개 · 점수 집계와 의심 활동 표시에서 뺌(방문 · 장바구니 · 알림 · 썸네일 클릭 · 목록 노출 모두)
 const BLOCK_DEV = ('0y4giadhmxfedakg,3qwk0tkamxfenj0d,4bf9yy45mxfelvev,4ow51ec2mxfenqvm,5un3haojmxfeqghf,7wc2vbjtmxfeie2z,82plbar7mxfelm65,9j1o20tjmxfeq2tq,d861y1z7mxfen0e8,egsi9wnjmxfevwkq,hjgf2mb5mxfesucl,huwj4dkmmxfewf45,ig2rau4pmxfen9w3,j7fz6ff2mxfelceo,k30y33abmxfezg3k,ljckmh6amxfel03e,ls18zbpqmxfeoxah,nhx2t1zlmxfe9pgf,nl1iwuormxfeoi6j,o0gdh8ogmxfepmc3,oc99gre9mxfeve49,oi7mtuuzmxfekrz8,ot7h565fmxfenzx5,pn6sr30omxfeqt1k,ru830skomxfer71f,rvyt4b9fmxferj9a,sol801otmxfepa0o,suszzagmmxfes0ao' + ',' + /* 4조 12/10 12:57~13:28 새 창 반복 64개(강사 확인 12/10) */ '01f810jxmxh1rxug,0murd9qbmxh1hhld,29x771b2mxh1okgg,2rl1fznrmxh229l8,386ic66vmxh22mi1,3lqit8bvmxh15gyg,3q2c74jbmxh1tswr,41r5zjn2mxh1ass0,4kve3gvxmxh1li3d,4l7d9pgkmxh1j9e4,4wrr0nvzmxh1i1sa,569xapkzmxh1xlxp,6zb6wsh1mxh23b5t,7c2gia16mxh1tgki,870hoyfymxh1vtkr,8z75ee1kmxh1qahw,9d44tax8mxh12612,9djc10uimxh16cfx,9jsejrx8mxh19877,bz693zi9mxh1q7dv,c0spcfiqmxh1gogh,c2pdd6l0mxh184d1,dev0jrpgmxh21l6d,fj5toh9gmxh1gmyx,gftz3svxmxfdq9h0,ggz2op06mxh1swe2,gni0t1fwmxh1gg81,gwid6dc7mxh1jmn5,gyxxmsutmxh1bdwo,hzvfc817mxh1q9hh,ij4mhobzmxh18o4z,itbbi0jbmxh16x9o,jisbnk87mxh1a2ek,jw7khxagmxh1shvy,k6bszxqbmxh149nu,kflilldrmxh12xo0,kotgapowmxh1kpbq,md5po0uemxh1nul7,mwtsp844mxh1y7i1,ns72czo1mxh20cnw,ot72q8c0mxh1r6r9,pd8rw9onmxh1h1g4,pg9penpumxh1m537,q93m8mgzmxh1xn6s,rhw8w2t4mxh10o5v,rw1ywu56mxh11ol1,s4ybtvv9mxh21d8g,swlxdm45mxh1kd5x,tqcidkaqmxh1hisz,trnmivsvmxh12jsq,tzz5xlxrmxh1iob3,v4b1inhlmxh1o3xj,v9daua5gmxh1m2dq,wn9tbxo0mxh1zl3u,wqsk7gdjmxh1x6vf,wsy56623mxh14sx1,x07iwb72mxh1p6jh,x4wtjm7ymxh114cs,xz9rsirlmxh13ggt,xzoc550amxh10788,ylmm5ymkmxh1g67e,ys1e4t2mmxh1y0qf,yxgtvhp1mxh17mgl,yzo45ssgmxh20lk2').split(',');
-function blocked_(dev) { return BLOCK_DEV.indexOf(String(dev || '').replace(/^f:/, '')) >= 0; }
+function blockedHard_(dev) { return BLOCK_DEV.indexOf(String(dev || '').replace(/^f:/, '')) >= 0; }
+function blocked_(dev) { const d = String(dev || '').replace(/^f:/, ''); if (!d) return false; return BLOCK_DEV.indexOf(d) >= 0 || !!holdSet_()[d]; }
+/* ---------- 자동 보류(12/12 사용자 "배포하자") — 반복 접속 의심 브라우저는 들어오는 즉시 집계에서 빼 둠 · 기록은 그대로 · 강사가 풀거나(설정 HOLD_OK) 확인 뒤 BLOCK_DEV로 확정
+ * 대상: HOLD_FROM 뒤에 처음 본 이름 없는 브라우저(f:) · 기기 종류가 있음 · 한 조(조 페이지 + 그 조원 개인 페이지)에만 접속 · 기록 40개 이하
+ * 묶음: 같은 조 · 같은 기기 종류에서 처음 본 시각이 1분 안에 5대 이상 또는 10분 안에 8대 이상 → 그 창에 든 브라우저 모두 보류 */
+const HOLD_FROM = Date.UTC(2026, 11, 11, 15, 0, 0); // 2026-12-12 00:00 KST — 그 전 기록은 12/14 강사 확인으로 따로 처리
+let HOLD_MEMO = null;
+function holdCalc_() {
+  const D = {}; const base = t => String(t || '').replace(/[ab]$/, '');
+  const add = (dev, at, team, kind) => { dev = String(dev || ''); if (!dev || dev.indexOf('|') >= 0 || /조$/.test(dev) || dev === '강사') return; dev = dev.replace(/^f:/, ''); if (!dev || BLOCK_DEV.indexOf(dev) >= 0) return; const t = tms_(at); const o = D[dev] = D[dev] || { first: t, kind: '', teams: {}, n: 0 }; if (t && (!o.first || t < o.first)) o.first = t; if (kind && !o.kind) o.kind = String(kind); if (team) o.teams[team] = 1; o.n++; };
+  sh_('visit').getDataRange().getValues().slice(1).forEach(r => add(r[4], r[0], base(r[1]), r[5]));
+  sh_('cart').getDataRange().getValues().slice(1).forEach(r => add(r[6], r[0], base(r[1]), r[7]));
+  sh_('alarm').getDataRange().getValues().slice(1).forEach(r => add(r[5], r[0], base(r[1]), r[6]));
+  sh_('preact').getDataRange().getValues().slice(1).forEach(r => { if (String(r[5]).indexOf('f:') === 0) add(r[5], r[0], base(r[1]), r[7]); });
+  const G = {};
+  Object.keys(D).forEach(d => { const o = D[d]; const tk = Object.keys(o.teams); if (!o.kind || tk.length !== 1 || o.n > 40 || !o.first || o.first < HOLD_FROM) return; const k = tk[0] + '@' + o.kind; (G[k] = G[k] || []).push([o.first, d]); });
+  const held = {}, groups = []; const ok = String(cfg_('HOLD_OK') || '').split(',').map(x => x.trim()).filter(Boolean);
+  Object.keys(G).forEach(k => { const L = G[k].sort((a, b) => a[0] - b[0]); const mark = {};
+    for (let j = 0, i1 = 0, i10 = 0; j < L.length; j++) { while (L[j][0] - L[i1][0] > 60000) i1++; while (L[j][0] - L[i10][0] > 600000) i10++; if (j - i1 + 1 >= 5) for (let x = i1; x <= j; x++) mark[x] = 1; if (j - i10 + 1 >= 8) for (let x = i10; x <= j; x++) mark[x] = 1; }
+    const idx = Object.keys(mark).map(Number).sort((a, b) => a - b); if (!idx.length) return;
+    let cur = null; idx.forEach(x => { if (!cur || L[x][0] - L[cur[cur.length - 1]][0] > 600000) { cur = []; groups.push({ key: k, at: L[x][0], idx: cur, L: L }); } cur.push(x); }); });
+  const out = groups.map(g => { const id = g.key + '@' + Utilities.formatDate(new Date(g.at), 'Asia/Seoul', 'MMddHHmm'); const off = ok.indexOf(id) >= 0; const devs = g.idx.map(x => g.L[x][1]); if (!off) devs.forEach(d => { held[d] = 1; });
+    return { id: id, team: g.key.split('@')[0], n: devs.length, from: Utilities.formatDate(new Date(g.L[g.idx[0]][0]), 'Asia/Seoul', 'MM/dd HH:mm:ss'), to: Utilities.formatDate(new Date(g.L[g.idx[g.idx.length - 1]][0]), 'Asia/Seoul', 'MM/dd HH:mm:ss'), released: off }; });
+  return { held: held, groups: out };
+}
+function holdAll_() { if (HOLD_MEMO) return HOLD_MEMO; let c = null; try { c = CacheService.getScriptCache(); } catch (e) { return (HOLD_MEMO = { held: {}, groups: [] }); } try { const v = c.get('hold1'); if (v) return (HOLD_MEMO = JSON.parse(v)); } catch (e) {} let r = { held: {}, groups: [] }; try { r = holdCalc_(); } catch (e) {} try { const s = JSON.stringify(r); if (s.length < 95000) c.put('hold1', s, 900); } catch (e) {} return (HOLD_MEMO = r); }
+function holdSet_() { return holdAll_().held; }
 function once_() { const m = {}; return (dev, key) => { dev = String(dev || ''); if (blocked_(dev)) return false; if (!dev) return true; const k = dev + '#' + key; if (m[k]) return false; m[k] = 1; return true; }; } // 기기 표시 없는 옛 기록은 그대로 셈
 function floodFlags_() { // 의심 활동(12/8 보강) — 같은 기기 종류(브라우저 · 화면 크기 같음)의 처음 보는 브라우저(기록 3번 이하)가 한 페이지에 10분 안에 20개 이상 → 한 사람이 새 창을 반복한 흔적 · 단톡방 지인은 기기가 제각각이라 안 걸림 · 기기 종류가 없는 옛 기록은 판단하지 않음
   const inR = t => { const d = day_(t); return d >= PRES_FROM && d <= PQ_TO; };
