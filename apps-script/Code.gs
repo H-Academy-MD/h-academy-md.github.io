@@ -779,9 +779,13 @@ function adminSet_(team, site, status, note) {
 function stats_() {
   const s = {};
   const bump = (t, k, ch) => { s[t] = s[t] || { sv: 0, fv: 0, alarm: 0, cart: 0, ch: {} }; s[t][k]++; if (ch !== undefined) { s[t].ch[ch] = s[t].ch[ch] || { sv: 0, fv: 0, alarm: 0, cart: 0 }; s[t].ch[ch][k]++; } };
-  sh_('visit').getDataRange().getValues().slice(1).forEach(r => blocked_(r[4]) || bump(String(r[1]), r[2] === 'store' ? 'sv' : 'fv', r[3] || '직접'));
-  sh_('alarm').getDataRange().getValues().slice(1).forEach(r => blocked_(r[5]) || bump(String(r[1]), 'alarm', r[4] || '직접'));
-  sh_('cart').getDataRange().getValues().slice(1).forEach(r => blocked_(r[6]) || bump(String(r[1]), 'cart', r[5] || '직접'));
+  // 12/11 장바구니 · 알림 신청의 채널 = 같은 브라우저가 그 조 그 사이트에 마지막으로 들어온 방문의 경로(목록 · 피드 광고 · 관련 상품 포함) — 기록은 그대로 두고 나누는 몫만 · 맞는 방문이 없으면 기록된 채널 그대로 · 조별 합계는 바뀌지 않음
+  const vv = sh_('visit').getDataRange().getValues().slice(1); const ms = v => { if (v instanceof Date) return v.getTime(); const m = String(v || '').match(/(\d{4})\D(\d{1,2})\D(\d{1,2})\D+(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?/); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0)) - 9 * 3600e3 : NaN; };
+  const VM = {}; vv.forEach(r => { const dv = String(r[4] || ''); if (!dv) return; const k = dv + '|' + String(r[1]) + '|' + r[2]; (VM[k] = VM[k] || []).push([ms(r[0]), r[3] || '직접']); });
+  const chOf = (dv, team, site, at, rec) => { const L = dv ? VM[String(dv) + '|' + team + '|' + site] : null; const t = ms(at); let best = null; if (L && !isNaN(t)) L.forEach(x => { if (!isNaN(x[0]) && x[0] <= t + 1000 && (!best || x[0] >= best[0])) best = x; }); return best ? best[1] : (rec || '직접'); };
+  vv.forEach(r => blocked_(r[4]) || bump(String(r[1]), r[2] === 'store' ? 'sv' : 'fv', r[3] || '직접'));
+  sh_('alarm').getDataRange().getValues().slice(1).forEach(r => blocked_(r[5]) || bump(String(r[1]), 'alarm', chOf(r[5], String(r[1]), 'fund', r[0], r[4])));
+  sh_('cart').getDataRange().getValues().slice(1).forEach(r => blocked_(r[6]) || bump(String(r[1]), 'cart', chOf(r[6], String(r[1]), 'store', r[0], r[5])));
   sh_('like').getDataRange().getValues().slice(1).forEach(r => { const t = String(r[1]); s[t] = s[t] || { sv: 0, fv: 0, alarm: 0, cart: 0, ch: {} }; const k = r[2] === 'fund' ? 'flike' : 'slike'; s[t][k] = (s[t][k] || 0) + 1; });
   sh_('lclick').getDataRange().getValues().slice(1).forEach(r => { if (blocked_(r[4])) return; const t = String(r[1]); s[t] = s[t] || { sv: 0, fv: 0, alarm: 0, cart: 0, ch: {} }; const k = r[2] === 'fund' ? 'fclick' : 'sclick'; s[t][k] = (s[t][k] || 0) + 1; });
   s._lv = { store: 0, fund: 0 }; sh_('lview').getDataRange().getValues().slice(1).forEach(r => { if (!blocked_(r[3]) && (r[1] === 'store' || r[1] === 'fund')) s._lv[r[1]]++; });
