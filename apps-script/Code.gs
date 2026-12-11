@@ -1140,7 +1140,7 @@ function aiCall_(m, key, body) {
 /* ---------- 쇼미 — AI 쇼핑 도우미(12/11) · 현대H몰 AI 쇼핑 어시스턴트처럼 개인 대표 상품 페이지에서 고객 질문에 답함 ----------
  * 우리 반(교육생 · 강사 입장)만 · 대표 상품(H-스토어 · H-펀딩랩)만 · 페이지에 있는 내용으로만 답함(지어내지 않음 · 평가 · 비교 · 추천 안 함)
  * 상세 이미지 속 글자는 한 번만 읽어 '쇼미' 탭에 저장(이미지가 바뀌면 다시 읽음) · 자주 묻는 질문 4개 답도 미리 만들어 저장 → 누구나 바로 · 횟수 안 셈
- * 직접 묻는 질문만 1인 하루 SHOP_DAILY(설정 탭 · 기본 20)회 · 강사는 제한 없음 · 질문 · 답은 '쇼미기록' 탭 */
+ * 12/16 개별 심사 때 강사가 반 친구 평가를 열면 교육생에게 보임(그 전에는 강사만) · 질문 횟수 제한 없음(설정 탭 SHOP_DAILY에 숫자를 넣으면 1인 하루 그만큼) · 질문 · 답은 '쇼미기록' 탭 */
 const SHOP_Q = { store: ['핵심 장점이 뭐예요?', '이 가격이면 뭐가 들어 있어요?', '배송 · 교환 · 반품은 어떻게 돼요?', '다른 제품과 뭐가 달라요?'], fund: ['핵심 장점이 뭐예요?', '리워드는 어떻게 구성돼 있어요?', '언제 받고, 환불은 어떻게 돼요?', '다른 제품과 뭐가 달라요?'] };
 const SHOP_SYS = [
   '너는 H-마켓(수업용 연습 쇼핑몰)의 AI 쇼핑 도우미 「쇼미」다. 고객이 지금 보고 있는 상품 페이지 하나에 대해, 고객 질문에 답한다.',
@@ -1247,6 +1247,7 @@ function shopWho_(p) { const w = gWho_(p); if (w.x) throw new Error('쇼미는 �
 // 쇼미 묻기 — k(0~3) = 자주 묻는 질문(저장된 답 · 횟수 안 셈) · q = 직접 질문(하루 횟수)
 function shopAsk_(p) {
   let who; try { who = viewer_(p.token); } catch (e) { throw new Error('쇼미는 우리 반 입장 뒤에 쓸 수 있어요'); }
+  if (who !== '강사' && !rateOpen_()) throw new Error('쇼미는 12/16 개별 심사 때 반 친구 평가와 함께 열려요');
   const site = site_(p.site), w = shopWho_(p); const cache = CacheService.getScriptCache(); const bk = 'shopb:' + site + ':' + w.team + '|' + w.name;
   const ensure = needTr => { // 읽은 내용 · 자주 묻는 답 — 없거나 바뀌었으면 지금 읽음(다른 사람이 읽는 중이면 기다리라고) · 자주 묻는 답은 10분 기억(시트의 긴 글을 매번 안 읽게)
     const d = shopPage_(site, w.team, w.name); const ver = shopImgVer_(d, site), fv = shopDigest_(shopFacts_(d, site)); const pk = 'shopp:' + site + ':' + shopDigest_(w.team + '|' + w.name + '|' + ver + '|' + fv);
@@ -1264,8 +1265,8 @@ function shopAsk_(p) {
     return { ok: true, a: E.pre[k], q: qs[k], cached: true };
   }
   const q = String(p.q || '').trim().slice(0, 300); if (!q) throw new Error('질문을 써 주세요');
-  const lim = +cfg_('SHOP_DAILY') || 20; const ck = 'shop:' + today_() + ':' + who; const adm = who === '강사'; const used = +(cache.get(ck) || 0);
-  if (!adm && used >= lim) return { ok: true, limit: true, lim: lim };
+  const lim = +cfg_('SHOP_DAILY') || 0; const ck = 'shop:' + today_() + ':' + who; const adm = who === '강사'; const used = +(cache.get(ck) || 0); // 12/11 사용자 결정: 교육생도 횟수 제한 없음(설정 탭 SHOP_DAILY에 숫자를 넣으면 그만큼만)
+  if (!adm && lim && used >= lim) return { ok: true, limit: true, lim: lim };
   const E = ensure(true); if (E.reading || E.nokey || E.busy) return { ok: true, reading: !!E.reading, nokey: !!E.nokey, busy: !!E.busy };
   const hist = (Array.isArray(p.hist) ? p.hist : []).slice(-6).map(h => ({ role: h.r === 'a' ? 'model' : 'user', parts: [{ text: String(h.t || '').slice(0, 600) }] }));
   const ctx = '[상품 정보]\n' + shopFacts_(E.d, site) + '\n\n[상세페이지 내용 — 이미지 속 글]\n' + E.tr;
@@ -1273,9 +1274,9 @@ function shopAsk_(p) {
   const g = shopGem_({ systemInstruction: { parts: [{ text: SHOP_SYS }] }, contents: contents, generationConfig: { temperature: 0.2, maxOutputTokens: 1536, thinkingConfig: { thinkingLevel: 'low' } } }, 25000);
   if (g.nokey) return { ok: true, nokey: true }; if (g.busy) return { ok: true, busy: true };
   const a = g.text.replace(/\*\*/g, '') + (g.cut ? ' …(길어서 잘렸어요)' : '');
-  if (!adm) cache.put(ck, String(used + 1), 21600);
+  if (!adm && lim) cache.put(ck, String(used + 1), 21600);
   try { add_('shoplog', [now_(), w.team, w.name, site, who, q, a.slice(0, 300)]); } catch (e) {}
-  return { ok: true, a: a, left: adm ? null : lim - used - 1, lim: lim };
+  return { ok: true, a: a, left: adm || !lim ? null : lim - used - 1, lim: lim };
 }
 // 강사 — 갤러리에 올린 대표 상품을 미리 읽어 두기(4분 안에 할 수 있는 만큼 · 화면이 남은 게 없을 때까지 다시 부름) · dry = 현황만
 function shopBuild_(p) {
