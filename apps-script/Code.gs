@@ -292,7 +292,7 @@ function exPublish_(me, n, on) {
 }
 function exDel_(me, n) { const r = exRow_(me.team, me.name, n); if (!r) throw new Error('없는 추가 상품입니다'); sh_('pextra').deleteRow(r.i); add_('log', [now_(), '추가 상품 지움', me.team, me.name + ' x' + n]); return { ok: true }; }
 // 추가 상품 반응 수 — 개인반응 탭 사이트 칸이 'store:x3'
-function exStats_() { const m = {}; sh_('preact').getDataRange().getValues().slice(1).forEach(r => { if (String(r[3]).indexOf(':x') < 0) return; const k = String(r[1]) + '|' + String(r[2]) + '|' + r[3]; const o = m[k] = m[k] || { visit: 0, click: 0, cart: 0, like: 0 }; const kd = String(r[4]); if (o[kd] !== undefined) o[kd]++; }); return m; }
+function exStats_() { const m = {}; sh_('preact').getDataRange().getValues().slice(1).forEach(r => { if (String(r[3]).indexOf(':x') < 0 || blocked_(r[5])) return; const k = String(r[1]) + '|' + String(r[2]) + '|' + r[3]; const o = m[k] = m[k] || { visit: 0, click: 0, cart: 0, like: 0 }; const kd = String(r[4]); if (o[kd] !== undefined) o[kd]++; }); return m; }
 function personPublish_(me, site, on) {
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
@@ -326,7 +326,7 @@ function gWho_(p) {
 function maskName_(n) { n = String(n); return n.length <= 2 ? n.charAt(0) + '○' : n.charAt(0) + '○'.repeat(n.length - 2) + n.charAt(n.length - 1); }
 function personStatsAll_() {
   const m = {}; const get = (k, s) => { m[k] = m[k] || { store: { visit: 0, click: 0, lv: 0, cart: 0, like: 0, out: 0, score: 0, n: 0 }, fund: { visit: 0, click: 0, lv: 0, alarm: 0, like: 0, out: 0, score: 0, n: 0 } }; return m[k][s]; };
-  sh_('preact').getDataRange().getValues().slice(1).forEach(r => { if (r[3] !== 'store' && r[3] !== 'fund') return; const o = get(String(r[1]) + '|' + String(r[2]), r[3]); const kd = String(r[4]); if (kd !== 'visit' && kd !== 'click' && String(r[5]).indexOf('f:') === 0) o.out++; if (kd === 'visit') o.visit++; else if (kd === 'click') o.click++; else if (kd === 'like') o.like++; else if (kd === 'cart' && o.cart !== undefined) o.cart++; else if (kd === 'alarm' && o.alarm !== undefined) o.alarm++; });
+  sh_('preact').getDataRange().getValues().slice(1).forEach(r => { if ((r[3] !== 'store' && r[3] !== 'fund') || blocked_(r[5])) return; const o = get(String(r[1]) + '|' + String(r[2]), r[3]); const kd = String(r[4]); if (kd !== 'visit' && kd !== 'click' && String(r[5]).indexOf('f:') === 0) o.out++; if (kd === 'visit') o.visit++; else if (kd === 'click') o.click++; else if (kd === 'like') o.like++; else if (kd === 'cart' && o.cart !== undefined) o.cart++; else if (kd === 'alarm' && o.alarm !== undefined) o.alarm++; });
   const rok = rateOkFn_(); sh_('pscore').getDataRange().getValues().slice(1).forEach(r => { if (!rok(r)) return; const o = get(String(r[1]) + '|' + String(r[2]), r[3] === 'fund' ? 'fund' : 'store'); o.score += (+r[10] || 0) * scF_(r); o.n++; });
   const glv = { store: 0, fund: 0 }; sh_('lview').getDataRange().getValues().slice(1).forEach(r => { if (r[1] === 'g:store') glv.store++; else if (r[1] === 'g:fund') glv.fund++; });
   m._glv = glv; Object.values(m).forEach(x => { if (x.store) { x.store.lv = glv.store; x.fund.lv = glv.fund; } });
@@ -708,8 +708,8 @@ function like_(team, site, anon, on, ch) {
 function listPublic_(site) {
   site = site_(site);
   const v = rows_(); const out = [];
-  const tally = k => { const m = {}; sh_(k).getDataRange().getValues().slice(1).forEach(r => { const t = String(r[1]); m[t] = (m[t] || 0) + 1; }); return m; };
-  const nAlarm = site === 'fund' ? tally('alarm') : {}; const nCart = site === 'store' ? tally('cart') : {};
+  const tally = (k, di) => { const m = {}; sh_(k).getDataRange().getValues().slice(1).forEach(r => { if (blocked_(r[di])) return; const t = String(r[1]); m[t] = (m[t] || 0) + 1; }); return m; }; // 집계 제외 브라우저는 목록 숫자에서도 뺌(12/14)
+  const nAlarm = site === 'fund' ? tally('alarm', 5) : {}; const nCart = site === 'store' ? tally('cart', 6) : {};
   const nLike = {}; sh_('like').getDataRange().getValues().slice(1).forEach(r => { if (r[2] === site) nLike[String(r[1])] = (nLike[String(r[1])] || 0) + 1; });
   for (let i = 1; i < v.length; i++) {
     if (v[i][1] !== site || !v[i][4]) continue;
@@ -840,7 +840,7 @@ function personQuant_() {
   // 연계 방문 보정(12/7 사용자 확정) — 조원이 많을수록 연계 카드가 많아 유리하므로 연계 방문 × (반 평균 조원 수 ÷ 우리 조원 수)
   const tsz = {}; ppl.forEach(k => { const t = k.split('|')[0].replace(/[ab]$/, ''); tsz[t] = (tsz[t] || 0) + 1; }); const nT = Object.keys(tsz).length; const avgSz = nT ? ppl.length / nT : 1; const relW = k => { const z = tsz[k.split('|')[0].replace(/[ab]$/, '')] || 1; return avgSz / z; };
   const seenP = once_();
-  sh_('preact').getDataRange().getValues().slice(1).forEach(r => { if ((r[3] !== 'store' && r[3] !== 'fund') || !inR(r[0])) return; const o = q[String(r[1]) + '|' + String(r[2])]; if (!o) return; const kd = String(r[4]), st = r[3] === 'store'; if (kd === 'visit' && !seenP(r[5], String(r[1]) + '|' + r[2] + r[3] + day_(r[0]))) return;
+  sh_('preact').getDataRange().getValues().slice(1).forEach(r => { if ((r[3] !== 'store' && r[3] !== 'fund') || !inR(r[0]) || blocked_(r[5])) return; const o = q[String(r[1]) + '|' + String(r[2])]; if (!o) return; const kd = String(r[4]), st = r[3] === 'store'; if (kd === 'visit' && !seenP(r[5], String(r[1]) + '|' + r[2] + r[3] + day_(r[0]))) return;
     if (kd === 'visit') { o[st ? 'sv' : 'fv']++; if (String(r[6] || '') === 'rel') o.rv++; } else if (kd === 'click') o[st ? 'sc' : 'fc']++; else if (kd === 'cart' && st) o.cart++; else if (kd === 'alarm' && !st) o.alarm++; });
   sh_('lview').getDataRange().getValues().slice(1).forEach(r => { if (!inR(r[0]) || !seenP(r[3], 'l' + r[1] + day_(r[0]))) return; if (r[1] === 'g:store') lv.store++; else if (r[1] === 'g:fund') lv.fund++; });
   const own = {}; adRows_().forEach(r => { const o = String(r[2]); if (o.indexOf('|') >= 0 && !(+(parse_(r[16]) || {}).x)) own[String(r[0])] = o; }); // 대표 상품 광고만
@@ -903,7 +903,7 @@ function salesBoard_() { // H-마켓 추정 매출(12/10) — 트래픽 × 전�
   const G = {}; sh_('person').getDataRange().getValues().slice(1).forEach(v => { G[String(v[0]) + '|' + String(v[1])] = { store: parse_(v[7]), fund: parse_(v[8]) }; });
   sh_('pextra').getDataRange().getValues().slice(1).forEach(v => { const k = String(v[0]) + '|' + String(v[1]); (G[k] = G[k] || {})['store:x' + v[2]] = parse_(v[4]); });
   const P = { traffic: 0, orders: 0, sales: 0 }, PP = {}, pm = {};
-  sh_('preact').getDataRange().getValues().slice(1).forEach(r => { if (!inR(r[0])) return; const kind = String(r[4]), site = String(r[3]), k = String(r[1]) + '|' + String(r[2]), who = String(r[5]); if (['visit', 'cart', 'alarm'].indexOf(kind) < 0 || !who || blocked_(r[7])) return;
+  sh_('preact').getDataRange().getValues().slice(1).forEach(r => { if (!inR(r[0])) return; const kind = String(r[4]), site = String(r[3]), k = String(r[1]) + '|' + String(r[2]), who = String(r[5]); if (['visit', 'cart', 'alarm'].indexOf(kind) < 0 || !who || blocked_(who)) return;
     const key = who + '#' + kind + site + k + (kind === 'visit' ? day_(r[0]) : ''); if (pm[key]) return; pm[key] = 1; const g = G[k] || {}; if (site.indexOf('store:x') === 0 && !g[site]) return; const q = PP[k] = PP[k] || { team: String(r[1]), name: String(r[2]), traffic: 0, orders: 0, sales: 0 };
     if (kind === 'visit') { P.traffic++; q.traffic++; } else { const v = kind === 'alarm' ? minRw(g.fund) : sp(site === 'store' ? g.store : g[site]); P.orders++; P.sales += v; q.orders++; q.sales += v; } });
   const teams = MAIN.map(t => T[t]).sort((a, b) => b.sales - a.sales || b.orders - a.orders || +a.team - +b.team);
