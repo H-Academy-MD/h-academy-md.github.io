@@ -804,6 +804,7 @@ function stats_() {
  * 발표 · 평가 항목 = PSSD(P 문제 인식 · S 실현 가능성 · S 성장 전략 · D 향후 발전방안) + 질의응답 · 각 1~5점(합계 25)
  */
 const PRES_FROM = '2026-12-08', PRES_TO = '2026-12-14', PRES_PT = 50 / 6;
+const TEAM_MEM = { '1': 4, '2': 6, '3': 6, '4': 6, '5': 5, '6': 6, '7': 5, '8': 3, '9': 5 }; // 12/15 강사 확인 — 옛 조 편성 인원(6일차 편성에서 5조 · 8조 1명씩 줄어 46명)
 // 정량 50점 가중치(12/5 사용자 확정 · 조별 · 개별 같음) — 유입 15(광고 CTR 7.5 · 썸네일 7.5) · 방문 5(광고 · 썸네일과 겹쳐 낮춤) · 전환 20(장바구니 10 · 알림 10) · 소통 10(Q&A 답변율 5 · Q&A 질문 수 5)
 const PW_T = { visit: 5, thumb: 7.5, cartRate: 10, alarmRate: 10, ctr: 7.5, qna: 5, ask: 5 }; // 조 Q&A 질문 수 = 조원 1인당 평균(12/5 사용자 "개별 지표와 같게")
 const PW_P = { visit: 5, thumb: 7.5, cartRate: 10, alarmRate: 10, ctr: 7.5, qna: 5, ask: 5 }; // 정량 지표 6개(방문 · 썸네일 클릭률 · 장바구니 전환율 · 알림 신청 전환율 · 광고 CTR · Q&A 답변율) × 8.3점 = 50
@@ -985,6 +986,7 @@ function presAdmin_() {
   const ask = {}; qRows_().forEach(r => { if (r.del || !ppl[r.who] || day_(r.at) > PRES_TO) return; (ask[r.who] = ask[r.who] || {})[r.target + '/' + r.site] = 1; });
   Object.keys(ask).forEach(k => { q[ppl[k]].ask += Object.keys(ask[k]).length; });
   const askT = {}; qRows_().forEach(r => { if (r.del || day_(r.at) > PRES_TO) return; const m = /^(\d+)조$/.exec(r.who); if (!m || q[m[1]] === undefined) return; (askT[m[1]] = askT[m[1]] || {})[r.target + '/' + r.site] = 1; }); Object.keys(askT).forEach(t => { q[t].ask += Object.keys(askT[t]).length; q[t].askTeam = Object.keys(askT[t]).length; }); // 12/8 — 조로 입장해 남긴 질문도 조 합계에 더함(서로 다른 상품 수 · 지난 질문 포함) · 개인 점수에는 안 들어감
+  MAIN.forEach(t => { if (TEAM_MEM[t]) mem[t] = TEAM_MEM[t]; }); // 12/15 강사 확인 — 1인당 지표(상세 방문 · Q&A 질문 수)는 계정 수가 아니라 조 편성 인원으로 나눔(중복 · 장난 계정 때문에 불리해지지 않게)
   MAIN.forEach(t => { q[t].mem = mem[t]; q[t].askSum = q[t].ask; q[t].ask = mem[t] ? Math.round(q[t].ask / mem[t] * 10) / 10 : 0; });
   const metric = { ask: t => q[t].ask, qna: t => q[t].qn ? q[t].qa / q[t].qn : 0, visit: t => q[t].mem ? Math.round(q[t].visit / q[t].mem * 10) / 10 : 0, thumb: t => lv ? q[t].lc / lv : 0, cartRate: t => q[t].sv ? q[t].cart / q[t].sv : 0, alarmRate: t => q[t].fv ? q[t].alarm / q[t].fv : 0, ctr: t => q[t].imp ? q[t].click / q[t].imp : 0 };
   const pts = {}; MAIN.forEach(t => { pts[t] = {}; });
