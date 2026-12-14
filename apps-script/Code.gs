@@ -929,14 +929,14 @@ function rankClass_(token) {
   const F = rankFull_(); const y = new Date(); y.setDate(y.getDate() - 1); const yd = Utilities.formatDate(y, 'Asia/Seoul', 'yyyy-MM-dd');
   let prev = null; try { prev = JSON.parse(PropertiesService.getScriptProperties().getProperty('rankSnap_' + yd) || 'null'); } catch (e) {}
   const y2 = new Date(); y2.setDate(y2.getDate() - 2); let prev2 = null; try { prev2 = JSON.parse(PropertiesService.getScriptProperties().getProperty('rankSnap_' + Utilities.formatDate(y2, 'Asia/Seoul', 'yyyy-MM-dd')) || 'null'); } catch (e) {}
-  const R = rankShape_(F, myTeam.replace(/[ab]$/, ''), myKey, prev, F.day, prev2);
+  const R = rankShape_(F, myTeam.replace(/[ab]$/, ''), myKey, prev, F.day, prev2, k === 'a');
   R.sales = salesShape_(F.sales, myTeam.replace(/[ab]$/, ''), myKey, k === 'a', R.blindT, R.blindP);
   return R;
 }
 // 정량 순위 → 교육생에게 보낼 모양(12/7 확정) — 점수 · 수치는 빼고 순위만 · 지표별 1위 · 오늘의 상승왕 · 다음 순위까지 가장 차이 나는 지표 · 개인은 명예의 전당(지표별 TOP 3) + 내 순위(나만) · 막판 블라인드(조 12/13~ · 개인 12/14~)
-function rankShape_(F, myTeam, myKey, prev, today, prev2) { // prev = 어젯밤 순위 · prev2 = 그젯밤 순위(어제의 상승왕)
+function rankShape_(F, myTeam, myKey, prev, today, prev2, admin) { // prev = 어젯밤 순위 · prev2 = 그젯밤 순위(어제의 상승왕) · admin = 강사(블라인드 없이 봄 · 12/14)
   const K = ['ctr', 'thumb', 'visit', 'cartRate', 'alarmRate', 'qna', 'ask'];
-  const BT = today >= '2026-12-13', BP = today >= '2026-12-14';
+  const BT = !admin && today >= '2026-12-13', BP = !admin && today >= '2026-12-14';
   const rk = (x, k) => (x.pts[k] && x.pts[k].v > 0) ? x.pts[k].rank : null;
   const ranks = x => { const o = {}; K.forEach(k => { o[k] = rk(x, k); }); return o; };
   const gap = (L, x) => { if (!x) return null; const up = L.filter(y => y.r < x.r).sort((a, b) => b.r - a.r)[0]; if (!up) return { top: true }; let best = null, d = 0; K.forEach(k => { const g = ((up.pts[k] || {}).pt || 0) - ((x.pts[k] || {}).pt || 0); if (g > d) { d = g; best = k; } }); return best ? { to: up.r, k: best } : null; };

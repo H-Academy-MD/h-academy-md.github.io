@@ -1725,7 +1725,7 @@ const RK = [['ctr', '광고 CTR'], ['thumb', '썸네일 클릭률'], ['visit', '
 const rkName = k => (RK.find(x => x[0] === k) || [k, k])[1];
 let rkTab = 't'; // 심사 지표 탭(조 · 개인)
 async function vRank() {
-  const tok = auth.p || auth.t || auth.a;
+  const tok = auth.a || auth.p || auth.t; // 강사 로그인이 있으면 강사로(블라인드 없이 · 12/14)
   if (!tok) return loginPage('#/rank');
   loading();
   try {
@@ -1785,7 +1785,7 @@ async function vRank() {
       <div class="sorttab rktab" role="tablist"><button data-rt="t" class="${rkTab === 't' ? 'on' : ''}">조 <small>${md(R.from)}~${md(R.to)} · 12/15 조별 심사</small></button><button data-rt="p" class="${rkTab === 'p' ? 'on' : ''}">개인 <small>${md(R.from)}~${md(R.pqTo)} · 12/16 개별 심사</small></button></div>
       <div data-rp="t" ${rkTab === 't' ? '' : 'hidden'}>${teamSec}</div><div data-rp="p" ${rkTab === 'p' ? '' : 'hidden'}>${perSec}</div></div>`;
     view.querySelectorAll('[data-rt]').forEach(b => b.onclick = () => { rkTab = b.dataset.rt; view.querySelectorAll('[data-rt]').forEach(x => x.classList.toggle('on', x === b)); view.querySelectorAll('[data-rp]').forEach(x => { x.hidden = x.dataset.rp !== rkTab; }); });
-  } catch (e) { if (/입장/.test(e.message)) { logout(['p', 't']); return loginPage('#/rank'); } view.innerHTML = mgrBar() + errBox(e); }
+  } catch (e) { if (/입장/.test(e.message)) { if (tok === auth.a) { logout(['a']); return vRank(); } logout(['p', 't']); return loginPage('#/rank'); } view.innerHTML = mgrBar() + errBox(e); }
 }
 /* ===== 다른 조 작업 보기 (#/peek) — 심사 요청한 조 작업본만 · 반 입장권으로 보기만 ===== */
 async function vPeek() {
