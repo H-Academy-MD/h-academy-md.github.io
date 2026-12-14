@@ -1504,7 +1504,7 @@ async function vHMoney() {
     if (auth.p) { try { M = await api('hmMine', { token: auth.p }); } catch (e) {} }
     const mine = M ? M.mine : null;
     const mineHtml = !mine ? '' : `<div class="sec"><h2>내 H-머니 <small class="meta" style="font-weight:500">${M.closed ? '마감됨' : M.open ? '진행 중 · 마감 전까지 바꿀 수 있어요' : '12/16 개별 심사 때 열려요'}</small></h2>
-      <div class="card hmbox"><div class="hmh"><b>남은 H-머니</b><span><b class="num" style="font-size:22px">${hmw(mine.left)}</b> / ${hmw(mine.budget)}</span></div><div class="hmbar"><i style="width:${Math.min(100, mine.used / mine.budget * 100)}%"></i></div>
+      <div class="card hmbox"><div class="hmh"><b>남은 H-머니</b><span><b class="num" style="font-size:22px">${hmw(mine.left)}</b> / ${hmw(mine.budget)}</span></div><div class="hmgauge"><i style="width:${Math.min(100, mine.used / mine.budget * 100)}%"></i></div>
       ${mine.buys.length ? mine.buys.map(x => `<div class="hmrow"><a href="#/gallery/store/${encodeURIComponent(x.pid)}"><b>${esc(x.title)}</b><small>${esc(x.team)}조 ${esc(x.name)} · ${hmw(x.price)}</small></a><p class="hmwhy">${esc(x.why)}</p></div>`).join('') : '<p class="meta">아직 산 상품이 없어요 — 개인 상품 페이지에서 \'H-머니로 사기\'</p>'}
       ${mine.wish ? `<div class="hmrow"><a href="#/gallery/store/${encodeURIComponent(mine.wish.pid)}"><b>💜 ${esc(mine.wish.title)}</b><small>${esc(mine.wish.team)}조 ${esc(mine.wish.name)} · ${hmw(mine.wish.price)} · 갖고 싶어요</small></a><p class="hmwhy">${esc(mine.wish.why)}</p></div>` : ''}
       <p class="cap">취소는 각 상품 페이지에서 · <a href="#/gallery/store">개인 상품 보러 가기</a></p></div></div>`;

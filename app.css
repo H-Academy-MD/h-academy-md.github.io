@@ -558,8 +558,8 @@ tr.adtop td{border-top:2px solid var(--line)}
 .hmbox textarea{width:100%;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;resize:vertical;background:var(--surface);color:var(--fg)}
 .hmlink{font-size:13.5px;font-weight:600;color:var(--store);text-decoration:none;align-self:flex-start}
 .hmcap{margin:0;font-size:12px;color:var(--sub);line-height:1.5}
-.hmbar{height:8px;border-radius:99px;background:var(--line);overflow:hidden}
-.hmbar i{display:block;height:100%;background:var(--store);border-radius:99px}
+.hmgauge{height:8px;border-radius:99px;background:var(--line);overflow:hidden} /* 12/14 이름 바꿈 — H-마켓 첫 화면 위쪽 줄(.hmbar)과 이름이 겹쳐 그 줄이 8px로 잘렸음 */
+.hmgauge i{display:block;height:100%;background:var(--store);border-radius:99px}
 .hmrow{border-top:1px dashed var(--line);padding-top:10px}
 .hmrow a,.hmrank a{display:flex;flex-direction:column;text-decoration:none;color:var(--fg);min-width:0}
 .hmrow small,.hmrank small{color:var(--sub);font-size:12.5px}
