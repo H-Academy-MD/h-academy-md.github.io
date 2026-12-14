@@ -163,7 +163,7 @@ function route_(p) {
   if (a === 'rankClass') { viewer_(p.token); return rankClass_(p.token); } // 12/8~ 정량 순위(교육생 화면 · 반 안에서만) — 정량 지표 순위만, 발표 평가 점수는 빼고
   // 강사 (강사 비밀번호)
   if (a === 'adminLogin') return login_(p.pw, 'ADMIN_PW', 'a');
-  if (a === 'adminList') { need_(p.token, 'a'); return { ok: true, rows: adminRows_(), stats: stats_(), persons: personsAll_(), ads: adAll_(), rateOpen: rateOpen_(), hmClosed: hmClosed_(), rateFrom: rateFrom_() ? Utilities.formatDate(new Date(rateFrom_()), 'Asia/Seoul', 'MM/dd HH:mm') : '' }; }
+  if (a === 'adminList') { need_(p.token, 'a'); return { ok: true, rows: adminRows_(), stats: stats_(), persons: personsAll_(), ads: adAll_(), brought: (adStatsAll_()._brought || {}), rateOpen: rateOpen_(), hmClosed: hmClosed_(), rateFrom: rateFrom_() ? Utilities.formatDate(new Date(rateFrom_()), 'Asia/Seoul', 'MM/dd HH:mm') : '' }; }
   if (a === 'adminSet') { need_(p.token, 'a'); return adminSet_(ts_(p.team, p.site), site_(p.site), p.status, p.note); }
   if (a === 'ping') return { ok: true, time: now_() };
   throw new Error('알 수 없는 요청');
