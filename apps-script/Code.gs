@@ -862,7 +862,7 @@ function rankFull_() { // 5분 캐시 — 여럿이 한꺼번에 열어도 시�
   const rk = (L, tb) => { L.forEach(x => { x.r = 1 + L.filter(y => y.quant > x.quant || (tb && y.quant === x.quant && (br[y.id] || 0) > (br[x.id] || 0))).length; }); return L; };
   const today = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
   const F = { from: PRES_FROM, to: PRES_TO, pqTo: PQ_TO, at: now_(), day: today, flags: P.flags || { teams: {}, persons: {} },
-    teams: rk(P.rows.map(r => ({ id: r.team, team: r.team, quant: r.quant, pts: r.pts })), true),
+    teams: rk(P.rows.map(r => ({ id: r.team, team: r.team, quant: r.quant, pts: r.pts, raw: (q => ({ imp: q.imp, click: q.click, lc: q.lc, visit: q.visit, mem: q.mem, sv: q.sv, fv: q.fv, cart: q.cart, alarm: q.alarm, qn: q.qn, qa: q.qa, askSum: q.askSum }))(r.raw || {}) })), true), lv: P.lv || 0, // raw · lv = 블라인드 때 우리 조 숫자만 보여 주기(12/14)
     persons: rk(Object.keys(pq).map(k => { const i = k.indexOf('|'); return { id: k, team: k.slice(0, i), name: k.slice(i + 1), quant: pq[k].quant, pts: pq[k].pts }; })) };
   try { const t = {}, pp = {}; const K7 = ['ctr', 'thumb', 'visit', 'cartRate', 'alarmRate', 'qna', 'ask'], sn = x => [x.r].concat(K7.map(k => x.pts[k] && x.pts[k].v > 0 ? x.pts[k].rank : 0)); F.teams.forEach(x => { t[x.id] = sn(x); }); F.persons.forEach(x => { pp[x.id] = sn(x); }); PropertiesService.getScriptProperties().setProperty('rankSnap_' + today, JSON.stringify({ t: t, p: pp })); } catch (e) {}
   try { F.sales = salesBoard_(); } catch (e) { F.sales = null; }
@@ -957,6 +957,7 @@ function rankShape_(F, myTeam, myKey, prev, today, prev2, admin) { // prev = 어
     teamRiseY: BT ? {} : riseYK(T, prev2 && prev2.t, prev && prev.t, o => ({ team: o.x.team, d: o.d })), personRiseY: BP ? {} : riseYK(P, prev2 && prev2.p, prev && prev.p, o => ({ team: o.x.team, name: o.x.name, d: o.d })),
     teamGap: BT || !mt ? null : gap(T, mt), teamRise: BT ? [] : rise(T, prev && prev.t, 0).map(o => ({ team: o.x.team, d: o.d })), teamRiseK: BT ? {} : riseK(T, prev && prev.t, o => ({ team: o.x.team, d: o.d })),
     hall: BP ? null : hall, nP: P.length,
+    myVals: BT && mt ? { v: (() => { const o = {}; K.forEach(k => { o[k] = (mt.pts[k] || {}).v || 0; }); return o; })(), raw: mt.raw || null, lv: F.lv || 0 } : null, // 12/14 사용자 — 블라인드 동안 우리 조 지표 숫자만(순위 · 다른 조는 안 보임)
     me: BP || !mp ? null : { r: mp.r, ranks: ranks(mp), gap: gap(P, mp), rise: pv(prev && prev.p, mp.id, 0) ? pv(prev.p, mp.id, 0) - mp.r : null },
     personRise: BP ? [] : rise(P, prev && prev.p, 0).map(o => ({ team: o.x.team, name: o.x.name, d: o.d })), personRiseK: BP ? {} : riseK(P, prev && prev.p, o => ({ team: o.x.team, name: o.x.name, d: o.d })) };
 }
