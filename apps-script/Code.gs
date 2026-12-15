@@ -1312,15 +1312,32 @@ function shopBuild1_(site, team, name, force) {
       tr = g.text.slice(0, 30000);
     }
   }
-  const qs = SHOP_Q[site];
-  const g2 = shopGem_({ systemInstruction: { parts: [{ text: SHOP_SYS }] }, contents: [{ role: 'user', parts: [{ text: '[상품 정보]\n' + facts + '\n\n[상세페이지 내용 — 이미지 속 글]\n' + tr + '\n\n아래 질문 4개에 각각 고객에게 답하듯 답해 주세요. 답은 JSON 문자열 배열 하나(답 4개, 질문 순서대로)로만 주세요.\n' + qs.map((q, k) => (k + 1) + '. ' + q).join('\n') }] }], generationConfig: { temperature: 0.2, maxOutputTokens: 4096, responseMimeType: 'application/json', thinkingConfig: { thinkingLevel: 'low' } } }, 60000);
+  const qs = SHOP_Q[site]; const ctx = '[상품 정보]\n' + facts + '\n\n[상세페이지 내용 — 이미지 속 글]\n' + tr;
+  const g2 = shopGem_({ systemInstruction: { parts: [{ text: SHOP_SYS }] }, contents: [{ role: 'user', parts: [{ text: ctx + '\n\n아래 질문 4개에 각각 고객에게 답하듯 답해 주세요. 답은 JSON 문자열 배열 하나(답 4개, 질문 순서대로)로만 주세요.\n' + qs.map((q, k) => (k + 1) + '. ' + q).join('\n') }] }], generationConfig: { temperature: 0.2, maxOutputTokens: 8192, responseMimeType: 'application/json', thinkingConfig: { thinkingLevel: 'low' } } }, 60000);
   if (g2.nokey) return { nokey: true }; if (g2.busy) return { busy: true };
-  let a = null; try { a = JSON.parse(g2.text.replace(/^```(json)?|```$/g, '').trim()); } catch (e) {}
+  let a = shopArr_(g2.text);
+  if (!a) { // 12/16 — 한 번에 4개(JSON)가 안 되면 질문마다 따로 물어 채움(모델이 JSON을 잘라 내거나 다른 모양으로 줄 때)
+    a = [];
+    for (const q of qs) {
+      const g3 = shopGem_({ systemInstruction: { parts: [{ text: SHOP_SYS }] }, contents: [{ role: 'user', parts: [{ text: ctx + '\n\n고객 질문: ' + q }] }], generationConfig: { temperature: 0.2, maxOutputTokens: 2048, thinkingConfig: { thinkingLevel: 'low' } } }, 20000);
+      if (g3.nokey) return { nokey: true }; if (g3.busy || !g3.text) break;
+      a.push(g3.text);
+    }
+  }
   if (!Array.isArray(a) || a.length !== 4) throw new Error('쇼미가 자주 묻는 답을 만들지 못했어요 — 다시 눌러 주세요');
   a = a.map(x => String(x || '').replace(/\*\*/g, '').trim().slice(0, 1500));
   const row = [now_(), team, name, site, ver, tr, JSON.stringify({ v: fv, a: a })];
   const R2 = shopRow_(site, team, name); if (R2) sh_('shop').getRange(R2.i, 1, 1, row.length).setValues([row]); else sh_('shop').appendRow(row);
   return { tr: tr, pre: a, fresh: true };
+}
+// 자주 묻는 답 JSON 읽기 — 배열 4개 · {answers:[…]} · [{answer:…}] · 앞뒤 글이 붙은 경우도 받음(12/16)
+function shopArr_(t) {
+  t = String(t || '').replace(/^```(json)?|```$/g, '').trim(); let a = null;
+  try { a = JSON.parse(t); } catch (e) { const i = t.indexOf('['), j = t.lastIndexOf(']'); if (i >= 0 && j > i) { try { a = JSON.parse(t.slice(i, j + 1)); } catch (e2) {} } }
+  if (a && !Array.isArray(a) && typeof a === 'object') a = Object.values(a).find(Array.isArray) || null;
+  if (!Array.isArray(a)) return null;
+  a = a.map(x => typeof x === 'string' ? x : x && typeof x === 'object' ? String(x.answer || x.a || x.text || Object.values(x).filter(v => typeof v === 'string').pop() || '') : String(x || ''));
+  return a.length === 4 && a.every(x => x.trim()) ? a : null;
 }
 function shopWho_(p) { const w = gWho_(p); if (w.x) throw new Error('쇼미는 대표 상품 페이지에서만 도와드려요'); return w; }
 // 쇼미 묻기 — k(0~3) = 자주 묻는 질문(저장된 답 · 횟수 안 셈) · q = 직접 질문(하루 횟수)
@@ -1367,7 +1384,7 @@ function shopBuild_(p) {
   if (p.dry) return { ok: true, total: L.length, left: todo.length };
   const T0 = Date.now(); let done = 0; const errs = [];
   for (const x of todo) {
-    if (Date.now() - T0 > 150000) break; // 한 번 부를 때 6분 한도 — 새 페이지는 2분 30초 안에서만 시작
+    if (Date.now() - T0 > 120000) break; // 한 번 부를 때 6분 한도 — 새 페이지는 2분 안에서만 시작(12/16 자주 묻는 답을 질문마다 다시 묻는 경우까지 6분 안)
     try { const b = shopBuild1_(x[0], x[1], x[2]); if (b.nokey) return { ok: true, nokey: true }; if (b.busy) { errs.push(x[1] + '조 ' + x[2] + ' — AI가 바빠 다음에'); break; } done++; } catch (e) { errs.push(x[1] + '조 ' + x[2] + ' ' + (x[0] === 'store' ? 'H-스토어' : 'H-펀딩랩') + ' — ' + String(e.message || e).slice(0, 60)); }
   }
   S = sh_('shop').getDataRange().getValues().slice(1);
