@@ -960,7 +960,7 @@ function rankShape_(F, myTeam, myKey, prev, today, prev2, admin) { // prev = 어
     teamRiseY: BT ? {} : riseYK(T, prev2 && prev2.t, prev && prev.t, o => ({ team: o.x.team, d: o.d })), personRiseY: BP ? {} : riseYK(P, prev2 && prev2.p, prev && prev.p, o => ({ team: o.x.team, name: o.x.name, d: o.d })),
     teamGap: BT || !mt ? null : gap(T, mt), teamRise: BT ? [] : rise(T, prev && prev.t, 0).map(o => ({ team: o.x.team, d: o.d })), teamRiseK: BT ? {} : riseK(T, prev && prev.t, o => ({ team: o.x.team, d: o.d })),
     hall: BP ? null : hall, nP: P.length,
-    myVals: BT && mt ? { v: (() => { const o = {}; K.forEach(k => { o[k] = (mt.pts[k] || {}).v || 0; }); return o; })(), raw: mt.raw || null, lv: F.lv || 0 } : null, // 12/14 사용자 — 블라인드 동안 우리 조 지표 숫자만(순위 · 다른 조는 안 보임)
+    myVals: mt ? { v: (() => { const o = {}; K.forEach(k => { o[k] = (mt.pts[k] || {}).v || 0; }); return o; })(), raw: mt.raw || null, lv: F.lv || 0 } : null, // 12/14 사용자 — 우리 조 지표 숫자(다른 조는 안 보임) · 12/15 블라인드와 상관없이 계속 보이게
     me: BP || !mp ? null : { r: mp.r, ranks: ranks(mp), gap: gap(P, mp), rise: pv(prev && prev.p, mp.id, 0) ? pv(prev.p, mp.id, 0) - mp.r : null },
     personRise: BP ? [] : rise(P, prev && prev.p, 0).map(o => ({ team: o.x.team, name: o.x.name, d: o.d })), personRiseK: BP ? {} : riseK(P, prev && prev.p, o => ({ team: o.x.team, name: o.x.name, d: o.d })) };
 }

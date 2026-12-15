@@ -1720,7 +1720,7 @@ function rankShape_(F, myTeam, myKey, prev, today, prev2) { // prev = 어젯밤 
     teamRiseY: BT ? {} : riseYK(T, prev2 && prev2.t, prev && prev.t, o => ({ team: o.x.team, d: o.d })), personRiseY: BP ? {} : riseYK(P, prev2 && prev2.p, prev && prev.p, o => ({ team: o.x.team, name: o.x.name, d: o.d })),
     teamGap: BT || !mt ? null : gap(T, mt), teamRise: BT ? [] : rise(T, prev && prev.t, 0).map(o => ({ team: o.x.team, d: o.d })), teamRiseK: BT ? {} : riseK(T, prev && prev.t, o => ({ team: o.x.team, d: o.d })),
     hall: BP ? null : hall, nP: P.length,
-    myVals: BT && mt ? { v: (() => { const o = {}; K.forEach(k => { o[k] = (mt.pts[k] || {}).v || 0; }); return o; })(), raw: mt.raw || null, lv: F.lv || 0 } : null,
+    myVals: mt ? { v: (() => { const o = {}; K.forEach(k => { o[k] = (mt.pts[k] || {}).v || 0; }); return o; })(), raw: mt.raw || null, lv: F.lv || 0 } : null,
     me: BP || !mp ? null : { r: mp.r, ranks: ranks(mp), gap: gap(P, mp), rise: pv(prev && prev.p, mp.id, 0) ? pv(prev.p, mp.id, 0) - mp.r : null },
     personRise: BP ? [] : rise(P, prev && prev.p, 0).map(o => ({ team: o.x.team, name: o.x.name, d: o.d })), personRiseK: BP ? {} : riseK(P, prev && prev.p, o => ({ team: o.x.team, name: o.x.name, d: o.d })) };
 }
@@ -1750,15 +1750,17 @@ async function vRank() {
     const emptyC = what => `<div class="card blindc" style="background:var(--surface);border-color:var(--line)">⏳ <b>집계 전</b> — 12/8부터 ${what} 기록이 쌓이면 순위가 보여요</div>`;
     const gapTxt = (g, who) => !g ? '' : g.top ? `${who} <b>1위</b> — 지키려면 모든 지표를 고르게` : `<b>${g.to}위</b>까지 가장 차이 나는 지표 → <b>${rkName(g.k)}</b> · 여기를 올리면 가장 빨리 올라가요`;
     let teamSec;
-    if (R.blindT) teamSec = blind('12/15') + (R.myVals ? (() => { const V = R.myVals, W = V.raw, p1 = v => (v * 100).toFixed(1) + '%', n = (a, b) => W ? ` <small class="meta">${a}/${b}</small>` : '';
+    const myCard = R.myVals ? (() => { const V = R.myVals, W = V.raw, p1 = v => (v * 100).toFixed(1) + '%', n = (a, b) => W ? ` <small class="meta">${a}/${b}</small>` : '';
       const L = [['ctr', '광고 CTR', p1(V.v.ctr) + (W ? n(W.click, W.imp) : '')], ['thumb', '썸네일 클릭률', p1(V.v.thumb) + (W ? n(W.lc, V.lv) : '')], ['visit', '상세 방문(1인당)', V.v.visit + (W ? n(W.visit, W.mem + '명') : '')], ['cartRate', '장바구니 전환율', p1(V.v.cartRate) + (W ? n(W.cart, W.sv) : '')], ['alarmRate', '알림 신청 전환율', p1(V.v.alarmRate) + (W ? n(W.alarm, W.fv) : '')], ['qna', 'Q&A 답변율', p1(V.v.qna) + (W ? n(W.qa, W.qn) : '')], ['ask', 'Q&A 질문 수(1인당)', String(V.v.ask)]];
-      return `<div class="card rkme" style="margin-top:10px"><div class="meta">우리 조 지표 <small>(우리 조만 보여요 · 순위와 다른 조 숫자는 12/15 공개)</small></div><div class="kpi" style="margin:8px 0 0">${L.map(x => `<div class="card"><div class="l">${x[1]}</div><div class="v num">${x[2]}</div></div>`).join('')}</div><p class="cap" style="margin:8px 0 0">※ 점수 계산과 같은 기준 — 12/8~12/14 · 같은 기기는 하루 한 번 · 반복 접속 제외 · 썸네일 클릭률 = 우리 카드를 누른 사람 ÷ 목록 방문(H-스토어 + H-펀딩랩) · 5분마다 갱신</p></div>`; })() : '');
+      return `<div class="card rkme" style="margin-top:10px"><div class="meta">우리 조 지표 <small>(우리 조만 보여요 · 다른 조 숫자는 공개하지 않음)</small></div><div class="kpi" style="margin:8px 0 0">${L.map(x => `<div class="card"><div class="l">${x[1]}</div><div class="v num">${x[2]}</div></div>`).join('')}</div><p class="cap" style="margin:8px 0 0">※ 점수 계산과 같은 기준 — 12/8~12/14 · 같은 기기는 하루 한 번 · 반복 접속 제외 · 썸네일 클릭률 = 우리 카드를 누른 사람 ÷ 목록 방문(H-스토어 + H-펀딩랩) · 5분마다 갱신</p></div>`; })() : ''; // 12/15 강사 — 블라인드와 상관없이 우리 조 지표 숫자는 계속 보임
+    if (R.blindT) teamSec = blind('12/15') + myCard;
     else if (R.emptyT) teamSec = emptyC('조 상품');
     else {
       const T = R.teams || [], crowns = RK.map(([k, lb]) => { const w = T.filter(x => x.ranks[k] === 1); return w.length ? `<span class="chip">👑 ${lb} <b>${w.map(x => x.team + '조').join(' · ')}</b></span>` : ''; }).join('');
       const my = T.find(x => x.team === R.myTeam);
       teamSec = `${crowns ? `<div class="chips">${crowns}</div>` : ''}
         ${my ? `<div class="card rkme" style="margin-bottom:10px"><div class="meta">우리 조</div>${!RK.some(([k]) => my.ranks[k]) ? '<div class="meta" style="margin-top:6px">아직 쌓인 기록이 없어요 — 첫 방문 · 장바구니 · 알림 신청부터</div>' : ''}<div class="big" ${!RK.some(([k]) => my.ranks[k]) ? 'hidden' : ''}>${my.r}위 <small class="meta">/ ${T.length}개 조</small>${mv(my.pr, my.r)}</div><div ${!RK.some(([k]) => my.ranks[k]) ? 'hidden' : ''}>${gapTxt(R.teamGap, '지금')}</div></div>` : ''}
+        ${myCard}
         ${riseBox('어제보다 가장 많이 오른 조', R.teamRise, R.teamRiseK, x => esc(x.team) + '조', R.teamRiseY)}
         <div class="tblw"><table class="rank"><thead><tr><th>순위 <small class="meta">(어젯밤 대비)</small></th><th>조</th>${RK.map(([k, lb]) => `<th class="r">${lb}</th>`).join('')}</tr></thead><tbody>${T.map(x => `<tr class="${x.team === R.myTeam ? 'mine' : ''}"><td>${RK.some(([k]) => x.ranks[k]) ? `<b>${x.r}</b>${mv(x.pr, x.r)}` : '<span class="meta">—</span>'}</td><td><b>${esc(x.team)}조</b> <span class="meta">${esc(tn(x.team))}</span>${FL.teams.some(f => f.team === x.team) ? ' <b style="color:#C0392B">⚠ 의심 활동</b>' : ''}</td>${RK.map(([k]) => `<td class="r">${rc(x.ranks[k])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
         <p class="cap">※ 점수는 가리고 순위만 · 상세 방문은 1인당 · Q&A 질문 수는 조원 평균(조로 입장해 남긴 질문 포함) · 광고 CTR은 조 광고 · 종합 순위가 같으면 지인 링크로 데려온 지인이 많은 조가 앞 · 12/13~12/14는 블라인드</p>`;
