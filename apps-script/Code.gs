@@ -165,6 +165,7 @@ function route_(p) {
   if (a === 'adminLogin') return login_(p.pw, 'ADMIN_PW', 'a');
   if (a === 'adminList') { need_(p.token, 'a'); return { ok: true, rows: adminRows_(), stats: stats_(), persons: personsAll_(), ads: adAll_(), brought: (adStatsAll_()._brought || {}), rateOpen: rateOpen_(), hmClosed: hmClosed_(), rateFrom: rateFrom_() ? Utilities.formatDate(new Date(rateFrom_()), 'Asia/Seoul', 'MM/dd HH:mm') : '' }; }
   if (a === 'adminSet') { need_(p.token, 'a'); return adminSet_(ts_(p.team, p.site), site_(p.site), p.status, p.note); }
+  if (a === 'salesDaily') { need_(p.token, 'a'); return Object.assign({ ok: true }, salesDaily_()); } // 12/16 — H-마켓 일별 추정 매출 · 마켓 입장 기준 구매 전환율(강사만)
   if (a === 'ping') return { ok: true, time: now_() };
   throw new Error('알 수 없는 요청');
 }
@@ -914,6 +915,39 @@ function salesBoard_() { // H-마켓 추정 매출(12/10) — 트래픽 × 전�
   const persons = Object.keys(PP).map(k => PP[k]).filter(x => x.sales > 0).sort((a, b) => b.sales - a.sales || b.orders - a.orders);
   const sum = k => teams.reduce((a, x) => a + x[k], 0) + P[k];
   return { from: from, at: now_(), maxQ: MAX_Q, total: { traffic: sum('traffic'), orders: sum('orders'), sales: sum('sales') }, team: { traffic: teams.reduce((a, x) => a + x.traffic, 0), orders: teams.reduce((a, x) => a + x.orders, 0), sales: teams.reduce((a, x) => a + x.sales, 0), goal: teams.reduce((a, x) => a + x.goal, 0) }, person: P, teams: teams, persons: persons };
+}
+// H-마켓 일별 추정 매출(12/16 강사 요청 · 강사 화면만) — salesBoard_와 같은 규칙 · 같은 순서로 세고 날짜(한국 시간)만 나눔(날짜별 합 = 전체 합)
+// 마켓 입장 = 그날 H-마켓에 들어온 서로 다른 사람(목록을 연 사람 + 상세로 바로 들어온 사람 · 브라우저 표시로 셈 · 반 친구가 개인 갤러리에 나로 입장하면 이름으로 셈)
+// 산 사람 = 그날 장바구니 · 알림 신청이 매출로 잡힌 서로 다른 사람 · 구매 전환율 = 산 사람 ÷ 마켓 입장
+function salesDaily_() {
+  const from = PRES_FROM, base = t => String(t).replace(/[ab]$/, ''), inR = t => day_(t) >= from;
+  const pub = {}; rows_().slice(1).forEach(r => { pub[String(r[0]) + '|' + r[1]] = parse_(r[4]); });
+  const sp = d => d ? Math.max(0, (+d.price || 0) - (d.discOn === '설정함' ? +d.disc || 0 : 0)) : 0;
+  const capOf = d => { const m = Math.floor(+(d && d.maxQty) || 0); return m > 0 ? Math.max(MAX_Q - 1, Math.min(MAX_Q + 1, m)) : MAX_Q; };
+  const cartVal = (d, opt, qty) => { if (!d) return 0; const b = sp(d), O = d.options || []; let left = capOf(d); const parts = String(opt || '').split(' / ').filter(Boolean);
+    if (!parts.length) return b * Math.min(+qty || 1, left); let v = 0;
+    parts.forEach(x => { if (left <= 0) return; const m = x.match(/^(.*?)(?: ×(\d+))?$/) || [x, x]; const o = O.find(z => z.name === m[1]); const q = Math.min(+m[2] || 1, left); left -= q; v += (b + (o ? +o.add || 0 : 0)) * q; }); return v; };
+  const minRw = d => { const P = ((d && d.rewards) || []).map(r => +r.price || 0).filter(x => x > 0); return P.length ? Math.min.apply(null, P) : 0; };
+  const rwVal = (d, want) => { const w = String(want || ''); const r = ((d && d.rewards) || []).find(x => x.name && (w === x.name || w.slice(-(x.name.length + 3)) === ' · ' + x.name)); return r ? +r.price || 0 : minRw(d); };
+  const D = {}; const at = v => { const k = day_(v); return D[k] = D[k] || { day: k, traffic: 0, orders: 0, sales: 0, ppl: {}, buy: {} }; };
+  const who = w => { w = String(w || '').replace(/^f:/, ''); return w && !blocked_(w) ? w : ''; };
+  const enter = (v, w) => { w = who(w); if (w) at(v).ppl[w] = 1; };
+  const bought = (v, w) => { w = who(w); if (w) { const x = at(v); x.buy[w] = 1; x.ppl[w] = 1; } };
+  const seen = once_(); const ok = t => MAIN.indexOf(base(t)) >= 0;
+  sh_('visit').getDataRange().getValues().slice(1).forEach(r => { if (!ok(r[1]) || !inR(r[0])) return; if (seen(r[4], 'v' + base(r[1]) + r[2] + day_(r[0]))) at(r[0]).traffic++; enter(r[0], r[4]); });
+  sh_('cart').getDataRange().getValues().slice(1).forEach(r => { if (ok(r[1]) && inR(r[0]) && seen(r[6], 'c' + base(r[1]))) { const x = at(r[0]); x.orders++; x.sales += cartVal(pub[String(r[1]) + '|store'], r[2], r[3]); bought(r[0], r[6]); } });
+  sh_('alarm').getDataRange().getValues().slice(1).forEach(r => { if (ok(r[1]) && inR(r[0]) && seen(r[5], 'a' + base(r[1]))) { const x = at(r[0]); x.orders++; x.sales += rwVal(pub[String(r[1]) + '|fund'], r[3]); bought(r[0], r[5]); } });
+  const G = {}; sh_('person').getDataRange().getValues().slice(1).forEach(v => { G[String(v[0]) + '|' + String(v[1])] = { store: parse_(v[7]), fund: parse_(v[8]) }; });
+  sh_('pextra').getDataRange().getValues().slice(1).forEach(v => { const k = String(v[0]) + '|' + String(v[1]); (G[k] = G[k] || {})['store:x' + v[2]] = parse_(v[4]); });
+  const pm = {};
+  sh_('preact').getDataRange().getValues().slice(1).forEach(r => { if (!inR(r[0])) return; const kind = String(r[4]), site = String(r[3]), k = String(r[1]) + '|' + String(r[2]), w = String(r[5]); if (['visit', 'cart', 'alarm'].indexOf(kind) < 0 || !w || blocked_(w)) return;
+    const key = w + '#' + kind + site + k + (kind === 'visit' ? day_(r[0]) : ''); if (pm[key]) return; pm[key] = 1; const g = G[k] || {}; if (site.indexOf('store:x') === 0 && !g[site]) return;
+    const x = at(r[0]); if (kind === 'visit') { x.traffic++; enter(r[0], w); } else { x.orders++; x.sales += kind === 'alarm' ? minRw(g.fund) : sp(site === 'store' ? g.store : g[site]); bought(r[0], w); } });
+  const LV = { store: 1, fund: 1, 'g:store': 1, 'g:fund': 1 };
+  sh_('lview').getDataRange().getValues().slice(1).forEach(r => { if (inR(r[0]) && LV[String(r[1])]) enter(r[0], r[3]); });
+  const today = today_(), days = []; for (let d = new Date(from + 'T00:00:00Z'); ; d.setUTCDate(d.getUTCDate() + 1)) { const k = d.toISOString().slice(0, 10); if (k > today) break; days.push(k); }
+  Object.keys(D).forEach(k => { if (days.indexOf(k) < 0 && k >= from) days.push(k); }); days.sort();
+  return { from: from, at: now_(), days: days.map(k => { const x = D[k] || { traffic: 0, orders: 0, sales: 0, ppl: {}, buy: {} }; return { day: k, traffic: x.traffic, orders: x.orders, sales: x.sales, entries: Object.keys(x.ppl).length, buyers: Object.keys(x.buy).length }; }) };
 }
 // 교육생에게 보낼 추정 매출 — 공헌이익 금액은 우리 조 · 강사만 · 개인은 TOP 10 + 내 순위(나만) · 블라인드(조 12/13~ · 개인 12/14~) 동안은 순서를 가림
 function salesShape_(S, myTeam, myKey, admin, BT, BP) {
