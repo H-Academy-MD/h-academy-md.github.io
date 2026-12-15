@@ -759,7 +759,7 @@ async function vGalItem(site, a, b) {
         + `<div class="sec qnaBox" id="qna"></div>${FAIRNOTE}${hmBox(r)}<div class="sec">${scoreBox()}</div>`
         + `<div class="fixbar" id="fixbar" aria-hidden="true"><div class="wrap">${st ? storeBtns(item) : fundBtns(team, item)}</div></div>`;
       bindItem(site, team, item, draw); watchFix(); qnaMount({ pid, site });
-      if (r.inClass && !r.extra && viewTok() && (r.rateOpen || auth.a)) shopMount(site, pid, `${team}조 ${name}`); hmBind(r, pid, draw); // 12/16 반 친구 평가를 열 때 함께 보임(그 전에는 강사만)
+      if (r.inClass && !r.extra && viewTok() && (r.rateOpen || auth.a || r.self)) shopMount(site, pid, `${team}조 ${name}`); hmBind(r, pid, draw); // 12/16 반 친구 평가를 열 때 함께 보임(그 전에는 강사만)
       const nb = $('#nextRate');
       if (nb) { rateInfo().then(R => { const all = R.store.all + R.fund.all, n = R.store.n + R.fund.n; if ($('#rateCnt')) $('#rateCnt').textContent = `평가 진행 ${n} / ${all} — 전체 대표 상품을 모두 평가해 주세요`; nb.onclick = () => { const x = R.next(site); if (!x) { toast('🎉 모든 대표 상품을 평가했어요 — 고마워요!'); return; } location.hash = '#/gallery/' + x[0] + '/' + encodeURIComponent(x[1].pid); }; }).catch(() => { nb.onclick = () => { location.hash = '#/gallery/' + site; }; }); }
       const f = $('#scf');
