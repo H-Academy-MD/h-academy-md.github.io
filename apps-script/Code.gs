@@ -452,7 +452,7 @@ const AD_ZERO = { imp: 0, click: 0, conv: 0, fimp: 0, fclick: 0, fconv: 0, cost:
 function adMine_(owner) { const st = adStatsAll_(); const day = today_(); return adRows_().filter(r => String(r[2]) === owner).map(r => { const a = adObj_(r); a.stats = st[a.id] || AD_ZERO; a.plan = adPlan_(a, st, day); a.before = adWinSum_(a.stats, adWin_(a.owner), day); delete a.stats.d; return a; }); }
 function adAll_() { const st = adStatsAll_(); return adRows_().map(r => { const a = adObj_(r); a.stats = st[a.id] || AD_ZERO; a.brought = (st._brought || {})[a.owner] || 0; return a; }); }
 // 기간 안에 지인 링크(by)로 들어와 광고를 본 · 누른 서로 다른 지인 수 — { '1': 3, '3|홍길동': 1 }
-function broughtIn_(from, to) { const m = {}; sh_('adlog').getDataRange().getValues().slice(1).forEach(r => { const d = day_(r[0]); if (d < from || d > to) return; if (String(r[3]).indexOf('f:') !== 0 || !r[4] || blocked_(r[3])) return; (m[String(r[4])] = m[String(r[4])] || {})[String(r[3])] = 1; }); const o = {}; Object.keys(m).forEach(k => { o[k] = Object.keys(m[k]).length; }); return o; }
+function broughtIn_(from, to) { const m = {}; sh_('adlog').getDataRange().getValues().slice(1).forEach(r => { const d = day_(r[0]); if (d < from || d > to) return; if (String(r[3]).indexOf('f:') !== 0 || !r[4] || blocked_(r[3])) return; let b = String(r[4]); try { b = decodeURIComponent(b); } catch (e) {} const t = b.split('|')[0].replace(/[ab]$/, ''); (m[t] = m[t] || {})[String(r[3])] = 1; }); const o = {}; Object.keys(m).forEach(k => { o[k] = Object.keys(m[k]).length; }); return o; } // 12/15 강사 확인 — 조 링크 + 조원 개인 링크를 조로 합침(같은 기기는 한 번)
 function adBrought_(owner) { return (adStatsAll_()._brought || {})[owner] || 0; }
 const AD_GOALS = ['인지도', '트래픽', '판매'];
 function adSave_(owner, ad) {
