@@ -559,7 +559,8 @@ const SCORE_MAX = [25, 10, 5, 5, 5]; // 개별 심사 정성 50점 — 12/5 전�
 // 반 친구 평가(개별 심사 정성) 열기 · 닫기 — 강사 화면 버튼 · 처음 연 시각(RATE_FROM) 전에 남긴 평가는 점수 · 현황에서 뺌(12/9 사용자 결정: 미리 남긴 평가 지움)
 function rateOpen_() { return cfg_('RATE_OPEN') === 'Y'; }
 function rateFrom_() { const v = cfg_('RATE_FROM'); return /^t\d+$/.test(v) ? +v.slice(1) : 0; } // 't' + 밀리초로 저장(시트가 날짜로 바꾸지 않게)
-function rateOkFn_() { const f = rateFrom_(); return r => !!f && tms_(r[0]) >= f; }
+// 12/16 강사 결정: '설정' 탭 RATE_EXCLUDE(예: 5|신승학,2|김명준)에 적은 평가자의 평가는 지우지 않고 계산에서만 뺌(AI로 매긴 평가)
+function rateOkFn_() { const f = rateFrom_(); const X = {}; String(cfg_('RATE_EXCLUDE') || '').split(',').forEach(s => { s = s.trim(); if (s) X[s] = 1; }); return r => !!f && tms_(r[0]) >= f && !X[String(r[4])]; }
 function scF_(r) { return String(r[12]) === '50' ? 1 : 0.5; }
 // 세부 질문 10개(12/11) — 질문마다 1~5점 → 항목 점수 = 그 항목 질문 평균 ÷ 5 × 배점(소수 첫째 자리) · 질문 k가 속한 항목 번호(화면 SCORE_QS와 같은 순서)
 const SCORE_QMAP = [0, 0, 0, 1, 1, 2, 2, 3, 4, 4];
