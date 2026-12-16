@@ -1378,7 +1378,8 @@ function shopWho_(p) { const w = gWho_(p); if (w.x) throw new Error('쇼미는 �
 function shopAsk_(p) {
   let who; try { who = viewer_(p.token); } catch (e) { throw new Error('쇼미는 우리 반 입장 뒤에 쓸 수 있어요'); }
   const site = site_(p.site), w = shopWho_(p);
-  if (who !== '강사' && !rateOpen_() && who !== w.team + '|' + w.name) throw new Error('쇼미는 12/16 개별 심사 때 반 친구 평가와 함께 열려요(내 대표 상품 페이지에서는 미리 써 볼 수 있어요)'); // 12/16 강사 결정: 평가 열기 전에도 내 페이지에서는 쇼미로 미리 점검 const cache = CacheService.getScriptCache(); const bk = 'shopb:' + site + ':' + w.team + '|' + w.name;
+  if (who !== '강사' && !rateOpen_() && who !== w.team + '|' + w.name) throw new Error('쇼미는 12/16 개별 심사 때 반 친구 평가와 함께 열려요(내 대표 상품 페이지에서는 미리 써 볼 수 있어요)'); // 12/16 강사 결정: 평가 열기 전에도 내 페이지에서는 쇼미로 미리 점검
+  const cache = CacheService.getScriptCache(); const bk = 'shopb:' + site + ':' + w.team + '|' + w.name;
   const ensure = needTr => { // 읽은 내용 · 자주 묻는 답 — 없거나 바뀌었으면 지금 읽음(다른 사람이 읽는 중이면 기다리라고) · 자주 묻는 답은 10분 기억(시트의 긴 글을 매번 안 읽게)
     const d = shopPage_(site, w.team, w.name); const ver = shopImgVer_(d, site), fv = shopDigest_(shopFacts_(d, site)); const pk = 'shopp:' + site + ':' + shopDigest_(w.team + '|' + w.name + '|' + ver + '|' + fv);
     if (!needTr) { const c = parse_(cache.get(pk)); if (Array.isArray(c) && c.length === 4) return { pre: c, d: d }; }
