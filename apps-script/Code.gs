@@ -969,7 +969,16 @@ function rankClass_(token) {
   const y2 = new Date(); y2.setDate(y2.getDate() - 2); let prev2 = null; try { prev2 = JSON.parse(PropertiesService.getScriptProperties().getProperty('rankSnap_' + Utilities.formatDate(y2, 'Asia/Seoul', 'yyyy-MM-dd')) || 'null'); } catch (e) {}
   const R = rankShape_(F, myTeam.replace(/[ab]$/, ''), myKey, prev, F.day, prev2, k === 'a');
   R.sales = salesShape_(F.sales, myTeam.replace(/[ab]$/, ''), myKey, k === 'a', R.blindT, R.blindP);
+  if (myKey && R.me && !rateOpen_()) { try { R.me.detail = myDetail_(myKey); } catch (e) {} }
   return R;
+}
+// 12/17 강사 결정: 개별 심사가 끝났으니 '내 순위'에 내 것만 전부 공개 — 지표별 실제 수치 · 점수 · 순위 + 정량 50 · 정성 50(H-스토어 반 친구 평가) · 합계 100 · 합계 순위(강사 개별 심사 표와 같은 계산)
+function myDetail_(key) {
+  const pq = cjson_('pqAll', 300, personQuant_); const st = personStatsFast_(); const o = pq[key]; if (!o) return null;
+  const qual = x => { const s = (st[x] || {}).store || {}; return s.n ? Math.round((+s.avg || 0) * 10) / 10 : 0; };
+  const tot = x => Math.round((((pq[x] || {}).quant || 0) + qual(x)) * 10) / 10;
+  const T = tot(key), keys = Object.keys(pq);
+  return { pts: o.pts, quant: o.quant, qual: qual(key), total: T, trank: 1 + keys.filter(x => tot(x) > T).length, n: keys.length };
 }
 // 정량 순위 → 교육생에게 보낼 모양(12/7 확정) — 점수 · 수치는 빼고 순위만 · 지표별 1위 · 오늘의 상승왕 · 다음 순위까지 가장 차이 나는 지표 · 개인은 명예의 전당(지표별 TOP 3) + 내 순위(나만) · 막판 블라인드(조 12/13~ · 개인 12/14~)
 function rankShape_(F, myTeam, myKey, prev, today, prev2, admin) { // prev = 어젯밤 순위 · prev2 = 그젯밤 순위(어제의 상승왕) · admin = 강사(블라인드 없이 봄 · 12/14)

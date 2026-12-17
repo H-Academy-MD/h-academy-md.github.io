@@ -1734,6 +1734,14 @@ function rankShape_(F, myTeam, myKey, prev, today, prev2) { // prev = 어젯밤 
     personRise: BP ? [] : rise(P, prev && prev.p, 0).map(o => ({ team: o.x.team, name: o.x.name, d: o.d })), personRiseK: BP ? {} : riseK(P, prev && prev.p, o => ({ team: o.x.team, name: o.x.name, d: o.d })) };
 }
 /* ===== 정량 순위 (#/rank) — 12/8~ 조(12/8~12/14) · 개인(12/8~12/15) 정량 50점 · 7개 지표별 순위 · 반 안에서만 · 5분마다 갱신 ===== */
+// 12/17 강사 결정: 개별 심사가 끝난 뒤 '내 순위'에 내 점수 전부 공개(나만 보임) — 지표별 실제 수치 · 점수 · 순위 + 정량 · 정성 · 합계
+const PW_SHOW = { ctr: 7.5, thumb: 7.5, visit: 5, cartRate: 10, alarmRate: 10, qna: 5, ask: 5 };
+function myDetail(d) {
+  if (!d || !d.pts) return '';
+  const val = (k, v) => k === 'visit' ? (+v || 0).toLocaleString('ko-KR') : k === 'ask' ? (+v || 0) + '개' : ((+v || 0) * 100).toFixed(1) + '%';
+  const rows = RK.map(([k, lb]) => { const p = d.pts[k] || {}; return `<tr><td>${lb}</td><td class="r num">${p.v ? val(k, p.v) : '<span class="meta">기록 없음</span>'}</td><td class="r num"><b>${p.pt || 0}</b> <small class="meta">/ ${PW_SHOW[k]}</small></td><td class="r num">${p.v ? p.rank + '위' : '—'}</td></tr>`; }).join('');
+  return `<div style="margin-top:12px"><div class="meta" style="margin-bottom:6px"><b>내 개별 심사 점수</b> <small>(나만 보여요 · 개별 심사가 끝나 공개)</small></div><div class="tblw"><table><thead><tr><th>지표</th><th class="r">실제 수치</th><th class="r">점수</th><th class="r">반 순위</th></tr></thead><tbody>${rows}<tr style="font-weight:700"><td>정량</td><td></td><td class="r num">${d.quant} <small class="meta">/ 50</small></td><td></td></tr><tr style="font-weight:700"><td>정성 <small class="meta">반 친구 평가 · H-스토어</small></td><td></td><td class="r num">${d.qual} <small class="meta">/ 50</small></td><td></td></tr><tr style="font-weight:700"><td>합계</td><td></td><td class="r num">${d.total} <small class="meta">/ 100</small></td><td class="r num">${d.trank}위</td></tr></tbody></table></div><p class="cap">※ 대표 상품 12/8~12/15 기록 · 지표마다 반 순위로 점수(1위 = 배점 전부 · 기록 없으면 0점) · 정성은 평가를 연 뒤 받은 H-스토어 반 친구 평가 평균</p></div>`;
+}
 const RK = [['ctr', '광고 CTR'], ['thumb', '썸네일 클릭률'], ['visit', '상세 방문'], ['cartRate', '장바구니 전환율'], ['alarmRate', '알림 신청 전환율'], ['qna', 'Q&A 답변율'], ['ask', 'Q&A 질문 수']];
 const rkName = k => (RK.find(x => x[0] === k) || [k, k])[1];
 let rkTab = 't'; // 심사 지표 탭(조 · 개인)
@@ -1779,7 +1787,7 @@ async function vRank() {
     else if (R.emptyP) perSec = emptyC('개인 대표 상품');
     else {
       const me = R.me;
-      perSec = `${me ? `<div class="card rkme" style="margin-bottom:10px"><div class="meta">내 순위 <small>(나만 보여요)</small></div><div class="big" ${!RK.some(([k]) => me.ranks[k]) ? 'hidden' : ''}>${me.r}위 <small class="meta">/ ${R.nP}명</small>${me.rise != null ? mv(me.r + me.rise, me.r) : ''}</div><div ${!RK.some(([k]) => me.ranks[k]) ? 'hidden' : ''}>${gapTxt(me.gap, '지금')}</div><div class="chips" style="margin-top:8px">${RK.map(([k, lb]) => me.ranks[k] ? `<span class="chip">${lb} ${me.ranks[k] === 1 ? '👑 ' : ''}<b>${me.ranks[k]}위</b></span>` : '').join('') || '<span class="meta">아직 쌓인 기록이 없어요</span>'}</div></div>` : `<div class="card rkme" style="margin-bottom:10px"><div class="meta">내 순위</div><div class="meta" style="margin-top:6px">개인(조 · 이름 · 본인 번호)으로 입장하면 내 순위가 보여요</div></div>`}
+      perSec = `${me ? `<div class="card rkme" style="margin-bottom:10px"><div class="meta">${me.detail ? '내 정량 순위' : '내 순위'} <small>(나만 보여요)</small></div><div class="big" ${!RK.some(([k]) => me.ranks[k]) ? 'hidden' : ''}>${me.r}위 <small class="meta">/ ${R.nP}명</small>${me.rise != null ? mv(me.r + me.rise, me.r) : ''}</div><div ${!RK.some(([k]) => me.ranks[k]) ? 'hidden' : ''}>${gapTxt(me.gap, '지금')}</div><div class="chips" style="margin-top:8px">${RK.map(([k, lb]) => me.ranks[k] ? `<span class="chip">${lb} ${me.ranks[k] === 1 ? '👑 ' : ''}<b>${me.ranks[k]}위</b></span>` : '').join('') || '<span class="meta">아직 쌓인 기록이 없어요</span>'}</div>${myDetail(me.detail)}</div>` : `<div class="card rkme" style="margin-bottom:10px"><div class="meta">내 순위</div><div class="meta" style="margin-top:6px">개인(조 · 이름 · 본인 번호)으로 입장하면 내 순위가 보여요</div></div>`}
         ${riseBox('어제보다 가장 많이 오른 사람', R.personRise, R.personRiseK, x => esc(x.team) + '조 ' + esc(x.name), R.personRiseY)}
         <h3 style="margin:18px 0 8px">🏛️ 명예의 전당 <small class="meta" style="font-weight:500">지표별 TOP 3</small></h3>
         <div class="hall">${RK.map(([k, lb]) => { const L = (R.hall || {})[k] || []; return `<div class="card"><div class="meta"><b>${lb}</b></div>${L.length ? L.map(x => `<div class="hrow ${R.me && R.myTeam === x.team && false ? 'mine' : ''}">${x.rank === 1 ? '🥇' : x.rank === 2 ? '🥈' : '🥉'} ${esc(x.team)}조 ${esc(x.name)}</div>`).join('') : '<div class="meta" style="margin-top:6px">아직 없음 — 첫 주인공이 되어 보세요</div>'}</div>`; }).join('')}</div>
