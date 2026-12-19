@@ -1595,7 +1595,7 @@ function rnRoute_(p) {
   throw new Error('알 수 없는 요청');
 }
 function rnOn_() { return cfg_('RN_ON') === 'Y'; }
-function rnClear_() { try { CacheService.getScriptCache().removeAll(['rn:home', 'rn:prods', 'rn:promos', 'rn:tabord']); } catch (e) {} }
+function rnClear_() { try { CacheService.getScriptCache().removeAll(['rn:home', 'rn:prods', 'rn:promos', 'rn:tabord']); } catch (e) {} } // rn:flow · rn:pvis는 2분 캐시(기록이 쌓이는 숫자)
 function rnNorm_(q) { return String(q || '').toLowerCase().replace(/\s+/g, '').slice(0, 30); }
 function rnSetKV_(k, key, val, re) {
   if (!key || !re.test(val)) throw new Error('값이 맞지 않습니다');
@@ -1642,15 +1642,15 @@ function rnProdsBuild_() {
   sh_('person').getDataRange().getValues().slice(1).forEach(r => { const d = parse_(r[7]); if (!d) return; const team = String(r[0]), name = String(r[1]); push('p:' + team + '|' + name, d, '#/gallery/store/' + pid_(team, name), team + '|' + name, team); });
   sh_('pextra').getDataRange().getValues().slice(1).forEach(r => { const d = parse_(r[4]); if (!d) return; const team = String(r[0]), name = String(r[1]), x = 'x' + (+r[2]); push('p:' + team + '|' + name + '|' + x, d, '#/gallery/store/' + pid_(team, name) + x, team + '|' + name, team); });
   // 반응 숫자 — 장바구니 · 찜(좋아요) · 구매(H-머니 + 바로 구매) · 진열 점수(12/17~23 방문 + 장바구니 + 찜)
-  const S = {}; const g = k => (S[k] = S[k] || { cart: 0, like: 0, buy: 0, disp: 0 });
+  const S = {}; const g = k => (S[k] = S[k] || { cart: 0, like: 0, buy: 0, disp: 0, pv: 0 }); const RN_FROM = '2026-12-24'; // pv = 리뉴얼(12/24) 뒤 상품 페이지 방문 수
   const inD = t => { const d = day_(t); return d >= RN_DISP[0] && d <= RN_DISP[1]; };
   sh_('cart').getDataRange().getValues().slice(1).forEach(r => { if (blocked_(r[6])) return; const o = g('t:' + String(r[1])); o.cart++; if (inD(r[0])) o.disp++; });
   sh_('like').getDataRange().getValues().slice(1).forEach(r => { if (r[2] !== 'store' || blocked_(r[3])) return; const o = g('t:' + String(r[1])); o.like++; if (inD(r[0])) o.disp++; });
-  sh_('visit').getDataRange().getValues().slice(1).forEach(r => { if (r[2] !== 'store' || blocked_(r[4]) || !inD(r[0])) return; g('t:' + String(r[1])).disp++; });
-  sh_('preact').getDataRange().getValues().slice(1).forEach(r => { const site = String(r[3]); if (site.indexOf('store') !== 0 || blocked_(r[5])) return; const k = 'p:' + String(r[1]) + '|' + String(r[2]) + (site.indexOf(':') > 0 ? '|' + site.split(':')[1] : ''); const kd = String(r[4]); const o = g(k); if (kd === 'cart') o.cart++; else if (kd === 'like') o.like++; if ((kd === 'cart' || kd === 'like' || kd === 'visit') && inD(r[0])) o.disp++; });
+  sh_('visit').getDataRange().getValues().slice(1).forEach(r => { if (r[2] !== 'store' || blocked_(r[4])) return; if (inD(r[0])) g('t:' + String(r[1])).disp++; if (day_(r[0]) >= RN_FROM) g('t:' + String(r[1])).pv++; });
+  sh_('preact').getDataRange().getValues().slice(1).forEach(r => { const site = String(r[3]); if (site.indexOf('store') !== 0 || blocked_(r[5])) return; const k = 'p:' + String(r[1]) + '|' + String(r[2]) + (site.indexOf(':') > 0 ? '|' + site.split(':')[1] : ''); const kd = String(r[4]); const o = g(k); if (kd === 'cart') o.cart++; else if (kd === 'like') o.like++; if ((kd === 'cart' || kd === 'like' || kd === 'visit') && inD(r[0])) o.disp++; if (kd === 'visit' && day_(r[0]) >= RN_FROM) o.pv++; });
   hmRows_().forEach(x => { if (!x.off && x.kind === 'buy') g('p:' + x.team + '|' + x.name).buy++; });
   const seen = {}; sh_('rbuy').getDataRange().getValues().slice(1).forEach(r => { const k = String(r[1]), w = String(r[2]); if (blocked_(w) || seen[k + '#' + w]) return; seen[k + '#' + w] = 1; g(k).buy++; });
-  out.forEach(o => { Object.assign(o, S[o.k] || { cart: 0, like: 0, buy: 0, disp: 0 }); });
+  out.forEach(o => { Object.assign(o, S[o.k] || { cart: 0, like: 0, buy: 0, disp: 0, pv: 0 }); });
   return out;
 }
 function rnProdsPub_() { return rnProdsAll_().map(o => ({ k: o.k, title: o.title, brand: o.brand, price: o.price, list: o.list, thumb: o.thumb, tags: o.tags, url: o.url, store: o.store, cart: o.cart, like: o.like, buy: o.buy, disp: o.disp, old: o.old, mine: '' })); }
@@ -1702,6 +1702,15 @@ function rnPromoView_(p) {
   if (!canSee) throw new Error('아직 준비 중인 기획전이에요');
   const items = x.items.map(k => byK[k]).filter(Boolean).map(o => ({ k: o.k, title: o.title, brand: o.brand, price: o.price, list: o.list, thumb: o.thumb, url: o.url, store: o.store, cart: o.cart, like: o.like, buy: o.buy }));
   return { ok: true, promo: Object.assign(rnPromoCard_(x), { owner: x.kind === 'team' ? '운영' + x.team + '팀' : '운영' + x.team + '팀 MD' }), items: items, visitors: rnPromoVisitors_()[id] || 0 };
+}
+// 기획전별 · 들어온 구좌별 서로 다른 방문자 + 홈 방문자(홈을 본 서로 다른 사람) → 구좌 클릭률 = 그 구좌로 기획전에 들어온 사람 ÷ 홈을 본 사람
+function rnFlow_() {
+  return cjson_('rn:flow', 120, () => {
+    const by = {}, src = {}, s1 = {}, s2 = {}, home = {};
+    sh_('rpv').getDataRange().getValues().slice(1).forEach(r => { const id = String(r[1]), w = String(r[3]), sc = String(r[2] || 'direct'); if (blocked_(w)) return; const k = id + '#' + sc + '#' + w; if (s1[k]) return; s1[k] = 1; const o = by[id] = by[id] || {}; o[sc] = (o[sc] || 0) + 1; if (!s2[sc + '#' + w]) { s2[sc + '#' + w] = 1; src[sc] = (src[sc] || 0) + 1; } });
+    sh_('rimp').getDataRange().getValues().slice(1).forEach(r => { if (String(r[1]) !== 'home') return; const w = String(r[2]); if (!blocked_(w)) home[w] = 1; });
+    return { by: by, src: src, home: Object.keys(home).length };
+  });
 }
 function rnPromoVisitors_() { return cjson_('rn:pvis', 120, () => { const m = {}, seen = {}; sh_('rpv').getDataRange().getValues().slice(1).forEach(r => { const id = String(r[1]), w = String(r[3]); if (blocked_(w) || seen[id + '#' + w]) return; seen[id + '#' + w] = 1; m[id] = (m[id] || 0) + 1; }); return m; }); }
 /* ---------- 상태(편성 · 사다리) ---------- */
@@ -1861,7 +1870,7 @@ function rnShopAdmin_(p) {
   sh_('rsearch').getDataRange().getValues().slice(1).forEach(r => { if (+r[2] > 0 || tms_(r[0]) < since) return; const q = rnNorm_(r[1]); if (!q || blocked_(r[3])) return; const o = F[q] = F[q] || { q: String(r[1]).trim(), who: {}, last: '' }; o.who[String(r[3])] = 1; o.last = fmtT_(r[0]); });
   const fails = Object.keys(F).map(q => ({ q: F[q].q, n: Object.keys(F[q].who).length, last: F[q].last })).sort((a, b) => b.n - a.n).slice(0, 50);
   const S = rnState_(); const promos = rnPromoRows_().filter(x => x.team === w.team && rnReady_(x)).map(rnPromoCard_);
-  return { ok: true, team: w.team, store: RN_STORES[w.team], prods: mine.map(o => ({ k: o.k, title: o.title, price: o.price, thumb: o.thumb, url: o.url, cart: o.cart, like: o.like, buy: o.buy, disp: o.disp, tags: o.tags })), memos: memos, fails: fails, promos: promos, order: ((S['sord' + w.team] || {}).order || []), visitors: rnPromoVisitors_() };
+  return { ok: true, team: w.team, store: RN_STORES[w.team], prods: mine.map(o => ({ k: o.k, title: o.title, price: o.price, thumb: o.thumb, url: o.url, cart: o.cart, like: o.like, buy: o.buy, disp: o.disp, pv: o.pv, tags: o.tags })), memos: memos, fails: fails, promos: promos, order: ((S['sord' + w.team] || {}).order || []), visitors: rnPromoVisitors_(), flow: rnFlow_() };
 }
 function rnShopOrder_(p) { const w = rnWho_(p.token); const ids = rnPromoRows_().filter(x => x.team === w.team).map(x => x.id); const order = (Array.isArray(p.order) ? p.order : []).map(String).filter((x, i, A) => ids.indexOf(x) >= 0 && A.indexOf(x) === i); rnPut_('sord' + w.team, { order: order, by: w.key, at: now_() }); rnClear_(); return { ok: true }; }
 function rnMemoRows_() { return sh_('rmemo').getDataRange().getValues().slice(1).map((r, i) => ({ i: i + 2, id: String(r[0]), at: fmtT_(r[1]), k: String(r[2]), who: String(r[3]), text: String(r[4]), done: String(r[5] || '') !== '', doneBy: String(r[6] || '') })); }
@@ -1883,5 +1892,5 @@ function rnAdminData_() {
   const prods = rnProdsAll_().map(o => ({ k: o.k, title: o.title, store: o.store, auto: o.auto, own: o.own, old: o.old, url: o.url, cart: o.cart, like: o.like, buy: o.buy, disp: o.disp }));
   const slots = {}; Object.keys(RN_SLOTS).forEach(s => { const st = rnSlot_(S, s); slots[s] = { phase: st.phase, r: st.r, label: RN_SLOTS[s].label, n: RN_SLOTS[s].n, votes: RN_SLOTS[s].votes, live: st.live || [], reason: st.reason || '', cands: st.phase === 'idle' ? rnCands_(s) : (st.cands || []), apps: ap.filter(x => x.slot === s).length, hist: st.hist || {} }; if (st.phase !== 'idle') slots[s].tally = rnTally_(s, st); });
   const now = Date.now();
-  return { ok: true, on: rnOn_(), stores: RN_STORES, people: people, prods: prods, promos: promos.map(x => Object.assign(rnPromoCard_(x), { own: x.own, need: rnNeed_(x), upd: fmtT_(x.upd) })), slots: slots, ladder: S.ladder || null, auto: S.auto || {}, pop: rnPop_(now - 864e5, now), hide: String(cfg_('RN_HIDE_Q') || ''), tabOrder: rnTabOrder_(), visitors: rnPromoVisitors_() };
+  return { ok: true, on: rnOn_(), stores: RN_STORES, people: people, prods: prods, promos: promos.map(x => Object.assign(rnPromoCard_(x), { own: x.own, need: rnNeed_(x), upd: fmtT_(x.upd) })), slots: slots, ladder: S.ladder || null, auto: S.auto || {}, pop: rnPop_(now - 864e5, now), hide: String(cfg_('RN_HIDE_Q') || ''), tabOrder: rnTabOrder_(), visitors: rnPromoVisitors_(), flow: rnFlow_() };
 }
