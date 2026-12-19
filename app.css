@@ -658,3 +658,5 @@ tr.adtop td{border-top:2px solid var(--line)}
 .rnladg span{border:1px solid var(--line);border-radius:8px;padding:8px;font-size:13px;text-align:left;background:var(--surface)}.rnladg span b{color:var(--rn);margin-right:6px}.rnladg .rnin{animation:rnin .4s both}@keyframes rnin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @media(max-width:520px){.rnquick img,.rnquick i{width:52px;height:52px;border-radius:16px}.rnhd{gap:8px}.rnhd .logo{font-size:19px}.rnsg ol{columns:1}}
 .rnvbar{position:sticky;bottom:0;z-index:6;display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 14px;box-shadow:0 -4px 16px rgba(0,0,0,.08)}
+.rnmain.r4{aspect-ratio:4/1;margin-bottom:14px}.rnmain.r4 .rnov{padding:10px 14px}.rnmain.r4 .rnov b{font-size:clamp(14px,2.6vw,20px)}.rnmain.r4 .rncv{width:28px;height:28px;font-size:16px}
+.rnmain{touch-action:pan-y}
