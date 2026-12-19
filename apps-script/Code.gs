@@ -1558,7 +1558,7 @@ const RN_RULES = [
   [7, /재킷|자켓|JACKET|후디|데님|501|드로즈|팬티|슬랙스|바지|셔츠|니트|코트|패딩/i],
   [8, /음식물처리기|더플렌더|게이밍|PC|본체|노트북|장스탠드|LED|조명|에어프라이어|멀티쿠커|SNOWMAN8|충전|이어폰|가습기/i],
 ];
-const RN_SLOTS = { tab: { n: 8, votes: 3, label: '상단 탭' }, main: { n: 8, votes: 1, label: '메인 배너' }, quick: { n: 10, votes: 5, label: '퀵메뉴' }, band: { n: 9, votes: 3, label: '띠배너' }, rec: { n: 3, votes: 3, label: '추천 검색어' }, theme1: { n: 10, votes: 3, label: '하단 테마 1' }, theme2: { n: 10, votes: 3, label: '하단 테마 2' }, theme3: { n: 10, votes: 3, label: '하단 테마 3' } };
+const RN_SLOTS = { tab: { n: 8, votes: 3, label: '상단 탭' }, main: { n: 8, votes: 1, label: '메인 배너' }, quick: { n: 10, votes: 5, label: '퀵메뉴' }, band: { n: 12, votes: 3, label: '띠배너' }, rec: { n: 3, votes: 3, label: '추천 검색어' }, theme1: { n: 10, votes: 3, label: '하단 테마 1' }, theme2: { n: 10, votes: 3, label: '하단 테마 2' }, theme3: { n: 10, votes: 3, label: '하단 테마 3' } };
 const RN_APPLY = ['quick', 'band', 'rec', 'theme1', 'theme2', 'theme3'];
 const RN_THEMES = { theme1: ['🎅 산타가 몰래 베껴 간 연말 선물 리스트', '고르기 어려운 선물, 여기서 끝내요'], theme2: ['🔥 작심삼일은 그만, 이번엔 작심 365일', '새해 결심, 도구부터 바꾸면 오래가요'], theme3: ['🧣 패딩 지퍼 끝까지 올린 날, 필요한 건 이거', '손끝 발끝까지 데워 줄 겨울템'] };
 const RN_DISP = ['2026-12-17', '2026-12-23']; // 첫 진열 순서 = 이 기간 실적(22일차 예고 그대로)
