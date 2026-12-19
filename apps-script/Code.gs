@@ -1534,7 +1534,7 @@ function ch_(c) { c = String(c || '').toLowerCase().replace(/[^a-z0-9_-]/g, '').
  * 12/24 리뉴얼 — 카테고리 매장 8개 · 기획전(팀 · 개인) · 구좌 신청 · 편성 투표 · 검색 · 바로 구매
  * 기록은 지우지 않음(취소 · 고침은 칸에 시각만 남김) · 반복 접속 제외 기준(blocked_)은 그대로
  * ========================================================================== */
-const RN_STORES = ['', '스킨케어', '메이크업·향', '식품', '침구·욕실·주방', '리빙·수납', '패션 잡화·액세서리', '패션 의류', '가전·디지털', '여행·티켓'];
+const RN_STORES = ['', '스킨케어', '메이크업·향', '식품', '침구·욕실·주방', '리빙·문화', '패션 잡화·액세서리', '패션 의류', '디지털·가전']; // 12/19 강사 결정: 리빙·수납 → 리빙·문화(여행 · 공연 상품 포함) · 가전·디지털 → 디지털·가전 · 여행·티켓 탭 없음
 // 운영팀 명단(12/16 배치도 · 강사가 준 이미지) — 이름이 다르게 저장된 사람은 강사 화면 '운영팀 배정'에서 고름
 const RN_ROSTER = {
   1: ['서고은', '김라은', '장예연', '박채린', '김명준', '안보림'],
@@ -1548,15 +1548,15 @@ const RN_ROSTER = {
 };
 // 상품 → 매장 처음 배정(상품명 낱말) — 강사 화면 '매장 배정'에서 상품마다 바꿀 수 있음(시트 '매장배정'이 먼저)
 const RN_RULES = [
-  [9, /셔틀|후쿠오카|투어|여행|숙박|항공/],
+  [3, /떡지순례|라클렛|전기그릴|도시락/], // 12/19 강사 결정: 떡지순례 투어 · 라클렛 그릴 · 전기 도시락통 → 식품
   [1, /라로슈포제|시카플라스트|판테놀|폼클렌징|클렌징|트리트먼트|선세럼|세럼|토너|핸드 ?앤 ?립|퍼퓸 핸드|핸드크림|로션|크림|앰플/],
-  [2, /팔레트|립 ?글로이|립밤|립스틱|틴트|마스카라|아이섀도|쿠션|파운데이션|향수|퍼퓸(?!.*탈취)/],
-  [3, /구미|갈비|파스타|순대|국밥|밀키트|땅콩버터|떡국|고구마|선물세트|과자|커피|차 |김치/],
-  [4, /수건|타월|욕조|머그|컵|베개|이불|침구|접시|냄비|프라이팬/],
-  [5, /빗자루|빈백|소파|달력|액자|정리함|오거나이저|FLOAT EDGE|행거|탈취제|수납|선반/i],
+  [2, /팔레트|립 ?글로이|립밤|립스틱|틴트|마스카라|아이섀도|쿠션|파운데이션|향수|퍼퓸|디퓨저|탈취제/],
+  [3, /구미|갈비|파스타|순대|국밥|밀키트|땅콩버터|떡국|고구마|선물세트|과자|커피|김치/],
+  [4, /수건|타월|욕조|머그|컵|베개|이불|침구|접시|냄비|프라이팬|무드등/],
+  [5, /셔틀|후쿠오카|여행|숙박|항공|투어|공연|티켓|보풀|빗자루|빈백|소파|달력|액자|정리함|오거나이저|FLOAT EDGE|행거|수납|선반/i],
   [6, /장갑|브레이슬릿|팔찌|염주|목걸이|반지|폰 ?케이스|Phone Case|파우치|가방|지갑|디스커버리|브릭|모자|양말|머플러/i],
   [7, /재킷|자켓|JACKET|후디|데님|501|드로즈|팬티|슬랙스|바지|셔츠|니트|코트|패딩/i],
-  [8, /음식물처리기|더플렌더|도시락|게이밍|PC|본체|노트북|장스탠드|LED|조명|라클렛|그릴|보풀|무드등|SNOWMAN8|에어프라이어|멀티쿠커|디퓨저|충전|이어폰|가습기/i],
+  [8, /음식물처리기|더플렌더|게이밍|PC|본체|노트북|장스탠드|LED|조명|에어프라이어|멀티쿠커|SNOWMAN8|충전|이어폰|가습기/i],
 ];
 const RN_SLOTS = { tab: { n: 8, votes: 3, label: '상단 탭' }, main: { n: 8, votes: 1, label: '메인 배너' }, quick: { n: 10, votes: 5, label: '퀵메뉴' }, band: { n: 9, votes: 3, label: '띠배너' }, rec: { n: 3, votes: 3, label: '추천 검색어' }, theme1: { n: 10, votes: 3, label: '하단 테마 1' }, theme2: { n: 10, votes: 3, label: '하단 테마 2' }, theme3: { n: 10, votes: 3, label: '하단 테마 3' } };
 const RN_APPLY = ['quick', 'band', 'rec', 'theme1', 'theme2', 'theme3'];
@@ -1586,7 +1586,7 @@ function rnRoute_(p) {
   // 강사
   if (a === 'rnAdmin') { need_(p.token, 'a'); return rnAdminData_(); }
   if (a === 'rnSetTeam') { need_(p.token, 'a'); return rnSetKV_('rteam', String(p.key || ''), String(p.team || ''), /^[1-8]?$/); }
-  if (a === 'rnSetShop') { need_(p.token, 'a'); return rnSetKV_('rshop', String(p.k || ''), String(p.store || ''), /^[0-9]?$/); }
+  if (a === 'rnSetShop') { need_(p.token, 'a'); return rnSetKV_('rshop', String(p.k || ''), String(p.store || ''), /^[0-8]?$/); }
   if (a === 'rnOn') { need_(p.token, 'a'); setCfg_('RN_ON', p.on === 'Y' ? 'Y' : ''); rnClear_(); add_('log', [now_(), p.on === 'Y' ? '리뉴얼 홈 켜기' : '리뉴얼 홈 끄기', '', '']); return { ok: true, on: p.on === 'Y' }; }
   if (a === 'rnRound') { need_(p.token, 'a'); return rnRound_(p); }
   if (a === 'rnLadder') { need_(p.token, 'a'); return rnLadder_(); }
@@ -1623,7 +1623,9 @@ function rnTeamMap_() {
   return m;
 }
 function rnTeamOf_(key, map) { const o = (map || rnTeamMap_())[key]; return o ? +o.team || 0 : 0; }
+function rnOpen_() { return rnOn_() || Date.now() >= Date.UTC(2026, 11, 23, 15, 0, 0); } // 12/24 00:00(한국) 전에는 교육생 리뉴얼 기능을 열지 않음(강사가 켜면 바로 열림)
 function rnWho_(token) {
+  if (!rnOpen_()) throw new Error('12/24 리뉴얼 수업 때 열려요');
   let who; try { who = viewer_(token); } catch (e) { throw new Error('나로 입장(조 · 이름 · 본인 번호)한 뒤에 할 수 있어요'); }
   if (who.indexOf('|') < 0) throw new Error('나로 입장(조 · 이름 · 본인 번호)한 뒤에 할 수 있어요');
   const team = rnTeamOf_(who); if (!team) throw new Error('운영팀이 아직 정해지지 않았어요 — 강사에게 알려 주세요');
@@ -1835,7 +1837,7 @@ function rnHomeData_() {
     else o.items = live.map(id => { const c = C[id] || {}; const pc = card(c.pid); if (!pc) return null; return { promo: pc, q: c.q || '', prod: c.k ? prod(byK[c.k]) : null }; }).filter(Boolean);
     slots[slot] = o;
   });
-  const top = (f, n) => P.filter(o => o.store >= 1 && o.store <= 9 && f(o) > 0).sort((a, b) => f(b) - f(a) || b.cart - a.cart).slice(0, n || 10).map(prod);
+  const top = (f, n) => P.filter(o => o.store >= 1 && o.store <= 8 && f(o) > 0).sort((a, b) => f(b) - f(a) || b.cart - a.cart).slice(0, n || 10).map(prod);
   const auto = S.auto || {};
   const now = Date.now();
   const pop = rnPop_(now - 864e5, now), prev = rnPop_(now - 864e5 - 36e5, now - 36e5);
