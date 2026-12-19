@@ -250,7 +250,349 @@ document.addEventListener('click', e => { const a = e.target.closest && e.target
 function logVisit(team, site) { const k = 'v_' + team + site; if (ss.get(k)) return; ss.set(k, 1); const ch = ss.get('adref:#/' + site + '/' + team) ? 'feed' : relHit('#/' + site + '/' + team) ? 'rel' : ss.get('lc_' + site + team) ? 'list' : CH; api('visit', { team, site, ch, anon: anonId(), dk: devKind() }).catch(() => {}); }
 
 /* ===== 메인 ===== */
-function vHome() {
+/* ===== 12/24 리뉴얼 — 새 홈 · 카테고리 매장 · 기획전 · 검색 · 편성 투표(운영MD팀) ===== */
+const RN = { d: null, t: 0, prods: null, pt: 0, promos: null, mt: 0, recI: 0, recT: null };
+const rnWait = (ms, p) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('시간 초과')), ms))]);
+async function rnData(fresh) { if (!fresh && RN.d && Date.now() - RN.t < 20000) return RN.d; const r = await api('rnHome'); RN.d = r; RN.t = Date.now(); return r; }
+async function rnProdsGet(fresh) { if (!fresh && RN.prods && Date.now() - RN.pt < 60000) return RN.prods; const r = await api('rnProds'); RN.prods = r.items || []; RN.pt = Date.now(); return RN.prods; }
+async function rnPromosGet(fresh) { if (!fresh && RN.promos && Date.now() - RN.mt < 30000) return RN.promos; const r = await api('rnPromos'); RN.promos = r; RN.mt = Date.now(); return r; }
+const RNS = ['', '스킨케어', '메이크업·향', '식품', '침구·욕실·주방', '리빙·수납', '패션 잡화·액세서리', '패션 의류', '가전·디지털', '여행·티켓'];
+const rnOrder = d => { const t = ((d && d.slots && d.slots.tab) || {}).items || []; const a = t.length ? t.filter(n => n >= 1 && n <= 8) : [1, 2, 3, 4, 5, 6, 7, 8]; [1, 2, 3, 4, 5, 6, 7, 8].forEach(n => { if (a.indexOf(n) < 0) a.push(n); }); return a.concat([9]); };
+const rnImg = (u, alt, cls) => safeUrl(u) ? `<img class="${cls || ''}" src="${esc(u)}" alt="${esc(alt || '')}" loading="lazy">` : `<div class="rnnoimg ${cls || ''}">${esc(alt || '이미지 준비 중')}</div>`;
+const rnPrice = o => `${o.list && o.list > o.price ? `<s>${won(o.list)}</s> <b class="rnpct">${Math.round((1 - o.price / o.list) * 100)}%</b> ` : ''}<b>${won(o.price)}</b>`;
+const rnPcard = (o, href, extra) => `<a class="rnpc" href="${esc(href || o.url)}">${rnImg(o.thumb, o.title, 'rnpi')}<div class="rnpt">${esc(o.title)}</div><div class="rnpp num">${rnPrice(o)}</div>${extra || ''}</a>`;
+const rnWaitBox = (t, s, cls) => `<div class="rnwait ${cls || ''}"><b>📋 편성 대기 — ${esc(t)}</b><span>${esc(s || '12/24 편성 회의에서 투표로 정해요')}</span></div>`;
+const rnTitle = (name, sub) => `<div class="rnov"><b>${esc(name)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}</div>`;
+function rnBar(cur, d) {
+  const ord = rnOrder(d); const tab = (h, l, k) => `<a class="${cur === k ? 'on' : ''}" href="${h}">${esc(l)}</a>`;
+  return `<div class="rnhd"><a class="logo mk" href="#/"><b>H-</b>마켓</a><form class="rnsch" id="rnSch" role="search" autocomplete="off"><input id="rnQ" type="search" aria-label="상품 · 기획전 검색" placeholder="검색어를 입력해 주세요"><button type="submit" aria-label="검색">🔍</button><div class="rnsug" id="rnSug" hidden></div></form><a class="rnme" href="#/rn">교육생</a></div>
+  <nav class="rntabs" aria-label="H-마켓 메뉴">${tab('#/', '홈', 'home')}${tab('#/best', '베스트', 'best')}${ord.map(n => tab('#/shop/' + n, RNS[n], 's' + n)).join('')}${tab('#/promos', '기획전', 'promos')}</nav>`;
+}
+const rnRecent = { get: () => { try { return JSON.parse(localStorage.getItem('rnrecent') || '[]'); } catch (e) { return []; } }, add: q => { try { const L = rnRecent.get().filter(x => x !== q); L.unshift(q); localStorage.setItem('rnrecent', JSON.stringify(L.slice(0, 8))); } catch (e) {} } };
+function rnBindBar(d) {
+  const f = $('#rnSch'), q = $('#rnQ'), sug = $('#rnSug'); if (!f) return;
+  const recs = (((d || {}).slots || {}).rec || {}).items || [];
+  if (RN.recT) { clearInterval(RN.recT); RN.recT = null; }
+  const setPh = () => { if (!recs.length) return; const x = recs[RN.recI % recs.length]; q.placeholder = '추천 · ' + x.q; q.dataset.rec = x.q; };
+  if (recs.length) { setPh(); RN.recT = setInterval(() => { if (!document.body.contains(q)) { clearInterval(RN.recT); RN.recT = null; return; } if (document.activeElement !== q) { RN.recI++; setPh(); } }, 3000); }
+  const pop = (d || {}).pop || [];
+  const show = () => { const R = rnRecent.get(); sug.innerHTML = (R.length ? `<div class="rnsg"><b>최근 검색어</b>${R.map(x => `<a href="#/search/${encodeURIComponent(x)}" data-rq="${esc(x)}">${esc(x)}</a>`).join('')}</div>` : '') + `<div class="rnsg"><b>인기 검색어</b>${pop.length ? `<ol>${pop.map((x, i) => `<li><a href="#/search/${encodeURIComponent(x.q)}" data-rq="${esc(x.q)}"><span class="rnrk">${i + 1}</span>${esc(x.q)}<em class="rnmv ${x.mv}">${x.mv === 'up' ? '▲' : x.mv === 'down' ? '▼' : x.mv === 'new' ? 'NEW' : '–'}</em></a></li>`).join('')}</ol>` : '<p class="meta">아직 없어요 — 서로 다른 2명 이상이 찾은 말이 여기에 올라와요</p>'}<p class="cap">최근 24시간 · 5분마다 바뀜</p></div>`; sug.hidden = false; $$('[data-rq]', sug).forEach(a => a.addEventListener('mousedown', () => { ss.set('rnsq', a.dataset.rq); })); };
+  q.addEventListener('focus', show); q.addEventListener('blur', () => setTimeout(() => { sug.hidden = true; }, 200));
+  f.onsubmit = e => { e.preventDefault(); const v = q.value.trim() || q.dataset.rec || ''; if (!v) { q.focus(); return; } ss.set('rnsq', v); rnRecent.add(v); go('#/search/' + encodeURIComponent(v)); };
+}
+const rnFoot = () => `<div class="rnfoot"><b>지난 H-마켓(12/8~12/16)</b><nav><a href="#/old">처음 화면</a><a href="#/store">H-스토어</a><a href="#/fund">H-펀딩랩</a><a href="#/gallery/store">개인 상품</a><a href="#/feed">H-피드</a><a href="#/rank">정량 순위</a><a href="#/hmoney">H-머니</a></nav><p>H-마켓은 수업 연습용 가상 사이트 — 실제 판매 · 결제 · 배송 없음 · <a href="#/my">교육생 입장</a></p></div>`;
+function rnCarousel(root) {
+  const tr = $('.rncar', root); if (!tr) return; const n = tr.children.length; if (n < 2) return; let i = 0; const lab = $('.rncnt', root);
+  const set = k => { i = (k + n) % n; tr.style.transform = `translateX(-${i * 100}%)`; if (lab) lab.textContent = `${i + 1} / ${n}`; };
+  let t = setInterval(() => { if (!document.body.contains(tr)) { clearInterval(t); return; } set(i + 1); }, 4000);
+  $$('[data-cv]', root).forEach(b => b.onclick = e => { e.preventDefault(); clearInterval(t); set(i + (+b.dataset.cv)); });
+}
+function rnBandHtml(items, at) {
+  if (!items.length) return rnWaitBox('띠배너', '개인 기획전 신청 → 투표로 정해요', 'thin');
+  return `<div class="rnband" data-band="${at}">${items.map((x, k) => `<a class="rnbi${k ? '' : ' on'}" href="#/promo/${esc(x.promo.id)}/band">${rnImg(x.promo.img.top, x.promo.name, '')}<span><b>${esc(x.promo.name)}</b>${x.promo.sub ? ' · ' + esc(x.promo.sub) : ''}</span></a>`).join('')}${items.length > 1 ? `<i class="rnbdots">${items.map((x, k) => `<em class="${k ? '' : 'on'}"></em>`).join('')}</i>` : ''}</div>`;
+}
+function rnBandRoll() { $$('.rnband').forEach(b => { const L = $$('.rnbi', b), D = $$('.rnbdots em', b); if (L.length < 2) return; let i = 0; const t = setInterval(() => { if (!document.body.contains(b)) { clearInterval(t); return; } L[i].classList.remove('on'); if (D[i]) D[i].classList.remove('on'); i = (i + 1) % L.length; L[i].classList.add('on'); if (D[i]) D[i].classList.add('on'); }, 3500); }); }
+function rnHomeHtml(d) {
+  const S = d.slots || {}; const main = (S.main || {}).items || [], quick = (S.quick || {}).items || [], band = (S.band || {}).items || [];
+  const mainH = main.length ? `<div class="rnmain"><div class="rncar">${main.map(p => `<a href="#/promo/${esc(p.id)}/main">${rnImg(p.img.main, p.name, '')}${rnTitle(p.name, p.sub)}</a>`).join('')}</div>${main.length > 1 ? `<button class="rncv l" data-cv="-1" aria-label="이전">‹</button><button class="rncv r" data-cv="1" aria-label="다음">›</button>` : ''}<span class="rncnt">1 / ${main.length}</span></div>` : rnWaitBox('메인 배너', '팀 기획전 8개 · 1분 피치 → 투표로 순서', 'big');
+  const quickH = quick.length ? `<div class="rnquick">${quick.map(x => `<a href="#/promo/${esc(x.promo.id)}/quick">${rnImg(x.promo.img.icon, x.promo.qname, '')}<span>${esc(x.promo.qname)}</span></a>`).join('')}</div>` : `<div class="rnquick wait">${Array.from({ length: 10 }, () => '<a><i></i><span>편성 대기</span></a>').join('')}</div><p class="rnwcap">📋 퀵메뉴 — 개인 기획전 신청 → 투표 상위 10개</p>`;
+  const A = d.auto || {}; const row = (t, L, f) => `<section class="rnsec"><h2>${t}</h2>${L.length ? `<div class="rnrow">${L.map(o => rnPcard(o, o.url, `<div class="rnps">${f(o)}</div>`)).join('')}</div>` : '<p class="meta">아직 기록이 없어요</p>'}</section>`;
+  const autoH = A.on ? row('💳 지금 가장 많이 산 상품', A.buy || [], o => '구매 ' + o.buy) + row('🛒 지금 가장 많이 담은 상품', A.cart || [], o => '장바구니 ' + o.cart) + row('♥ 지금 가장 많이 찜한 상품', A.like || [], o => '찜 ' + o.like) : rnWaitBox('중단 자동 구좌 3단', '구매 · 장바구니 · 찜 실적으로 자동 정렬 — 편성 회의 때 공개');
+  const theme = k => { const T = (d.themes || {})[k] || ['', '']; const L = (S[k] || {}).items || []; return `<section class="rnsec"><h2>${esc(T[0])}</h2><p class="rnsub">${esc(T[1])}</p>${L.length ? `<div class="rnrow">${L.filter(x => x.prod).map(x => rnPcard(x.prod, '#/promo/' + x.promo.id + '/' + k.replace('theme', 't'), `<div class="rnchip">${esc(x.promo.name)} 기획전 →</div>`)).join('')}</div>` : rnWaitBox((S[k] || {}).label || '하단 테마', '내 상품 신청 → 투표로 상위 10개 · 순서')}</section>`; };
+  return `<div class="rnhome">${mainH}${quickH}${rnBandHtml(band.slice(0, 3), 'a')}${autoH}${rnBandHtml(band.slice(3, 6), 'b')}${theme('theme1')}${rnBandHtml(band.slice(6, 9), 'c')}${theme('theme2')}${theme('theme3')}</div>`;
+}
+const rnFlag = { get: () => { try { return localStorage.getItem('rnon') === '1'; } catch (e) { return false; } }, set: v => { try { localStorage.setItem('rnon', v ? '1' : '0'); } catch (e) {} } };
+const rnLive = () => rnFlag.get() || Date.now() >= Date.parse('2026-12-24T00:00:00+09:00'); // 교육생 화면의 리뉴얼 메뉴 · 점검 메모는 12/24부터(또는 리뉴얼 홈을 켠 뒤)
+async function rnHomeView(force) {
+  if (!force && !rnFlag.get()) { vHomeOld(); rnData(true).then(d => { if (d && d.on) { rnFlag.set(true); if ((location.hash || '#/') === '#/' || location.hash === '') rnHomeView(false); } }).catch(() => {}); return; } // 켜기 전에는 지금 홈을 바로 보여 주고 뒤에서만 확인
+  loading();
+  let d; try { d = await rnWait(force ? 20000 : 6000, rnData(true)); } catch (e) { if (force) { view.innerHTML = errBox(e); return; } return vHomeOld(); }
+  if (!force) rnFlag.set(!!d.on);
+  if (!d.on && !force) return vHomeOld();
+  view.innerHTML = rnBar('home', d) + (d.on ? '' : '<div class="hint" style="margin:10px 0">미리 보기 — 리뉴얼 홈이 아직 꺼져 있어요(강사 화면에서 켬)</div>') + rnHomeHtml(d) + rnFoot();
+  rnBindBar(d); rnCarousel(view); rnBandRoll();
+}
+function vHome() { return rnHomeView(false); }
+/* 매장 */
+const rnPop = o => (o.buy || 0) + (o.cart || 0) + (o.like || 0);
+const RN_SORT = [['disp', '추천순'], ['buy', '많이 산'], ['cart', '많이 담은'], ['low', '낮은 가격'], ['high', '높은 가격']];
+const rnSortF = m => m === 'buy' ? (a, b) => b.buy - a.buy || rnPop(b) - rnPop(a) : m === 'cart' ? (a, b) => b.cart - a.cart || rnPop(b) - rnPop(a) : m === 'low' ? (a, b) => a.price - b.price : m === 'high' ? (a, b) => b.price - a.price : (a, b) => b.disp - a.disp || rnPop(b) - rnPop(a);
+async function rnShop(n) {
+  n = +n; if (!(n >= 1 && n <= 9)) return go('#/'); loading();
+  try {
+    const [d, P, M] = await Promise.all([rnData(), rnProdsGet(), rnPromosGet()]);
+    const mode = ss.get('rnsort') || 'disp'; const L = P.filter(o => o.store === n).sort(rnSortF(mode));
+    const mine = (M.items || []).filter(p => p.team === n); const ord = ((M.sord || {})[n] || []); const team = mine.filter(p => p.kind === 'team'), me = mine.filter(p => p.kind !== 'team');
+    const sorted = ord.length ? ord.map(id => mine.find(p => p.id === id)).filter(Boolean).concat(mine.filter(p => ord.indexOf(p.id) < 0)) : team.concat(me);
+    view.innerHTML = rnBar('s' + n, d) + `<div class="rnshead"><h1>${esc(RNS[n])}</h1><span class="meta">${n <= 8 ? '운영' + n + '팀이 운영하는 매장 · ' : ''}상품 ${L.length}개</span></div>`
+      + (sorted.length ? `<div class="rnplist">${sorted.map(p => `<a class="rnpb" href="#/promo/${esc(p.id)}/shop">${rnImg(p.img.cat, p.name, '')}${rnTitle(p.name, p.sub)}${p.kind === 'team' ? '<em class="rntag">팀 기획전</em>' : ''}</a>`).join('')}</div>` : (n <= 8 ? rnWaitBox('매장 기획전', '12/24 팀 기획전 · 개인 기획전을 만들면 여기에 걸려요') : ''))
+      + `<div class="sorttab rnsort">${RN_SORT.map(x => `<button class="${x[0] === mode ? 'on' : ''}" data-rs="${x[0]}">${x[1]}</button>`).join('')}</div>`
+      + `<div class="rngrid">${L.map(o => rnPcard(o, o.url, `<div class="rnps">♥ ${o.like} · 담기 ${o.cart}${o.buy ? ' · 구매 ' + o.buy : ''}</div>`)).join('') || '<p class="meta">상품이 없어요</p>'}</div><p class="cap">※ 추천순 = 첫 진열 순서(12/17~23 방문 · 장바구니 · 찜) · 반복 접속은 공개 기준으로 자동 제외</p>` + rnFoot();
+    rnBindBar(d); $$('[data-rs]').forEach(b => b.onclick = () => { ss.set('rnsort', b.dataset.rs); rnShop(n); });
+  } catch (e) { view.innerHTML = errBox(e) + rnFoot(); }
+}
+async function rnBest() {
+  loading();
+  try {
+    const [d, P, M] = await Promise.all([rnData(), rnProdsGet(), rnPromosGet()]); const V = M.vis || {};
+    const top = (M.items || []).slice().sort((a, b) => (V[b.id] || 0) - (V[a.id] || 0)).filter(p => V[p.id]).slice(0, 5);
+    const best = P.filter(o => o.store >= 1 && rnPop(o) > 0).sort((a, b) => rnPop(b) - rnPop(a)).slice(0, 20);
+    view.innerHTML = rnBar('best', d) + `<div class="rnshead"><h1>베스트</h1><span class="meta">기획전 성과 TOP 5 · 베스트 상품</span></div>`
+      + (top.length ? `<div class="rnplist">${top.map((p, i) => `<a class="rnpb" href="#/promo/${esc(p.id)}/best">${rnImg(p.img.cat, p.name, '')}${rnTitle((i + 1) + '위 · ' + p.name, '방문 ' + (V[p.id] || 0) + '명')}</a>`).join('')}</div>` : rnWaitBox('기획전 성과 TOP 5', '기획전 페이지에 들어온 서로 다른 사람 수로 자동'))
+      + `<section class="rnsec"><h2>베스트 상품</h2><div class="rngrid">${best.map((o, i) => rnPcard(o, o.url, `<div class="rnps"><b>${i + 1}</b> · 구매 ${o.buy} · 담기 ${o.cart} · ♥ ${o.like}</div>`)).join('')}</div></section><p class="cap">※ 베스트 = 구매 + 장바구니 + 찜 · 반복 접속은 자동 제외</p>` + rnFoot();
+    rnBindBar(d);
+  } catch (e) { view.innerHTML = errBox(e) + rnFoot(); }
+}
+async function rnPromosView() {
+  loading();
+  try {
+    const [d, M] = await Promise.all([rnData(), rnPromosGet(true)]); const by = {}; (M.items || []).forEach(p => { by[p.id] = p; });
+    const ids = ((M.order || {}).order || []).filter(id => by[id]); (M.items || []).forEach(p => { if (ids.indexOf(p.id) < 0) ids.push(p.id); });
+    view.innerHTML = rnBar('promos', d) + `<div class="rnshead"><h1>기획전</h1><span class="meta">${ids.length}개 · 사다리타기로 첫 순서 → 그 뒤 배너 클릭률 순(30분마다)</span></div>`
+      + (ids.length ? `<div class="rnplist two">${ids.map(id => { const p = by[id]; return `<a class="rnpb" href="#/promo/${esc(id)}/tab">${rnImg(p.img.cat, p.name, '')}${rnTitle(p.name, p.sub)}<em class="rntag">${p.kind === 'team' ? '팀 · ' : ''}${esc(RNS[p.team] || '')}</em></a>`; }).join('')}</div>` : rnWaitBox('기획전', '12/24 기획전을 만들면 여기에 모여요')) + rnFoot();
+    rnBindBar(d);
+    const k = 'rnimp_' + ids.length; if (ids.length && !ss.get(k)) { ss.set(k, 1); api('rnImp', { ...feedArgs(), at: 'tab', ids }).catch(() => {}); }
+  } catch (e) { view.innerHTML = errBox(e) + rnFoot(); }
+}
+async function rnPromoPage(id, src) {
+  loading();
+  try {
+    const [d, r] = await Promise.all([rnData().catch(() => null), api('rnPromo', { id, token: viewTok() })]); const p = r.promo;
+    view.innerHTML = rnBar('', d) + `<div class="rnptop">${rnImg(p.img.top, p.name, '')}${rnTitle(p.name, p.sub)}</div><div class="rnshead"><span class="meta">${p.kind === 'team' ? '팀 기획전' : '개인 기획전'} · ${esc(RNS[p.team] || '')} · ${esc(p.owner || '')} · 방문 ${r.visitors}명</span></div>`
+      + (p.ready ? '' : `<div class="hint">아직 준비 중 — 완성하면 손님에게 보여요</div>`)
+      + `<div class="rngrid">${r.items.map((o, i) => rnPcard(o, o.url, i === 0 ? '<div class="rnchip">⭐ 대표 상품</div>' : '')).join('')}</div>` + rnFoot();
+    if (d) rnBindBar(d);
+    const k = 'rpv_' + id; if (!ss.get(k) && p.ready) { ss.set(k, 1); api('rnPv', { ...feedArgs(), id, src: String(src || 'direct'), ch: CH, dk: devKind() }).catch(() => {}); }
+  } catch (e) { view.innerHTML = errBox(e) + rnFoot(); }
+}
+/* 검색 — 추천순 = 검색어가 맞는 정도(상품명 3 · 태그 2 · 브랜드 2 · 매장 1) 먼저, 같으면 인기(구매 + 장바구니 + 찜) */
+function rnScore(o, toks) { let s = 0; const t = String(o.title || '').toLowerCase(), g = String(o.tags || '').toLowerCase(), b = String(o.brand || '').toLowerCase(), st = String(RNS[o.store] || '').toLowerCase(); toks.forEach(k => { if (t.includes(k)) s += 3; if (g.includes(k)) s += 2; if (b.includes(k)) s += 2; if (st.includes(k)) s += 1; }); return s; }
+async function rnSearchView(q) {
+  q = String(q || '').trim(); loading();
+  try {
+    const [d, P, M] = await Promise.all([rnData(), rnProdsGet(), rnPromosGet()]); const toks = q.toLowerCase().split(/\s+/).filter(Boolean);
+    const mode = ss.get('rnqsort') || 'rel'; const flt = +(ss.get('rnqst') || 0);
+    let L = P.filter(o => o.store >= 1).map(o => Object.assign({}, o, { rel: rnScore(o, toks) })).filter(o => o.rel > 0);
+    const byK = {}; P.forEach(o => { byK[o.k] = o; }); const V = M.vis || {};
+    const pm = (M.items || []).map(p => { let s = 0; const nm = (p.name + ' ' + p.sub).toLowerCase(); toks.forEach(k => { if (nm.includes(k)) s += 3; (p.items || []).forEach(x => { if (byK[x] && String(byK[x].title).toLowerCase().includes(k)) s += 1; }); }); return [p, s]; }).filter(x => x[1] > 0).sort((a, b) => (V[b[0].id] || 0) - (V[a[0].id] || 0)).slice(0, 5).map(x => x[0]);
+    const rec = ((((d || {}).slots || {}).rec || {}).items || []).find(x => x.q.replace(/\s/g, '').toLowerCase() === q.replace(/\s/g, '').toLowerCase());
+    const total = L.length + pm.length + (rec ? 1 : 0);
+    if (ss.get('rnsq') === q) { sessionStorage.removeItem('rnsq'); api('rnSearch', { ...feedArgs(), q, n: total, dk: devKind() }).catch(() => {}); }
+    const stores = [...new Set(L.map(o => o.store))].sort((a, b) => a - b);
+    if (flt) L = L.filter(o => o.store === flt);
+    L.sort(mode === 'rel' ? (a, b) => b.rel - a.rel || rnPop(b) - rnPop(a) : rnSortF(mode));
+    view.innerHTML = rnBar('', d) + `<div class="rnshead"><h1>'${esc(q)}' 검색 결과</h1><span class="meta">${total ? '상품 ' + L.length + '개' + (pm.length ? ' · 기획전 ' + pm.length + '개' : '') : ''}</span></div>`
+      + (rec ? `<a class="rnpb rec" href="#/promo/${esc(rec.promo.id)}/rec">${rnImg(rec.promo.img.cat, rec.promo.name, '')}${rnTitle(rec.promo.name, rec.promo.sub)}<em class="rntag rec">추천</em></a>` : '')
+      + (pm.length ? `<h2 class="rnh2">기획전</h2><div class="rnrow">${pm.map(p => `<a class="rnpc pm" href="#/promo/${esc(p.id)}/search">${rnImg(p.img.cat, p.name, 'wide')}<div class="rnpt">${esc(p.name)}</div><div class="rnps">방문 ${V[p.id] || 0}명</div></a>`).join('')}</div>` : '')
+      + (total ? `<h2 class="rnh2">상품</h2><div class="rnchips"><button class="${flt ? '' : 'on'}" data-qs="0">전체</button>${stores.map(n => `<button class="${flt === n ? 'on' : ''}" data-qs="${n}">${esc(RNS[n])}</button>`).join('')}</div><div class="sorttab rnsort">${[['rel', '추천순']].concat(RN_SORT.slice(1)).map(x => `<button class="${x[0] === mode ? 'on' : ''}" data-qm="${x[0]}">${x[1]}</button>`).join('')}</div><div class="rngrid">${L.map(o => rnPcard(o, o.url, `<div class="rnps">${RNS[o.store] ? esc(RNS[o.store]) + ' · ' : ''}♥ ${o.like} · 담기 ${o.cart}</div>`)).join('')}</div><p class="cap">※ 추천순 = 검색어가 상품명에 있으면 3점 · 검색 태그 2점 · 브랜드 2점 · 매장 이름 1점 → 점수 높은 순, 같으면 인기(구매 + 장바구니 + 찜)</p>`
+        : `<div class="rnzero"><b>'${esc(q)}' 검색 결과가 없어요</b><p>다른 말로 찾아보세요 — 이 검색어는 <b>실패 검색어</b>로 매장 운영팀에 전달돼요</p>${(d.pop || []).length ? `<div class="rnchips">${d.pop.map(x => `<a href="#/search/${encodeURIComponent(x.q)}" data-rq2="${esc(x.q)}">${esc(x.q)}</a>`).join('')}</div>` : ''}</div>`) + rnFoot();
+    rnBindBar(d); if ($('#rnQ')) $('#rnQ').value = q;
+    $$('[data-qs]').forEach(b => b.onclick = () => { ss.set('rnqst', +b.dataset.qs); rnSearchView(q); });
+    $$('[data-qm]').forEach(b => b.onclick = () => { ss.set('rnqsort', b.dataset.qm); rnSearchView(q); });
+    $$('[data-rq2]').forEach(a => a.addEventListener('click', () => { ss.set('rnsq', a.dataset.rq2); }));
+  } catch (e) { view.innerHTML = errBox(e) + rnFoot(); }
+}
+/* 상세페이지 — 바로 구매(가상) · 점검 메모(반 친구 상품) */
+function rnProdKey(team) { return galCtx ? 'p:' + galCtx.team + '|' + galCtx.name + (galCtx.x ? '|x' + galCtx.x : '') : 't:' + team; }
+function rnBuyRec(team) { if (galCtx && galCtx.self) return; const k = rnProdKey(team); if (ss.get('rnb_' + k)) return; ss.set('rnb_' + k, 1); api('rnBuy', { ...feedArgs(), k, ch: CH, dk: devKind() }).catch(() => {}); }
+function rnMemoMount(team) {
+  if (!auth.p || (galCtx && galCtx.self) || !rnLive()) return; const k = rnProdKey(team); if ($('#rnMemo')) return;
+  const box = document.createElement('div'); box.className = 'sec rnmemo'; box.id = 'rnMemo';
+  box.innerHTML = `<details><summary>🔧 점검 메모 남기기 <small class="meta">(운영MD — 매장 분류 · 가격 · 표시 · 검색 태그가 이상하면)</small></summary><form id="rnMf"><input id="rnMt" maxlength="120" placeholder="예: '보온병'으로 검색하면 안 나와요 — 태그에 보온병 추가 / 가전보다 주방 매장이 맞아요"><button class="btn btn-line" type="submit" style="width:auto">남기기</button></form><p class="cap">상품 주인과 그 매장 운영팀이 매장 관리 화면에서 봐요</p></details>`;
+  const fb = $('#fixbar'); if (fb) fb.parentNode.insertBefore(box, fb); else view.appendChild(box);
+  $('#rnMf').onsubmit = async e => { e.preventDefault(); const b = $('#rnMf button'); b.disabled = true; try { await api('rnMemo', { token: auth.p, k, text: $('#rnMt').value }); $('#rnMt').value = ''; toast('점검 메모를 남겼어요 — 고마워요'); } catch (err) { toast(err.message); } finally { b.disabled = false; } };
+}
+/* 교육생 — 운영MD팀 화면 */
+async function rnCropUp(file, kind) {
+  const R = { main: [1200, 400], cat: [1200, 300], top: [1200, 600], icon: [400, 400] }[kind]; if (!/^image\//.test(file.type)) throw new Error('이미지 파일만 올릴 수 있어요');
+  const bmp = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error('이미지를 읽지 못했어요')); im.src = URL.createObjectURL(file); });
+  const W = bmp.naturalWidth, H = bmp.naturalHeight, ar = R[0] / R[1]; let sw = W, sh = Math.round(W / ar); if (sh > H) { sh = H; sw = Math.round(H * ar); }
+  const cv = document.createElement('canvas'); cv.width = R[0]; cv.height = R[1]; const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, R[0], R[1]); cx.drawImage(bmp, Math.round((W - sw) / 2), Math.round((H - sh) / 2), sw, sh, 0, 0, R[0], R[1]);
+  const r = await api('upload', { token: auth.p, team: '', name: kind + '_' + file.name, mime: 'image/jpeg', b64: cv.toDataURL('image/jpeg', 0.86).split(',')[1] });
+  return { url: r.url, small: sw < R[0] * 0.6 };
+}
+const RN_IMG = { main: ['메인 배너', '3:1 · 1200×400', 'rnr3'], cat: ['기획전 배너', '4:1 · 1200×300 · 매장 · 기획전 탭', 'rnr4'], top: ['기획전 상단', '2:1 · 1200×600 · 띠배너는 이 사진으로 자동', 'rnr2'], icon: ['퀵메뉴 아이콘', '1:1 · 400×400', 'rnr1'] };
+const RN_SL = { tab: '상단 탭', main: '메인 배너', quick: '퀵메뉴', band: '띠배너', rec: '추천 검색어', theme1: '하단 테마 1', theme2: '하단 테마 2', theme3: '하단 테마 3' };
+const rnBarMe = () => `<div class="siteBar"><a class="logo mk" href="#/"><b>H-</b>마켓</a><nav><a class="back" href="#/rn">운영MD 화면</a><a class="back" href="#/my">교육생 메뉴</a></nav></div>`;
+async function rnMy() {
+  if (!auth.p) return loginPage('#/rn'); loading();
+  try {
+    const r = await api('rnMe', { token: auth.p }); const ph = r.phase || {}; const open = Object.keys(ph).filter(s => ph[s] === 'open');
+    const st = p => !p ? '<span class="pill p-gray">아직 없음</span>' : p.ready ? '<span class="pill p-ok">완성 · 손님에게 보임</span>' : `<span class="pill p-warn">준비 중 — ${esc(p.need.join(' · '))}</span>`;
+    const card = (h, ic, t, d, w) => `<a class="card mycard" href="${h}"><span class="mi">${ic}</span><span class="mt"><b>${t}</b><small>${d}</small></span><span class="mw">${w}</span></a>`;
+    view.innerHTML = rnBarMe() + `<div class="lhead"><div><h1 style="font-size:22px">운영${r.me.team}팀 · ${esc(r.me.store)} 매장</h1><div class="meta">${esc(r.me.name)} · 나로 입장 중</div></div></div>`
+      + (open.length ? `<a class="card mycard gcall" href="#/rn/vote"><span class="mi">🗳️</span><span class="mt"><b>지금 투표 중 — ${open.map(s => RN_SL[s]).join(' · ')}</b><small>눌러서 투표하기</small></span><span class="mw">투표 →</span></a>` : '')
+      + `<div class="mygrp"><h2>🏬 12/24 리뉴얼</h2>${card('#/rn/edit/team', '👥', '팀 기획전', '우리 매장 상품만 · 메인 배너 후보 · ' + st(r.team), '4교시')}${card('#/rn/edit/me', '🌟', '내 기획전', '상품 6~10개 · 1번 = 내 상품 · 우리 매장 2개 이상 · ' + st(r.promo), '5~6교시')}${card('#/rn/apply', '📮', '구좌 신청', '퀵메뉴 · 띠배너 · 추천 검색어 · 하단 테마 — 신청한 것 ' + r.apply.length + '개', '6교시')}${card('#/rn/vote', '🗳️', '편성 투표', '구좌마다 따로 · 우리 팀 · 내 것은 빼고', '3 · 7 · 8교시')}${card('#/rn/shop', '🔧', '매장 관리', '우리 매장 상품 · 점검 메모 · 실패 검색어 · 매장 배너 순서', '3교시~')}</div>`
+      + `<p class="cap" style="text-align:center"><a href="#/">H-마켓 홈</a> · <a href="#/my">교육생 메뉴</a></p>`;
+  } catch (e) { view.innerHTML = rnBarMe() + errBox(e); }
+}
+async function rnEdit(kind) {
+  if (!auth.p) return loginPage('#/rn'); loading(); const team = kind === 'team';
+  try {
+    const [r, P] = await Promise.all([api('rnMe', { token: auth.p }), rnProdsGet(true)]); const T = r.me.team; const cur = (team ? r.team : r.promo) || { name: '', sub: '', qname: '', items: [], img: {} };
+    const st = { name: cur.name, sub: cur.sub, qname: cur.qname && cur.qname !== cur.name.slice(0, 6) ? cur.qname : (cur.qname || ''), items: (cur.items || []).slice(), img: Object.assign({}, cur.img || {}) };
+    const mineK = {}; (r.prods || []).forEach(o => { if (o.mine) mineK[o.k] = 1; });
+    const pool = team ? P.filter(o => o.store === T) : P.filter(o => o.store >= 1);
+    let flt = team ? T : 0, qq = '';
+    const imgs = team ? ['main', 'cat', 'top'] : ['cat', 'top', 'icon'];
+    const draw = () => {
+      const byK = {}; P.forEach(o => { byK[o.k] = o; }); const sel = st.items.filter(k => byK[k]); const inStore = sel.filter(k => byK[k].store === T).length;
+      const chk = team ? [[sel.length >= 3, `상품 3개 이상(지금 ${sel.length}개 · 최대 10)`], [sel.every(k => byK[k].store === T), `우리 매장(${RNS[T]}) 상품만`]] : [[sel.length >= 6, `상품 6개 이상(지금 ${sel.length}개 · 최대 10)`], [!!sel[0] && !!mineK[sel[0]], '1번 = 내 상품(대표 · 추가)'], [inStore >= 2, `우리 매장(${RNS[T]}) 상품 2개 이상(지금 ${inStore}개)`]];
+      const shown = pool.filter(o => (!flt || o.store === flt) && (!qq || o.title.toLowerCase().includes(qq.toLowerCase())));
+      view.innerHTML = rnBarMe() + `<div class="lhead"><div><h1 style="font-size:22px">${team ? '팀 기획전 — 운영' + T + '팀' : '내 기획전'}</h1><div class="meta">${team ? '우리 매장 상품으로 함께 만들어요 · 메인 배너 후보 · 팀원 누구나 고칠 수 있어요(마지막 저장이 남음)' : '1번 상품 = 메인 · 하단 구좌를 누른 손님이 처음 보는 상품'}</div></div></div>
+      <div class="card rnform"><div class="f"><label>기획전 이름 <small class="meta">(20자 · 이미지 위에 얹혀요)</small></label><input id="rnN" maxlength="20" value="${esc(st.name)}" placeholder="${team ? '예: 건조한 겨울, 우리 피부 SOS' : '예: 자취방 첫 겨울 준비'}"></div>
+        <div class="f"><label>한 줄 문구 <small class="meta">(40자)</small></label><input id="rnS" maxlength="40" value="${esc(st.sub)}" placeholder="예: 바르고 붙이고 덮고, 밤새 촉촉하게"></div>
+        ${team ? '' : `<div class="f"><label>퀵메뉴 이름 <small class="meta">(6자 · 비우면 기획전 이름 앞 6자)</small></label><input id="rnQn" maxlength="6" value="${esc(st.qname)}" placeholder="예: 자취겨울"></div>`}</div>
+      <div class="card"><h2 class="rnh2" style="margin-top:0">담은 상품 <small class="meta">${sel.length}/10 — 위에서부터 진열 순서</small></h2><ol class="rnsel">${sel.map((k, i) => `<li>${rnImg(byK[k].thumb, '', 'rnth')}<span>${i === 0 ? '<b class="rn1">1번</b> ' : ''}${esc(byK[k].title)} <small class="meta">${esc(RNS[byK[k].store] || '')}${mineK[k] ? ' · 내 상품' : ''}</small></span><button data-mv="${i}|-1" aria-label="위로">▲</button><button data-mv="${i}|1" aria-label="아래로">▼</button><button data-rm="${i}" aria-label="빼기">✕</button></li>`).join('') || '<p class="meta">아래에서 상품을 눌러 담아요</p>'}</ol>
+        <ul class="rnchk">${chk.map(c => `<li class="${c[0] ? 'ok' : ''}">${c[0] ? '✅' : '⬜'} ${c[1]}</li>`).join('')}</ul></div>
+      <div class="card"><h2 class="rnh2" style="margin-top:0">상품 고르기</h2>${team ? '' : `<div class="rnchips"><button class="${flt ? '' : 'on'}" data-sf="0">전체</button>${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button class="${flt === n ? 'on' : ''}" data-sf="${n}">${esc(RNS[n])}${n === T ? ' (우리)' : ''}</button>`).join('')}</div><input id="rnF" placeholder="상품 이름으로 찾기" value="${esc(qq)}" style="width:100%;margin:6px 0">`}
+        <div class="rnpick">${shown.map(o => `<button class="${st.items.indexOf(o.k) >= 0 ? 'on' : ''}" data-add="${esc(o.k)}">${rnImg(o.thumb, '', 'rnth')}<span>${esc(o.title)}<small>${won(o.price)}${mineK[o.k] ? ' · 내 상품' : ''}</small></span></button>`).join('') || '<p class="meta">상품이 없어요</p>'}</div></div>
+      <div class="card"><h2 class="rnh2" style="margin-top:0">이미지 ${imgs.length}장 <small class="meta">글자 없이 — 이름 · 문구는 사이트가 얹어요 · 올리면 가운데 기준으로 비율에 맞게 잘려요</small></h2><div class="rnimgs">${imgs.map(k => `<div class="rnimg"><b>${RN_IMG[k][0]}</b><small>${RN_IMG[k][1]}</small><div class="${RN_IMG[k][2]} rnprev">${st.img[k] ? `<img src="${esc(st.img[k])}" alt="">${k === 'icon' ? '' : rnTitle(st.name || '기획전 이름', k === 'top' || k === 'main' ? st.sub : '')}` : '<span>이미지 없음</span>'}</div><label class="btn btn-line rnup">사진 고르기<input type="file" accept="image/*" data-up="${k}" hidden></label></div>`).join('')}</div></div>
+      <div class="bar"><span class="meta" id="rnSt">${cur.upd ? '마지막 저장 ' + esc(cur.upd) : '아직 저장 안 함'}</span><button class="btn btn-store" id="rnSave" style="width:auto">저장</button></div>${cur.id && cur.ready ? `<p class="cap" style="text-align:center"><a href="#/promo/${esc(cur.id)}/me">내 기획전 페이지 보기 →</a></p>` : ''}`;
+      const keep = () => { st.name = $('#rnN').value; st.sub = $('#rnS').value; if ($('#rnQn')) st.qname = $('#rnQn').value; };
+      $$('[data-add]').forEach(b => b.onclick = () => { keep(); const k = b.dataset.add, i = st.items.indexOf(k); if (i >= 0) st.items.splice(i, 1); else { if (st.items.length >= 10) { toast('10개까지 담아요'); return; } if (!team && mineK[k] && !st.items.some(x => mineK[x])) st.items.unshift(k); else st.items.push(k); } draw(); });
+      $$('[data-rm]').forEach(b => b.onclick = () => { keep(); st.items.splice(+b.dataset.rm, 1); draw(); });
+      $$('[data-mv]').forEach(b => b.onclick = () => { keep(); const [i, dlt] = b.dataset.mv.split('|').map(Number); const j = i + dlt; if (j < 0 || j >= st.items.length) return; const t = st.items[i]; st.items[i] = st.items[j]; st.items[j] = t; draw(); });
+      $$('[data-sf]').forEach(b => b.onclick = () => { keep(); flt = +b.dataset.sf; draw(); });
+      if ($('#rnF')) $('#rnF').oninput = e => { keep(); qq = e.target.value; const pos = e.target.selectionStart; draw(); const f = $('#rnF'); f.focus(); f.setSelectionRange(pos, pos); };
+      $$('[data-up]').forEach(inp => inp.onchange = async () => { const f = inp.files[0]; if (!f) return; keep(); const k = inp.dataset.up; toast('올리는 중…'); try { const u = await rnCropUp(f, k); st.img[k] = u.url; draw(); toast(u.small ? '올렸어요 — 사진이 작아 흐릿할 수 있어요(더 큰 사진 권장)' : '올렸어요 — 저장을 눌러 주세요'); } catch (err) { toast(err.message); } });
+      $('#rnSave').onclick = async () => { keep(); const b = $('#rnSave'); b.disabled = true; b.textContent = '저장 중…';
+        try { const q = await api('rnPromoSave', { token: auth.p, kind: team ? 'team' : 'me', data: { name: st.name, sub: st.sub, qname: st.qname, items: st.items, img: st.img } }); RN.promos = null; RN.d = null; cur.id = q.id; cur.ready = q.ready; cur.upd = '방금'; toast(q.ready ? '저장했어요 — 완성! 손님에게 보여요' : '저장했어요 — 남은 것: ' + q.need.join(' · ')); draw(); }
+        catch (err) { toast(err.message); b.disabled = false; b.textContent = '저장'; } };
+    };
+    draw();
+  } catch (e) { view.innerHTML = rnBarMe() + errBox(e); }
+}
+async function rnApplyView() {
+  if (!auth.p) return loginPage('#/rn'); loading();
+  try {
+    const r = await api('rnMe', { token: auth.p }); const p = r.promo; const ph = r.phase || {}; const A = {}; r.apply.forEach(x => { A[x.slot] = x; });
+    const mine = (r.prods || []).filter(o => o.mine); const th = r.themes || {}; const tA = ['theme1', 'theme2', 'theme3'].find(k => A[k]);
+    const lock = s => ph[s] === 'open' || ph[s] === 'closed' ? '<span class="pill p-warn">투표 중 — 신청 · 취소 안 됨</span>' : ph[s] === 'done' ? '<span class="pill p-gray">편성 끝(다음 회차 전까지)</span>' : '';
+    const row = (s, ic, t, d, body) => `<div class="card rnap" data-slot="${s}"><h2>${ic} ${t} ${A[s] ? '<span class="pill p-ok">신청함</span>' : ''} ${lock(s)}</h2><p class="meta">${d}</p>${body}<div class="f"><label>신청 이유 <small class="meta">(한 줄 · 투표 카드에 보여요)</small></label><input data-why="${s}" maxlength="60" value="${esc(A[s] ? A[s].why : '')}" placeholder="예: 12/16 H-머니 9명이 산 바디토너가 1번"></div><div class="bar">${A[s] ? `<button class="btn btn-line" data-cancel="${s}" style="width:auto">신청 취소</button>` : '<span></span>'}<button class="btn btn-store" data-go="${s}" style="width:auto">${A[s] ? '다시 신청(바꾸기)' : '신청'}</button></div></div>`;
+    view.innerHTML = rnBarMe() + `<div class="lhead"><div><h1 style="font-size:22px">구좌 신청</h1><div class="meta">신청한 것 중에서 투표로 정해요 · 누르면 내 기획전으로 손님이 와요(구좌 = 내 매장으로 트래픽)</div></div></div>`
+      + (!p || !p.ready ? `<div class="hint">먼저 <a href="#/rn/edit/me">내 기획전</a>을 완성해 주세요 — ${p ? esc(p.need.join(' · ')) : '아직 없음'}</div>` : `<div class="card rnmini">${rnImg(p.img.icon, '', 'rnth')}<span><b>${esc(p.name)}</b><small>${esc(p.sub)}</small></span><a href="#/rn/edit/me">고치기</a></div>`)
+      + row('quick', '🔘', '퀵메뉴', '홈 배너 아래 아이콘 10개 — 투표 상위 10개 · 아이콘 = 내 기획전 퀵메뉴 아이콘(1:1)', '')
+      + row('band', '➖', '띠배너', '구좌 사이 얇은 배너 3곳 × 3개 롤링 — 투표 상위 9개 · 내 기획전 상단 사진으로 자동', '')
+      + row('rec', '🔍', '추천 검색어', '검색창 안에서 \'추천\'으로 돌아가는 검색어 3개 — 누르면 검색 결과 맨 위에 내 기획전', `<div class="f"><label>검색어 <small class="meta">(2~12자)</small></label><input data-q="rec" maxlength="12" value="${esc(A.rec ? A.rec.q : '')}" placeholder="예: 자취 겨울템"></div>`)
+      + row(tA || 'theme1', '🛍️', '하단 테마', '내 상품 1개를 주제 하나에 — 주제별 투표 상위 10개 · 누르면 내 기획전(그 상품이 1번)', `<div class="rnchips">${['theme1', 'theme2', 'theme3'].map(k => `<label class="rnth"><input type="radio" name="rnT" value="${k}" ${(tA || 'theme1') === k ? 'checked' : ''}> ${esc((th[k] || [''])[0])}</label>`).join('')}</div><div class="f"><label>내 상품</label><select id="rnTk">${mine.map(o => `<option value="${esc(o.k)}" ${tA && A[tA].k === o.k ? 'selected' : ''}>${esc(o.title)}</option>`).join('') || '<option value="">내 상품이 없어요</option>'}</select></div>`)
+      + `<p class="cap" style="text-align:center"><a href="#/rn">← 운영MD 화면</a></p>`;
+    $$('[data-go]').forEach(b => b.onclick = async () => {
+      const card = b.closest('.rnap'); let s = b.dataset.go; const why = $('[data-why]', card).value; const body = { token: auth.p, slot: s, why };
+      if (s === 'rec') body.q = $('[data-q="rec"]', card).value;
+      if (s.indexOf('theme') === 0) { const c = $('input[name="rnT"]:checked'); s = body.slot = c ? c.value : 'theme1'; body.k = $('#rnTk').value; }
+      b.disabled = true;
+      try { await api('rnApply', body); toast('신청했어요'); rnApplyView(); }
+      catch (err) { if (/1번으로 옮길까요/.test(err.message) && confirm('이 상품이 내 기획전 1번이 아니에요.\n1번으로 옮기고 신청할까요?')) { try { await api('rnApply', Object.assign(body, { move: true })); toast('1번으로 옮기고 신청했어요'); rnApplyView(); return; } catch (e2) { toast(e2.message); } } else toast(err.message); b.disabled = false; }
+    });
+    $$('[data-cancel]').forEach(b => b.onclick = async () => { if (!confirm('신청을 취소할까요?')) return; b.disabled = true; try { await api('rnApply', { token: auth.p, slot: b.dataset.cancel, cancel: true }); toast('취소했어요'); rnApplyView(); } catch (err) { toast(err.message); b.disabled = false; } });
+  } catch (e) { view.innerHTML = rnBarMe() + errBox(e); }
+}
+let rnVoteT = null;
+async function rnVoteView(slot) {
+  if (!auth.p) return loginPage('#/rn'); if (rnVoteT) { clearTimeout(rnVoteT); rnVoteT = null; }
+  if (!slot) { loading(); try { const r = await api('rnMe', { token: auth.p }); const ph = r.phase || {}; const L = Object.keys(RN_SL); const open = L.filter(s => ph[s] === 'open'); if (open.length === 1) return go('#/rn/vote/' + open[0]);
+      view.innerHTML = rnBarMe() + `<div class="lhead"><div><h1 style="font-size:22px">편성 투표</h1><div class="meta">강사가 연 구좌만 투표할 수 있어요 · 화면은 20초마다 새로 고침</div></div></div>${L.map(s => `<a class="card mycard" href="#/rn/vote/${s}"><span class="mi">${ph[s] === 'open' ? '🟢' : ph[s] === 'done' ? '✅' : ph[s] === 'closed' ? '⏸️' : '⚪'}</span><span class="mt"><b>${RN_SL[s]}</b><small>${ph[s] === 'open' ? '지금 투표 중' : ph[s] === 'done' ? '편성 끝 — 결과 보기' : ph[s] === 'closed' ? '마감 — 집계 중' : '아직 안 열림'}</small></span><span class="mw">→</span></a>`).join('')}`;
+      rnVoteT = setTimeout(() => { if (location.hash === '#/rn/vote') rnVoteView(); }, 20000); } catch (e) { view.innerHTML = rnBarMe() + errBox(e); } return; }
+  try {
+    const [r, M] = await Promise.all([api('rnVoteInfo', { token: auth.p, slot }), rnPromosGet(true)]); const by = {}; (M.items || []).forEach(p => { by[p.id] = p; });
+    const pick = new Set(r.mine || []); const T = {}; ((r.tally || {}).rank || []).forEach(x => { T[x.id] = x.n; });
+    const face = c => { const p = by[c.pid] || {}; const I = p.img || {}; if (slot === 'tab') return `<div class="rnvface rnvt"><b>${esc(c.name)}</b><small>운영${c.team}팀</small></div>`; if (slot === 'main') return `<div class="rnvface">${rnImg(I.main, c.name, 'rnr3i')}<b>${esc(c.name)}</b><small>운영${c.team}팀 · ${esc(c.sub || '')}</small></div>`; if (slot === 'quick') return `<div class="rnvface q">${rnImg(I.icon, '', 'rnr1i')}<b>${esc(p.qname || c.name)}</b><small>${esc(c.name)}</small></div>`; if (slot === 'rec') return `<div class="rnvface"><b>🔍 ${esc(c.q)}</b><small>→ ${esc(c.name)} 기획전</small></div>`; if (slot === 'band') return `<div class="rnvface">${rnImg(I.top, c.name, 'rnbandi')}<b>${esc(c.name)}</b><small>${esc(c.sub || '')}</small></div>`; return `<div class="rnvface"><b>${esc(c.ptitle || '')}</b><small>→ ${esc(c.name)} 기획전</small></div>`; };
+    const open = r.phase === 'open';
+    const draw = () => { view.innerHTML = rnBarMe() + `<div class="lhead"><div><h1 style="font-size:22px">${esc(r.label)} 투표 ${r.r > 1 ? '(' + r.r + '회차)' : ''}</h1><div class="meta">${open ? `1인 ${r.votes}표 · ${slot === 'tab' || slot === 'main' ? '우리 팀(매장)' : '내가 신청한 것'}은 고를 수 없어요 · 마감 전까지 바꿀 수 있어요 · 지금 ${r.voters}명 투표` : r.phase === 'idle' ? '아직 투표가 열리지 않았어요 — 후보 미리 보기' : r.phase === 'closed' ? '마감했어요 — 강사가 순서를 확정하는 중' : '편성이 끝났어요'}</div></div></div>`
+        + (r.phase === 'done' || r.phase === 'closed' ? `<div class="hint">득표 순 — ${((r.tally || {}).rank || []).slice(0, r.n).map((x, i) => { const c = r.cands.find(y => y.id === x.id) || {}; return `${i + 1}. ${esc(slot === 'rec' ? c.q : slot === 'tab' ? c.name : (c.ptitle || c.name))}(${x.n}표)`; }).join(' · ')}</div>` : '')
+        + `<div class="rnvgrid">${r.cands.map(c => `<button class="rnv ${pick.has(c.id) ? 'on' : ''} ${c.off ? 'off' : ''}" data-v="${esc(c.id)}" ${!open || c.off ? 'disabled' : ''}>${face(c)}${c.why ? `<p class="rnwhy">“${esc(c.why)}”</p>` : ''}${c.off ? '<em class="rnoff">우리 것</em>' : ''}${T[c.id] != null ? `<em class="rnn">${T[c.id]}표</em>` : ''}</button>`).join('') || '<p class="meta">후보가 없어요</p>'}</div>`
+        + (open ? `<div class="rnvbar"><span class="meta"><b id="rnPk">${pick.size}</b> / ${r.votes}개 고름${(r.mine || []).length ? ' · 투표함(바꿀 수 있어요)' : ''}</span><button class="btn btn-store" id="rnVgo" style="width:auto">${(r.mine || []).length ? '투표 바꾸기' : '투표하기'}</button></div>` : '') + `<p class="cap" style="text-align:center"><a href="#/rn/vote">← 투표 목록</a></p>`;
+      $$('[data-v]').forEach(b => b.onclick = () => { const id = b.dataset.v; if (pick.has(id)) pick.delete(id); else { if (pick.size >= r.votes) { if (r.votes === 1) pick.clear(); else { toast(r.votes + '개까지 골라요'); return; } } pick.add(id); } draw(); });
+      if ($('#rnVgo')) $('#rnVgo').onclick = async () => { const b = $('#rnVgo'); b.disabled = true; try { const q = await api('rnVote', { token: auth.p, slot, pick: [...pick] }); r.mine = q.mine; toast('투표했어요 — 마감 전까지 바꿀 수 있어요'); draw(); } catch (err) { toast(err.message); b.disabled = false; } }; };
+    draw();
+    rnVoteT = setTimeout(() => { if (location.hash === '#/rn/vote/' + slot && !$('.rnv.on:not([disabled])') ) rnVoteView(slot); }, 20000);
+  } catch (e) { view.innerHTML = rnBarMe() + errBox(e); }
+}
+async function rnShopMgr() {
+  if (!auth.p) return loginPage('#/rn'); loading();
+  try {
+    const r = await api('rnShopAdmin', { token: auth.p }); const V = r.visitors || {}; let ord = r.order.length ? r.order.filter(id => r.promos.some(p => p.id === id)) : []; r.promos.forEach(p => { if (ord.indexOf(p.id) < 0) ord.push(p.id); });
+    const by = {}; r.promos.forEach(p => { by[p.id] = p; });
+    const draw = () => { view.innerHTML = rnBarMe() + `<div class="lhead"><div><h1 style="font-size:22px">매장 관리 — ${esc(r.store)} (운영${r.team}팀)</h1><div class="meta">팀원 누구나 · 숫자는 반복 접속 제외</div></div></div>
+      <div class="card"><h2 class="rnh2" style="margin-top:0">🔧 점검 메모 <small class="meta">반 친구가 남긴 것 · 고치면 '고침' 표시</small></h2>${r.memos.length ? r.memos.map(m => `<div class="rnmrow ${m.done ? 'done' : ''}"><span><b>${esc((RN.prods || []).find(o => o.k === m.k) ? RN.prods.find(o => o.k === m.k).title : m.k)}</b><br>${esc(m.text)} <small class="meta">${esc(m.at)}</small></span><button class="btn btn-line" data-md="${esc(m.id)}|${m.done ? 0 : 1}" style="width:auto">${m.done ? '되돌리기' : '고침'}</button></div>`).join('') : '<p class="meta">아직 없어요</p>'}</div>
+      <div class="card"><h2 class="rnh2" style="margin-top:0">❌ 실패 검색어 <small class="meta">최근 7일 · 결과가 0개였던 검색어 · 찾은 사람 수 — 12/28 입점 확대 근거</small></h2>${r.fails.length ? `<div class="rnchips">${r.fails.map(f => `<span class="rnfail">${esc(f.q)} <b>${f.n}</b></span>`).join('')}</div>` : '<p class="meta">아직 없어요</p>'}</div>
+      <div class="card"><h2 class="rnh2" style="margin-top:0">🪧 매장 배너 순서 <small class="meta">우리 매장 화면 맨 위 기획전 순서</small></h2>${ord.length ? `<ol class="rnsel">${ord.map((id, i) => `<li>${rnImg((by[id].img || {}).cat, '', 'rnth wide')}<span>${esc(by[id].name)} <small class="meta">${by[id].kind === 'team' ? '팀 기획전' : '개인'} · 방문 ${V[id] || 0}명</small></span><button data-om="${i}|-1">▲</button><button data-om="${i}|1">▼</button></li>`).join('')}</ol><div class="bar"><span></span><button class="btn btn-store" id="rnOs" style="width:auto">순서 저장</button></div>` : '<p class="meta">완성된 기획전이 없어요</p>'}</div>
+      <div class="card"><h2 class="rnh2" style="margin-top:0">🛍️ 우리 매장 상품 ${r.prods.length}개</h2><div class="tblw"><table class="rntbl"><tr><th>상품</th><th>진열 점수</th><th>구매</th><th>담기</th><th>찜</th><th>검색 태그</th></tr>${r.prods.sort((a, b) => b.disp - a.disp).map(o => `<tr><td><a href="${esc(o.url)}">${esc(o.title)}</a></td><td class="num">${o.disp}</td><td class="num">${o.buy}</td><td class="num">${o.cart}</td><td class="num">${o.like}</td><td><small>${esc(o.tags || '—')}</small></td></tr>`).join('')}</table></div><p class="cap">※ 진열 점수 = 12/17~23 방문 + 장바구니 + 찜 → 매장 첫 진열 순서</p></div>
+      <p class="cap" style="text-align:center"><a href="#/rn">← 운영MD 화면</a></p>`;
+      $$('[data-md]').forEach(b => b.onclick = async () => { const [id, on] = b.dataset.md.split('|'); b.disabled = true; try { await api('rnMemoDone', { token: auth.p, id, on: on === '1' }); const m = r.memos.find(x => x.id === id); m.done = on === '1'; draw(); } catch (err) { toast(err.message); b.disabled = false; } });
+      $$('[data-om]').forEach(b => b.onclick = () => { const [i, d] = b.dataset.om.split('|').map(Number); const j = i + d; if (j < 0 || j >= ord.length) return; const t = ord[i]; ord[i] = ord[j]; ord[j] = t; draw(); });
+      if ($('#rnOs')) $('#rnOs').onclick = async () => { try { await api('rnShopOrder', { token: auth.p, order: ord }); RN.promos = null; toast('순서를 저장했어요'); } catch (err) { toast(err.message); } }; };
+    await rnProdsGet().catch(() => {}); draw();
+  } catch (e) { view.innerHTML = rnBarMe() + errBox(e); }
+}
+/* 강사 — 리뉴얼 관리 · 무대(스크린) */
+const RN_DAY = ['tab', 'main', 'quick', 'rec', 'band', 'theme1', 'theme2', 'theme3'];
+async function vAdminRn() {
+  if (!auth.a) return gate('a', vAdminRn); loading();
+  try {
+    const r = await api('rnAdmin', { token: auth.a }); const pv = {}; r.promos.forEach(p => { pv[p.id] = p; });
+    const cname = (s, c) => !c ? '' : s === 'tab' ? c.name : s === 'rec' ? '🔍 ' + c.q + ' → ' + c.name : s.indexOf('theme') === 0 ? (c.ptitle || '') + ' → ' + c.name : c.name + (c.team ? ' · 운영' + c.team + '팀' : '');
+    const phB = p => ({ idle: '<span class="pill p-gray">대기</span>', open: '<span class="pill p-ok">투표 중</span>', closed: '<span class="pill p-warn">마감 · 확정 전</span>', done: '<span class="pill p-fund">편성 완료</span>' })[p] || p;
+    const slotRow = s => { const x = r.slots[s]; const T = x.tally || { voters: 0, rank: [] }; return `<div class="card rnadm"><div class="rnah"><b>${esc(x.label)}</b> ${phB(x.phase)} <small class="meta">${x.r}회차 · 후보 ${x.cands.length}${RN_APPLY_S.indexOf(s) >= 0 ? ' (신청 ' + x.apps + ')' : ''} · 1인 ${x.votes}표 · 상위 ${x.n}개 · 투표 ${T.voters}명</small></div>
+      <div class="rnab">${x.phase === 'idle' ? `<button class="btn btn-store" data-op="${s}|open">투표 열기</button>` : ''}${x.phase === 'open' ? `<button class="btn btn-store" data-op="${s}|close">투표 마감</button>` : ''}${x.phase === 'closed' ? `<button class="btn btn-line" data-op="${s}|reopen">다시 열기</button><button class="btn btn-store" data-adj="${s}">순서 조정 · 확정</button>` : ''}${x.phase === 'done' ? `<button class="btn btn-line" data-adj="${s}">순서 다시 조정</button><button class="btn btn-line" data-op="${s}|new">새 회차(12/28)</button>` : ''}</div>
+      ${x.phase !== 'idle' ? `<div class="rnatl">${T.rank.map((y, i) => { const c = x.cands.find(z => z.id === y.id); const tie = T.rank.some((z, j) => j !== i && z.n === y.n); return `<span class="${i < x.n ? 'in' : ''}">${i + 1}. ${esc(cname(s, c))} <b>${y.n}표</b>${tie ? ' <em>공동</em>' : ''}</span>`; }).join('')}</div>` : `<div class="rnatl">${x.cands.map(c => `<span>${esc(cname(s, c))}</span>`).join('') || '<span class="meta">후보 없음</span>'}</div>`}
+      ${x.phase === 'done' ? `<p class="cap">확정 순서: ${x.live.map((id, i) => (i + 1) + '. ' + esc(cname(s, x.cands.find(c => c.id === id)))).join(' · ')}${x.reason ? ' — 조정 이유: ' + esc(x.reason) : ''}</p>` : ''}<div id="adj_${s}"></div></div>`; };
+    view.innerHTML = adminBar('rn') + `<div class="card rnadm"><div class="rnah"><b>리뉴얼 홈</b> ${r.on ? '<span class="pill p-ok">켜짐 — 손님에게 새 홈</span>' : '<span class="pill p-gray">꺼짐 — 지금 홈 그대로</span>'}</div><div class="rnab"><button class="btn ${r.on ? 'btn-line' : 'btn-store'}" id="rnOnB">${r.on ? '끄기' : '켜기(12/24 아침)'}</button><a class="btn btn-line" href="#/h">미리 보기</a><a class="btn btn-line" href="#/stage">🖥️ 무대 화면(스크린)</a></div><p class="cap">켜기 전에도 미리 보기 · 무대 화면 · 교육생 운영MD 화면은 쓸 수 있어요</p></div>
+      <h2 class="rnh2">편성 회의 — 구좌마다 따로</h2>${RN_DAY.map(slotRow).join('')}
+      <div class="card rnadm"><div class="rnah"><b>중단 자동 3단</b> ${r.auto.on ? '<span class="pill p-fund">공개</span>' : '<span class="pill p-gray">편성 대기</span>'}</div><div class="rnab"><button class="btn ${r.auto.on ? 'btn-line' : 'btn-store'}" id="rnAutoB">${r.auto.on ? '숨기기' : '공개하기(8교시)'}</button></div></div>
+      <div class="card rnadm"><div class="rnah"><b>기획전 탭 사다리타기</b> ${r.ladder ? '<span class="pill p-fund">' + esc(r.ladder.at) + '</span>' : '<span class="pill p-gray">아직</span>'}</div><p class="cap">무대 화면에서 '🪜 사다리타기'를 누르면 스크린에 애니메이션과 함께 순서가 나와요 · 완성된 기획전 ${r.promos.filter(p => p.ready).length}개</p></div>
+      <h2 class="rnh2">기획전 ${r.promos.length}개 <small class="meta">완성 ${r.promos.filter(p => p.ready).length}</small></h2><div class="card"><div class="tblw"><table class="rntbl"><tr><th>ID</th><th>종류</th><th>팀</th><th>이름</th><th>상태</th><th>방문</th></tr>${r.promos.map(p => `<tr><td><a href="#/promo/${esc(p.id)}/admin">${esc(p.id)}</a></td><td>${p.kind === 'team' ? '팀' : '개인'}</td><td>${p.team}</td><td>${esc(p.name)}<br><small class="meta">${esc(p.own)}</small></td><td>${p.ready ? '✅' : '<small>' + esc(p.need.join(' · ')) + '</small>'}</td><td class="num">${(r.visitors || {})[p.id] || 0}</td></tr>`).join('')}</table></div></div>
+      <h2 class="rnh2">인기 검색어 <small class="meta">최근 24시간 · 서로 다른 2명 이상 · 결과 있는 말</small></h2><div class="card"><div class="rnchips">${r.pop.map(x => `<span class="rnfail">${esc(x.q)} <b>${x.n}</b> <button data-hq="${esc(x.q)}|Y" title="숨기기">✕</button></span>`).join('') || '<span class="meta">없음</span>'}</div>${r.hide ? `<p class="cap">숨긴 말: ${r.hide.split(',').filter(Boolean).map(q => `${esc(q)} <a href="#" data-hq="${esc(q)}|N">되살리기</a>`).join(' · ')}</p>` : ''}</div>
+      <h2 class="rnh2">운영팀 배정 <small class="meta">${r.people.filter(x => !x.team).length}명 못 맞춤 · 확인 필요 ${r.people.filter(x => /확인/.test(x.how)).length}명</small></h2><div class="card"><div class="tblw"><table class="rntbl"><tr><th>H-마켓 이름(옛 조)</th><th>운영팀</th><th>맞춘 방법</th></tr>${r.people.sort((a, b) => (a.team || 99) - (b.team || 99)).map(x => `<tr class="${!x.team ? 'rnbad' : /확인/.test(x.how) ? 'rnchk2' : ''}"><td>${esc(x.key.replace('|', '조 '))}</td><td><select data-tm="${esc(x.key)}"><option value="">—</option>${[1, 2, 3, 4, 5, 6, 7, 8].map(n => `<option value="${n}" ${x.team === n ? 'selected' : ''}>운영${n}팀</option>`).join('')}</select></td><td><small>${esc(x.how)}${x.guess ? ' (' + esc(x.guess) + ')' : ''}</small></td></tr>`).join('')}</table></div></div>
+      <h2 class="rnh2">매장 배정 <small class="meta">${r.prods.length}개 · 미배정 ${r.prods.filter(o => !o.store).length}</small></h2><div class="card"><div class="tblw"><table class="rntbl"><tr><th>상품</th><th>주인</th><th>매장</th><th>진열 점수</th></tr>${r.prods.sort((a, b) => a.store - b.store).map(o => `<tr class="${!o.store ? 'rnbad' : ''}"><td><a href="${esc(o.url)}">${esc(o.title)}</a></td><td><small>${esc(o.own ? o.own.replace('|', '조 ') : o.old + '조')}</small></td><td><select data-sh="${esc(o.k)}">${RNS.map((n, i) => `<option value="${i}" ${o.store === i ? 'selected' : ''}>${i ? esc(n) : '미배정'}</option>`).join('')}</select>${o.auto ? ' <small class="meta">자동</small>' : ''}</td><td class="num">${o.disp}</td></tr>`).join('')}</table></div></div>`;
+    $('#rnOnB').onclick = async () => { if (!confirm(r.on ? '리뉴얼 홈을 끌까요? 손님은 지금 홈을 봐요.' : '리뉴얼 홈을 켤까요? 손님이 H-마켓에 들어오면 새 홈이 보여요.')) return; await api('rnOn', { token: auth.a, on: r.on ? 'N' : 'Y' }); RN.d = null; vAdminRn(); };
+    $('#rnAutoB').onclick = async () => { await api('rnAuto', { token: auth.a, on: r.auto.on ? 'N' : 'Y' }); RN.d = null; vAdminRn(); };
+    $$('[data-op]').forEach(b => b.onclick = async () => { const [slot, op] = b.dataset.op.split('|'); if (op === 'new' && !confirm('새 회차를 시작할까요? 지금 확정 순서는 새 결과가 확정될 때까지 홈에 그대로 남아요.')) return; b.disabled = true; try { await api('rnRound', { token: auth.a, slot, op }); RN.d = null; vAdminRn(); } catch (err) { toast(err.message); b.disabled = false; } });
+    $$('[data-adj]').forEach(b => b.onclick = () => { const s = b.dataset.adj; const x = r.slots[s]; let ord = (x.phase === 'done' ? x.live.concat((x.tally || { rank: [] }).rank.map(y => y.id).filter(id => x.live.indexOf(id) < 0)) : (x.tally || { rank: [] }).rank.map(y => y.id)); const cnt = {}; ((x.tally || {}).rank || []).forEach(y => { cnt[y.id] = y.n; });
+      const box = $('#adj_' + s); const drawA = () => { box.innerHTML = `<ol class="rnsel">${ord.map((id, i) => `<li class="${i < x.n ? '' : 'out'}"><span>${i + 1}. ${esc(cname(s, x.cands.find(c => c.id === id)))} <small class="meta">${cnt[id] || 0}표</small></span><button data-am="${i}|-1">▲</button><button data-am="${i}|1">▼</button></li>`).join('')}</ol><p class="cap">위에서 ${x.n}개까지 걸려요(회색은 빠짐)</p><div class="f"><label>조정 이유 한 줄 <small class="meta">(득표 순서를 바꿨으면)</small></label><input id="rsn_${s}" maxlength="80" value="${esc(x.reason || '')}" placeholder="예: 연휴 첫날이라 선물 기획전을 1위로"></div><button class="btn btn-store" id="cf_${s}" style="width:auto">확정 → 홈에 반영</button>`;
+        $$('[data-am]', box).forEach(a => a.onclick = () => { const [i, d] = a.dataset.am.split('|').map(Number); const j = i + d; if (j < 0 || j >= ord.length) return; const t = ord[i]; ord[i] = ord[j]; ord[j] = t; drawA(); });
+        $('#cf_' + s).onclick = async () => { try { await api('rnRound', { token: auth.a, slot: s, op: 'confirm', order: ord, reason: $('#rsn_' + s).value }); RN.d = null; toast('확정했어요 — 홈에 반영'); vAdminRn(); } catch (err) { toast(err.message); } }; };
+      drawA(); });
+    $$('[data-tm]').forEach(sel => sel.onchange = async () => { try { await api('rnSetTeam', { token: auth.a, key: sel.dataset.tm, team: sel.value }); toast('바꿨어요'); } catch (err) { toast(err.message); } });
+    $$('[data-sh]').forEach(sel => sel.onchange = async () => { try { await api('rnSetShop', { token: auth.a, k: sel.dataset.sh, store: sel.value }); RN.prods = null; toast('바꿨어요'); } catch (err) { toast(err.message); } });
+    $$('[data-hq]').forEach(b => b.onclick = async e => { e.preventDefault(); const [q, on] = b.dataset.hq.split('|'); await api('rnHideQ', { token: auth.a, q, on }); vAdminRn(); });
+  } catch (e) { view.innerHTML = adminBar('rn') + errBox(e); }
+}
+const RN_APPLY_S = ['quick', 'band', 'rec', 'theme1', 'theme2', 'theme3'];
+let rnStageT = null, rnStageSig = {};
+async function vStage() {
+  if (!auth.a) return gate('a', vStage); if (rnStageT) { clearTimeout(rnStageT); rnStageT = null; }
+  const tick = async first => {
+    if (location.hash !== '#/stage') return;
+    try {
+      const [d, a] = await Promise.all([rnData(true), api('rnAdmin', { token: auth.a })]);
+      const open = RN_DAY.filter(s => a.slots[s].phase === 'open');
+      const strip = open.length ? open.map(s => `🗳️ 지금 투표 — <b>${esc(a.slots[s].label)}</b> · ${(a.slots[s].tally || {}).voters || 0}명 참여`).join(' · ') : '편성 회의 — 구좌가 하나씩 채워져요';
+      const sig = {}; RN_DAY.forEach(s => { sig[s] = JSON.stringify(((d.slots || {})[s] || {}).items || []); }); sig.auto = String((d.auto || {}).on);
+      view.innerHTML = `<div class="rnstage"><div class="rnstrip">${strip}<span><button class="btn btn-line" id="rnLad">🪜 사다리타기</button> <a href="#/admin/rn">관리</a></span></div>${rnBar('home', d)}${rnHomeHtml(d)}</div>`;
+      rnCarousel(view); rnBandRoll();
+      if (!first) { const map = { main: '.rnmain', quick: '.rnquick', auto: '.rnsec' }; Object.keys(sig).forEach(s => { if (rnStageSig[s] !== undefined && rnStageSig[s] !== sig[s]) { const el = $(map[s] || '.rnhome'); if (el) el.classList.add('rnflash'); toast('✨ 편성 완료 — ' + (RN_SL[s] || '중단 자동 구좌')); } }); }
+      rnStageSig = sig;
+      $('#rnLad').onclick = () => rnLadderShow();
+    } catch (e) { if (first) view.innerHTML = errBox(e); }
+    rnStageT = setTimeout(() => tick(false), 5000);
+  };
+  loading(); tick(true);
+}
+async function rnLadderShow() {
+  if (!confirm('사다리타기로 기획전 탭 첫 순서를 정할까요? (다시 누르면 새로 섞여요)')) return;
+  if (rnStageT) { clearTimeout(rnStageT); rnStageT = null; }
+  try {
+    const [q, M] = await Promise.all([api('rnLadder', { token: auth.a }), rnPromosGet(true)]); const by = {}; (M.items || []).forEach(p => { by[p.id] = p; });
+    const L = q.order.map(id => by[id]).filter(Boolean);
+    modal(`<div class="rnlad"><h2>🪜 기획전 탭 사다리타기</h2><div class="rnladg" id="rnLg">${L.map(p => `<span>${esc(p.name)}</span>`).join('')}</div><button class="btn btn-store" id="rnLc" style="width:auto">닫기</button></div>`);
+    const g = $('#rnLg'); let k = 0; const sp = $$('span', g);
+    const sh = setInterval(() => { sp.forEach(s => { s.textContent = L[Math.floor(Math.random() * L.length)].name; }); if (++k > 18) { clearInterval(sh); sp.forEach((s, i) => { s.innerHTML = `<b>${i + 1}</b> ${esc(L[i].name)}`; s.style.animationDelay = (i * 60) + 'ms'; s.classList.add('rnin'); }); } }, 110);
+    $('#rnLc').onclick = () => { closeModal(); vStage(); };
+  } catch (err) { toast(err.message); vStage(); }
+}
+function vHomeOld() {
   view.innerHTML = `
   <div class="siteBar hmbar"><a class="logo mk" href="#/"><b>H-</b>마켓</a><nav><a class="back" href="#/my">교육생 입장</a></nav></div>
   <div class="hm"><div class="hm-top"><p class="eyebrow">${esc(C.COURSE)}</p>
@@ -261,7 +603,7 @@ function vHome() {
       <a class="tile fd" href="#/fund"><span class="tn">H-펀딩랩</span><span class="td">오픈예정 프로젝트 알림 신청</span><span class="ta" aria-hidden="true">→</span></a>
       <a class="tile ig" href="#/feed"><span class="tn">H-피드</span><span class="td">끌리는 광고 눌러 보기</span><span class="ta" aria-hidden="true">→</span></a>
     </div>
-    <p class="hm-when">H-스토어 12/8 · H-펀딩랩 12/9 오픈 · H-피드 12/10 광고 게재</p></div>
+    <p class="hm-when">H-스토어 12/8 · H-펀딩랩 12/9 오픈 · H-피드 12/10 광고 게재</p>${location.hash === '#/old' ? '<p class="hm-when"><a href="#/">← 새 H-마켓(12/24 리뉴얼)으로</a></p>' : ''}</div>
   <div class="foot"><span>H-마켓은 수업 연습용 가상 사이트 — 실제 판매 · 결제 · 배송 없음</span><a href="#/my">교육생 입장</a></div>`;
 }
 
@@ -528,13 +870,14 @@ function bindItem(site, team, d, draw) {
       try {
         if (galCtx) { if (galCtx.self) { toast('내 페이지예요 😊 응원은 다른 사람이 눌러야 쌓여요'); return; } await (galCtx.lp ? api('lpReact', { ...feedArgs(), id: galCtx.lp, kind: 'cart' }) : api('gReact', { ...feedArgs(), site: 'store', pid: galCtx.pid, kind: 'cart' })); }
         else if (!ss.get('ct_' + team)) { await api('cart', { team, option: o ? o.name : '', qty: qtyAll, addon: cartSel.add ? d.addonName : '', ch: CH, anon: anonId(), dk: devKind() }); ss.set('ct_' + team, 1); }
-        adConv();
+        adConv(); if (buy) rnBuyRec(team);
         modal(buy ? thanks('🛍️ 구매하기를 눌렀어요!', '실제 결제는 없고, 장바구니 수에 함께 쌓여요.', 'store')
           : thanks('🛒 장바구니에 담았어요!', '교육용 실습이라 실제 구매 · 배송은 없어요.', 'store'));
       } catch (e) { toast(e.message); } finally { btn.disabled = false; }
     };
     $$('.b-cart').forEach(b => b.onclick = () => go(b, false));
     $$('.b-buy').forEach(b => b.onclick = () => go(b, true));
+    rnMemoMount(team);
   } else {
     $$('[data-pt]').forEach(a => a.onclick = e => { e.preventDefault(); ftab = a.dataset.pt; draw(); });
     $$('.b-alarm').forEach(b => b.onclick = async () => {
@@ -579,7 +922,7 @@ function gate(kind, next) {
 const myTeam = () => ss.get('team') || '';
 const teamOpts = (sel, withEx, bare) => `<option value="">조를 고르세요</option>${withEx ? `<option value="ex" ${sel === 'ex' ? 'selected' : ''}>예시 — 하루온 키친</option>` : ''}${C.TEAMS.map(t => `<option value="${t.t}" ${sel === t.t ? 'selected' : ''}>${t.t}조${bare ? '' : ' — ' + esc(t.n)}</option>`).join('')}`; // bare = 조 번호만(개인 연습 — 각자 고른 상품이라 조 상품명은 헷갈림)
 // 입장 — 가려는 곳에 맞는 칸 하나만: 't' 조 비밀번호(조 등록 · 조 광고) / 'p' 조 + 이름 + 본인 번호(개인 연습 · 내 광고 · 발표 평가)
-const LOGIN_FOR = { '#/peek': ['p', '다른 조 작업 보기'], '#/rank': ['p', '정량 순위'], '#/hmoney': ['p', '내 H-머니'], '#/manage': ['t', '조 상품 등록'], '#/practice': ['p', '개인 연습(1인 1페이지)'], '#/pres': ['p', '12/15 발표 평가'], '#/ads/team': ['t', '조 광고 만들기'], '#/ads/me': ['p', '내 광고 만들기'] };
+const LOGIN_FOR = { '#/rn': ['p', '운영MD팀 화면(12/24 리뉴얼)'], '#/peek': ['p', '다른 조 작업 보기'], '#/rank': ['p', '정량 순위'], '#/hmoney': ['p', '내 H-머니'], '#/manage': ['t', '조 상품 등록'], '#/practice': ['p', '개인 연습(1인 1페이지)'], '#/pres': ['p', '12/15 발표 평가'], '#/ads/team': ['t', '조 광고 만들기'], '#/ads/me': ['p', '내 광고 만들기'] };
 function loginPage(next) {
   next = next || location.hash || '#/my';
   const key = Object.keys(LOGIN_FOR).find(k => next.startsWith(k)); const [kind, what] = key ? LOGIN_FOR[key] : ['', ''];
@@ -615,6 +958,8 @@ function vMy() {
   const card = (href, ic, t, d, when, id) => `<a class="card mycard" href="${href}"><span class="mi">${ic}</span><span class="mt"><b>${t}</b><small>${d}</small>${id ? `<span class="qbadge" id="${id}" hidden></span>` : ''}</span><span class="mw">${when}</span></a>`;
   view.innerHTML = `${mgrBar()}<div class="lhead"><div><h1 style="font-size:22px">교육생 메뉴</h1><div class="meta">할 일을 고르면 그 일에 맞는 입장 화면이 나와요</div></div></div>
     <a class="card mycard gcall" href="#/guide"><span class="mi">📖</span><span class="mt"><b>처음이면 사용 설명서부터</b><small>입장 · 등록 · 임시저장 · 미리보기 · 공개 · 숫자 보는 법</small></span><span class="mw">보기 →</span></a>
+    ${rnLive() ? `<div class="mygrp"><h2>🏬 운영MD팀 <small>12/24 리뉴얼 · 나로 입장</small></h2>
+      ${card('#/rn', '🏬', '운영MD 화면', '팀 기획전 · 내 기획전 · 구좌 신청 · 편성 투표 · 매장 관리(점검 메모 · 실패 검색어)', '12/24~')}</div>` : ''}
     <div class="mygrp"><h2>👥 조로 하는 일 <small>조 비밀번호${auth.t ? ` · ${esc(myTeam())}조로 입장 중` : ''}</small></h2>
       ${card('#/manage', '🛍️', '조 상품 등록', '우리 조 상품을 H-스토어 · H-펀딩랩에 등록하고 심사 요청', '지금부터 · 공개 12/8~9', 'qbT')}
       ${card('#/ads/team', '📣', '조 광고 만들기', 'H-광고 관리자에서 조 광고를 만들어 H-피드에 게재', '12/10')}</div>
@@ -739,7 +1084,7 @@ async function vGalItem(site, a, b) {
     const r = await api('gItem', { ...feedArgs(), site, ...(b ? { team: a, name: b } : { pid: a }) });
     const team = r.team, name = r.name, pid = r.pid;
     const key = site + '|' + pid;
-    galCtx = { site, team, name, pid, key, self: r.self };
+    galCtx = { site, team, name, pid, key, self: r.self, x: r.extra || 0 };
     if (!r.self && !ss.get('gv_' + key)) { ss.set('gv_' + key, 1); api('gReact', { ...feedArgs(), site, pid, kind: 'visit', ...(relHit('#/gallery/' + site + '/' + pid) || relHit('#/gallery/' + site + '/' + a) ? { ch: 'rel' } : {}) }).catch(() => {}); }
     if ((r.reacted || []).includes('alarm')) ss.set('gal_al_' + key, 1);
     const item = { ...r.item, alarms: r.stats.alarm, likes: r.stats.like || 0, _liked: (r.reacted || []).includes('like') };
@@ -1201,7 +1546,7 @@ async function vStudio(site, ext, me) {
 
 /* ===== 관리자 ===== */
 // 강사 메뉴 — 탭 4개(수업 순서): 심사 · 공개(12/8~) · 반응 숫자 · 광고(12/10~) · 발표 평가(12/15)
-const adminBar = cur => `<div class="siteBar"><div class="logo">강사</div><nav><a class="back" href="#/my">교육생 화면</a><a class="back" href="#/">H-마켓</a></nav></div><div class="sorttab split atabs">${[['review', '#/admin', '✅ 심사'], ['stats', '#/admin/stats', '📊 반응'], ['ads', '#/admin/ads', '📣 광고'], ['pres', '#/admin/pres', '🎤 발표']].map(x => `<a class="${x[0] === cur ? 'on' : ''}" href="${x[1]}">${x[2]}</a>`).join('')}</div>`;
+const adminBar = cur => `<div class="siteBar"><div class="logo">강사</div><nav><a class="back" href="#/my">교육생 화면</a><a class="back" href="#/">H-마켓</a></nav></div><div class="sorttab split atabs">${[['review', '#/admin', '✅ 심사'], ['stats', '#/admin/stats', '📊 반응'], ['ads', '#/admin/ads', '📣 광고'], ['pres', '#/admin/pres', '🎤 발표'], ['rn', '#/admin/rn', '🏬 리뉴얼']].map(x => `<a class="${x[0] === cur ? 'on' : ''}" href="${x[1]}">${x[2]}</a>`).join('')}</div>`;
 async function vAdmin(tab = 'review') {
   if (!auth.a) return gate('a', () => vAdmin(tab));
   loading();
@@ -1927,9 +2272,18 @@ function route() {
   isDirty = false;
   scrollTo(0, 0);
   if (!h.length) return vHome();
+  if (h[0] === 'h') return rnHomeView(true);
+  if (h[0] === 'old') return vHomeOld();
+  if (h[0] === 'shop') return rnShop(h[1]);
+  if (h[0] === 'best') return rnBest();
+  if (h[0] === 'promos') return rnPromosView();
+  if (h[0] === 'promo' && h[1]) return rnPromoPage(h[1], h[2]);
+  if (h[0] === 'search') return rnSearchView(decodeURIComponent(h[1] || ''));
+  if (h[0] === 'stage') return vStage();
+  if (h[0] === 'rn') return h[1] === 'edit' ? rnEdit(h[2] === 'team' ? 'team' : 'me') : h[1] === 'apply' ? rnApplyView() : h[1] === 'vote' ? rnVoteView(h[2] && RN_SL[h[2]] ? h[2] : '') : h[1] === 'shop' ? rnShopMgr() : rnMy();
   if (h[0] === 'store' || h[0] === 'fund') return h[1] ? vItem(h[0], h[1]) : vList(h[0]);
   if (h[0] === 'manage') return h[1] ? vStudio(h[1] === 'store' ? 'store' : 'fund', h[1] === 'store' && /^[ab]$/.test(h[2] || '') ? h[2] : '') : vManage();
-  if (h[0] === 'admin') return h[1] === 'pres' ? vPresAdmin() : vAdmin(h[1] === 'stats' || h[1] === 'ads' ? h[1] : 'review');
+  if (h[0] === 'admin') return h[1] === 'rn' ? vAdminRn() : h[1] === 'pres' ? vPresAdmin() : vAdmin(h[1] === 'stats' || h[1] === 'ads' ? h[1] : 'review');
   if (h[0] === 'practice') return h[1] === 'store' && /^x(\d{1,2}|new)$/.test(h[2] || '') ? vStudio('store', h[2], true) : h[1] === 'store' || h[1] === 'fund' ? vStudio(h[1], '', true) : vPractice();
   if (h[0] === 'my') return vMy();
   if (h[0] === 'guide') return vGuide();
