@@ -260,7 +260,15 @@ const RNS = ['', '스킨케어', '메이크업·향', '식품', '침구·욕실�
 const rnOrder = d => { const t = ((d && d.slots && d.slots.tab) || {}).items || []; const a = t.length ? t.filter(n => n >= 1 && n <= 8) : [1, 2, 3, 4, 5, 6, 7, 8]; [1, 2, 3, 4, 5, 6, 7, 8].forEach(n => { if (a.indexOf(n) < 0) a.push(n); }); return a; };
 const rnImg = (u, alt, cls) => safeUrl(u) ? `<img class="${cls || ''}" src="${esc(u)}" alt="${esc(alt || '')}" loading="lazy">` : `<div class="rnnoimg ${cls || ''}">${esc(alt || '이미지 준비 중')}</div>`;
 const rnPrice = o => `${o.list && o.list > o.price ? `<s>${won(o.list)}</s> <b class="rnpct">${Math.round((1 - o.price / o.list) * 100)}%</b> ` : ''}<b>${won(o.price)}</b>`;
-const rnPcard = (o, href, extra) => `<a class="rnpc" href="${esc(href || o.url)}">${rnImg(o.thumb, o.title, 'rnpi')}<div class="rnpt">${esc(o.title)}</div><div class="rnpp num">${rnPrice(o)}</div>${extra || ''}</a>`;
+// 엠블럼(사진 위) = 할인율 · 할인액 / 숏컷필터(가격 아래 · 매장 · 검색 위 버튼) = 행사명 — 행사 기간 안에서만 · 둘 다 검색어로 찾힘(검색사전)
+const rnToday = () => new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10);
+const rnEv = o => { const e = o && o.ev; if (!e || !e.n) return null; const d = rnToday(); return (!e.f || d >= e.f) && (!e.t || d <= e.t) ? e : null; };
+const rnOffTxt = o => { if (!(o.list > o.price)) return ''; const r = Math.round((1 - o.price / o.list) * 100); return r >= 1 ? r + '%' : (o.list - o.price).toLocaleString('ko-KR') + '원↓'; };
+const rnMd = x => x ? +x.slice(5, 7) + '/' + +x.slice(8, 10) : '';
+const rnPcard = (o, href, extra) => { const ev = rnEv(o), off = rnOffTxt(o); return `<a class="rnpc" href="${esc(href || o.url)}">${off ? `<span class="rnemb">${esc(off)}</span>` : ''}${rnImg(o.thumb, o.title, 'rnpi')}<div class="rnpt">${esc(o.title)}</div><div class="rnpp num">${rnPrice(o)}</div>${ev ? `<div class="rnsc">${esc(ev.n)}${ev.t ? ' ~' + rnMd(ev.t) : ''}</div>` : ''}${extra || ''}</a>`; };
+// 숏컷필터 줄 — 지금 진행 중인 행사명 + 할인 상품 · 누르면 그것만
+function rnShortcuts(L, cur, attr) { const M = {}; L.forEach(o => { const e = rnEv(o); if (e) M[e.n] = (M[e.n] || 0) + 1; }); const dn = L.filter(o => o.list > o.price).length; const ks = Object.keys(M); if (!ks.length && !dn) return ''; return `<div class="rnchips rnscs">${ks.map(n => `<button class="${cur === 'e:' + n ? 'on' : ''}" ${attr}="e:${esc(n)}">${esc(n)} <small>${M[n]}</small></button>`).join('')}${dn ? `<button class="${cur === 'd' ? 'on' : ''}" ${attr}="d">할인 상품 <small>${dn}</small></button>` : ''}${cur ? `<button ${attr}="">✕ 풀기</button>` : ''}</div>`; }
+const rnScF = cur => !cur ? () => true : cur === 'd' ? o => o.list > o.price : o => { const e = rnEv(o); return !!e && 'e:' + e.n === cur; };
 const rnWaitBox = (t, s, cls) => `<div class="rnwait ${cls || ''}"><b>📋 편성 대기 — ${esc(t)}</b><span>${esc(s || '12/24 편성 회의에서 투표로 정해요')}</span></div>`;
 const rnTitle = (name, sub) => `<div class="rnov"><b>${esc(name)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}</div>`;
 function rnBar(cur, d) {
@@ -278,7 +286,7 @@ function rnBindBar(d) {
   const pop = (d || {}).pop || [];
   const show = () => { const R = rnRecent.get(); sug.innerHTML = (R.length ? `<div class="rnsg"><b>최근 검색어</b>${R.map(x => `<a href="#/search/${encodeURIComponent(x)}" data-rq="${esc(x)}">${esc(x)}</a>`).join('')}</div>` : '') + `<div class="rnsg"><b>인기 검색어</b>${pop.length ? `<ol>${pop.map((x, i) => `<li><a href="#/search/${encodeURIComponent(x.q)}" data-rq="${esc(x.q)}"><span class="rnrk">${i + 1}</span>${esc(x.q)}<em class="rnmv ${x.mv}">${x.mv === 'up' ? '▲' : x.mv === 'down' ? '▼' : x.mv === 'new' ? 'NEW' : '–'}</em></a></li>`).join('')}</ol>` : '<p class="meta">아직 없어요 — 서로 다른 2명 이상이 찾은 말이 여기에 올라와요</p>'}<p class="cap">최근 24시간 · 5분마다 바뀜</p></div>`; sug.hidden = false; $$('[data-rq]', sug).forEach(a => a.addEventListener('mousedown', () => { ss.set('rnsq', a.dataset.rq); })); };
   q.addEventListener('focus', show); q.addEventListener('blur', () => setTimeout(() => { sug.hidden = true; }, 200));
-  f.onsubmit = e => { e.preventDefault(); const v = q.value.trim() || q.dataset.rec || ''; if (!v) { q.focus(); return; } ss.set('rnsq', v); rnRecent.add(v); go('#/search/' + encodeURIComponent(v)); };
+  f.onsubmit = e => { e.preventDefault(); const v = q.value.trim() || q.dataset.rec || ''; if (!v) { q.focus(); return; } ss.set('rnsq', v); sessionStorage.removeItem('rnqsc'); rnRecent.add(v); go('#/search/' + encodeURIComponent(v)); };
 }
 const rnFoot = () => `<div class="rnfoot"><b>지난 H-마켓(12/8~12/16)</b><nav><a href="#/old">처음 화면</a><a href="#/store">H-스토어</a><a href="#/fund">H-펀딩랩</a><a href="#/gallery/store">개인 상품</a><a href="#/feed">H-피드</a><a href="#/rank">정량 순위</a><a href="#/hmoney">H-머니</a></nav><p>H-마켓은 수업 연습용 가상 사이트 — 실제 판매 · 결제 · 배송 없음 · <a href="#/my">교육생 입장</a></p></div>`;
 function rnCarousel(root) {
@@ -329,14 +337,14 @@ async function rnShop(n) {
   n = +n; if (!(n >= 1 && n <= 8)) return go('#/'); loading();
   try {
     const [d, P, M] = await Promise.all([rnData(), rnProdsGet(), rnPromosGet()]);
-    const mode = ss.get('rnsort') || 'disp'; const L = P.filter(o => o.store === n).sort(rnSortF(mode));
+    const mode = ss.get('rnsort') || 'disp'; const scur = ss.get('rnsc' + n) || ''; const L0 = P.filter(o => o.store === n); const L = L0.filter(rnScF(scur)).sort(rnSortF(mode));
     const mine = (M.items || []).filter(p => p.team === n); const ord = ((M.sord || {})[n] || []); const team = mine.filter(p => p.kind === 'team'), me = mine.filter(p => p.kind !== 'team');
     const sorted = ord.length ? ord.map(id => mine.find(p => p.id === id)).filter(Boolean).concat(mine.filter(p => ord.indexOf(p.id) < 0)) : team.concat(me);
     view.innerHTML = rnBar('s' + n, d) + `<div class="rnshead"><h1>${esc(RNS[n])}</h1><span class="meta">운영${n}팀이 운영하는 매장 · 상품 ${L.length}개</span></div>`
       + (sorted.length ? `<div class="rnmain r4"><div class="rncar">${sorted.map(p => `<a href="#/promo/${esc(p.id)}/shop">${rnImg(p.img.cat, p.name, '')}${rnTitle(p.name, p.sub)}${p.kind === 'team' ? '<em class="rntag">팀 기획전</em>' : ''}</a>`).join('')}</div>${sorted.length > 1 ? `<button class="rncv l" data-cv="-1" aria-label="이전">‹</button><button class="rncv r" data-cv="1" aria-label="다음">›</button>` : ''}<span class="rncnt">1 / ${sorted.length}</span></div>` : rnWaitBox('매장 기획전', '12/24 팀 기획전 · 개인 기획전을 만들면 여기에 걸려요'))
-      + `<div class="sorttab rnsort">${RN_SORT.map(x => `<button class="${x[0] === mode ? 'on' : ''}" data-rs="${x[0]}">${x[1]}</button>`).join('')}</div>`
+      + rnShortcuts(L0, scur, 'data-sc') + `<div class="sorttab rnsort">${RN_SORT.map(x => `<button class="${x[0] === mode ? 'on' : ''}" data-rs="${x[0]}">${x[1]}</button>`).join('')}</div>`
       + `<div class="rngrid">${L.map(o => rnPcard(o, o.url, `<div class="rnps">♥ ${o.like} · 담기 ${o.cart}${o.buy ? ' · 구매 ' + o.buy : ''}</div>`)).join('') || '<p class="meta">상품이 없어요</p>'}</div><p class="cap">※ 추천순 = 첫 진열 순서(12/17~23 방문 · 장바구니 · 찜) · 반복 접속은 공개 기준으로 자동 제외</p>` + rnFoot();
-    rnBindBar(d); rnCarousel(view); $$('[data-rs]').forEach(b => b.onclick = () => { ss.set('rnsort', b.dataset.rs); rnShop(n); });
+    rnBindBar(d); rnCarousel(view); $$('[data-rs]').forEach(b => b.onclick = () => { ss.set('rnsort', b.dataset.rs); rnShop(n); }); $$('[data-sc]').forEach(b => b.onclick = () => { ss.set('rnsc' + n, b.dataset.sc); rnShop(n); });
   } catch (e) { view.innerHTML = errBox(e) + rnFoot(); }
 }
 async function rnBest() {
@@ -374,7 +382,7 @@ async function rnPromoPage(id, src) {
   } catch (e) { view.innerHTML = errBox(e) + rnFoot(); }
 }
 /* 검색 — 추천순 = 검색어가 맞는 정도(상품명 3 · 태그 2 · 브랜드 2 · 매장 1) 먼저, 같으면 인기(구매 + 장바구니 + 찜) */
-function rnScore(o, toks) { let s = 0; const t = String(o.title || '').toLowerCase(), g = String(o.tags || '').toLowerCase(), b = String(o.brand || '').toLowerCase(), st = String(RNS[o.store] || '').toLowerCase(); toks.forEach(k => { if (t.includes(k)) s += 3; if (g.includes(k)) s += 2; if (b.includes(k)) s += 2; if (st.includes(k)) s += 1; }); return s; }
+function rnScore(o, toks) { let s = 0; const t = String(o.title || '').toLowerCase(), g = String(o.tags || '').toLowerCase(), b = String(o.brand || '').toLowerCase(), st = String(RNS[o.store] || '').toLowerCase(); const ev = rnEv(o), en = ev ? ev.n.toLowerCase().replace(/\s+/g, '') : '', off = rnOffTxt(o); toks.forEach(k => { if (t.includes(k)) s += 3; if (g.includes(k)) s += 2; if (b.includes(k)) s += 2; if (st.includes(k)) s += 1; if (en && (en.includes(k.replace(/\s+/g, '')) || k.replace(/\s+/g, '').includes(en))) s += 2; if (off && (/^(할인|세일|sale|특가|행사)$/.test(k) || k === off.toLowerCase())) s += 2; }); return s; } // 검색사전: 행사명(숏컷필터) · '할인 · 세일 · 특가 · 행사' · '20%' 같은 엠블럼 글자도 찾힘
 async function rnSearchView(q) {
   q = String(q || '').trim(); loading();
   try {
@@ -387,16 +395,17 @@ async function rnSearchView(q) {
     const total = L.length + pm.length + (rec ? 1 : 0);
     if (ss.get('rnsq') === q) { sessionStorage.removeItem('rnsq'); api('rnSearch', { ...feedArgs(), q, n: total, dk: devKind() }).catch(() => {}); }
     const stores = [...new Set(L.map(o => o.store))].sort((a, b) => a - b);
-    if (flt) L = L.filter(o => o.store === flt);
+    if (flt) L = L.filter(o => o.store === flt); const L1 = L; const qsc = ss.get('rnqsc') || ''; L = L.filter(rnScF(qsc));
     L.sort(mode === 'rel' ? (a, b) => b.rel - a.rel || rnPop(b) - rnPop(a) : rnSortF(mode));
     view.innerHTML = rnBar('', d) + `<div class="rnshead"><h1>'${esc(q)}' 검색 결과</h1><span class="meta">${total ? '상품 ' + L.length + '개' + (pm.length ? ' · 기획전 ' + pm.length + '개' : '') : ''}</span></div>`
       + (rec ? `<a class="rnpb rec" href="#/promo/${esc(rec.promo.id)}/rec">${rnImg(rec.promo.img.cat, rec.promo.name, '')}${rnTitle(rec.promo.name, rec.promo.sub)}<em class="rntag rec">추천</em></a>` : '')
       + (pm.length ? `<h2 class="rnh2">기획전</h2><div class="rnrow">${pm.map(p => `<a class="rnpc pm" href="#/promo/${esc(p.id)}/search">${rnImg(p.img.cat, p.name, 'wide')}<div class="rnpt">${esc(p.name)}</div><div class="rnps">방문 ${V[p.id] || 0}명</div></a>`).join('')}</div>` : '')
-      + (total ? `<h2 class="rnh2">상품</h2><div class="rnchips"><button class="${flt ? '' : 'on'}" data-qs="0">전체</button>${stores.filter(n => n >= 1).map(n => `<button class="${flt === n ? 'on' : ''}" data-qs="${n}">${esc(RNS[n])}</button>`).join('')}</div><div class="sorttab rnsort">${[['rel', '추천순']].concat(RN_SORT.slice(1)).map(x => `<button class="${x[0] === mode ? 'on' : ''}" data-qm="${x[0]}">${x[1]}</button>`).join('')}</div><div class="rngrid">${L.map(o => rnPcard(o, o.url, `<div class="rnps">${RNS[o.store] ? esc(RNS[o.store]) : '매장 미정'} · ♥ ${o.like} · 담기 ${o.cart}</div>`)).join('')}</div><p class="cap">※ 추천순 = 검색어가 상품명에 있으면 3점 · 검색 태그 2점 · 브랜드 2점 · 매장 이름 1점 → 점수 높은 순, 같으면 인기(구매 + 장바구니 + 찜)</p>`
+      + (total ? `<h2 class="rnh2">상품</h2><div class="rnchips"><button class="${flt ? '' : 'on'}" data-qs="0">전체</button>${stores.filter(n => n >= 1).map(n => `<button class="${flt === n ? 'on' : ''}" data-qs="${n}">${esc(RNS[n])}</button>`).join('')}</div>${rnShortcuts(L1, qsc, 'data-qsc')}<div class="sorttab rnsort">${[['rel', '추천순']].concat(RN_SORT.slice(1)).map(x => `<button class="${x[0] === mode ? 'on' : ''}" data-qm="${x[0]}">${x[1]}</button>`).join('')}</div><div class="rngrid">${L.map(o => rnPcard(o, o.url, `<div class="rnps">${RNS[o.store] ? esc(RNS[o.store]) : '매장 미정'} · ♥ ${o.like} · 담기 ${o.cart}</div>`)).join('')}</div><p class="cap">※ 추천순 = 검색어가 상품명에 있으면 3점 · 검색 태그 2점 · 브랜드 2점 · 매장 이름 1점 → 점수 높은 순, 같으면 인기(구매 + 장바구니 + 찜)</p>`
         : `<div class="rnzero"><b>'${esc(q)}' 검색 결과가 없어요</b><p>다른 단어로 찾아보세요 — 이 검색어는 <b>실패 검색어</b>로 매장 운영팀에 전달돼요</p>${(d.pop || []).length ? `<div class="rnchips">${d.pop.map(x => `<a href="#/search/${encodeURIComponent(x.q)}" data-rq2="${esc(x.q)}">${esc(x.q)}</a>`).join('')}</div>` : ''}</div>`) + rnFoot();
     rnBindBar(d); if ($('#rnQ')) $('#rnQ').value = q;
     $$('[data-qs]').forEach(b => b.onclick = () => { ss.set('rnqst', +b.dataset.qs); rnSearchView(q); });
     $$('[data-qm]').forEach(b => b.onclick = () => { ss.set('rnqsort', b.dataset.qm); rnSearchView(q); });
+    $$('[data-qsc]').forEach(b => b.onclick = () => { ss.set('rnqsc', b.dataset.qsc); rnSearchView(q); });
     $$('[data-rq2]').forEach(a => a.addEventListener('click', () => { ss.set('rnsq', a.dataset.rq2); }));
   } catch (e) { view.innerHTML = errBox(e) + rnFoot(); }
 }
@@ -729,6 +738,7 @@ function storeDetail(d, team, preview, bare) { // bare = 위 메뉴 · 경로 �
       <p class="soon">${isExtra(team) ? '추가 상품 · 업체 미정(연습)' : pre ? '예약구매 — 업체 합의 후 생산 · 발송' : '판매 예정 — 업체 합의 후 판매 시작'}</p>
       <div class="meta">${esc(d.brand || '')}</div>
       <h1 style="font-size:22px">${esc(d.name || '(상품명)')}</h1>
+      ${(() => { const e = dc && String(d.evName || '').trim() ? rnEv({ ev: { n: String(d.evName).trim().slice(0, 12), f: d.evFrom || '', t: d.evTo || '' } }) : null; if (!e) return ''; const left = e.t ? Math.round((Date.parse(e.t + 'T00:00:00+09:00') - Date.parse(rnToday() + 'T00:00:00+09:00')) / 864e5) : null; return `<div class="rnevbox"><b>${esc(e.n)}</b><span>${e.f || e.t ? (e.f ? rnMd(e.f) : '') + ' ~ ' + (e.t ? rnMd(e.t) : '') + ' · ' : ''}행사가 ${Math.round(dc / num(d.price) * 100)}% 할인${left != null ? ' · <b>' + (left > 0 ? left + '일 남음' : '오늘까지') + '</b>' : ''}</span></div>`; })()}
       ${dc ? `<div class="meta"><s class="num">${won(d.price)}</s> <b style="color:#e8392f">${Math.round(dc / num(d.price) * 100)}%</b></div>` : ''}<div class="big num">${won(P)}</div>
       ${pre ? `<div class="meta"><b>${esc(pre)}</b></div>` : ''}
       <div class="meta">${shipTxt}${d.review ? ' · 리뷰 혜택: ' + esc(d.review) : ''}${num(d.minQty) > 1 ? ' · 최소 ' + num(d.minQty) + '개부터' : ''} · 1회 최대 ${maxQ(d)}개</div>
@@ -1191,6 +1201,7 @@ const STORE_SEC = [
   ['name', '상품명', [['name', 'text', '상품명', '검색 SEO 가이드에 맞게 — 브랜드 · 속성 · 상품 · 용량 · 구성만 간결하게(예: 하루온 보온 보냉 텀블러 500ml 2개 세트) · 특수문자 · 같은 단어 반복 · 홍보 문구는 검색 품질 체크에 걸림', 1]]],
   ['price', '판매가', [['price', 'number', '판매가', '판매 구성표의 기본 가격 · 허위 · 과장 정가 표시는 표시광고법 위반', 1, null, '판매 구성표'],
     ['discOn', 'radio', '즉시할인', '', 0, ['설정함', '설정안함']], ['disc', 'number', '할인 금액(원)', '판매가에서 바로 빼는 금액 · 최저 판매가 아래로 내리지 않기', 1, null, null, ['discOn', '설정함']],
+    ['evName', 'text', '행사명(숏컷필터)', '행사계획서의 행사 이름 — 예: 연휴 행사(12자까지) · 가격 아래 표시 · 매장 · 검색의 숏컷필터 버튼 · 검색어로도 찾힘 · 비우면 할인 엠블럼(할인율)만', 0, null, null, ['discOn', '설정함']], ['evFrom', 'date', '행사 시작일', '', 0, null, null, ['discOn', '설정함']], ['evTo', 'date', '행사 종료일', '이 날이 지나면 행사명 · 숏컷필터가 자동으로 내려감(할인 금액은 그대로 — 끝나면 즉시할인을 직접 되돌리기)', 0, null, null, ['discOn', '설정함']],
     ['vat', 'radio', '부가세', '공산품은 대부분 과세상품 · 가공하지 않은 농축수산물 등은 면세', 1, ['과세상품', '면세상품', '영세상품']], ['_tariff', 'na', '관부가세', '해외 구매대행 상품만 — 국내 상품은 부과 대상 아님']]],
   ['fbn', 'N배송으로 판매하기', [['_fbn', 'na', '네이버 풀필먼트', '네이버 물류센터에 맡겨 보관 · 포장 · 배송 — N배송 FBN 신청 후 이용']]],
   ['stock', '재고수량', [['stock', 'number', '재고수량', '옵션 재고수량을 쓰면 옵션 재고 합계로 자동 입력 · 가합의 수량과 같게', 1]]],

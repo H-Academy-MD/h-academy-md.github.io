@@ -1638,7 +1638,8 @@ function rnProdsAll_() { return cjson_('rn:prods', 60, rnProdsBuild_); }
 function rnProdsBuild_() {
   const ov = rnKV_('rshop'); const out = [];
   const sp = d => Math.max(0, (+d.price || 0) - (d.discOn === '설정함' ? +d.disc || 0 : 0));
-  const push = (k, d, url, own, old) => { if (!d || !d.name) return; const st = ov[k] !== undefined ? +ov[k] : rnRuleStore_(d.name); out.push({ k: k, title: String(d.name).trim(), brand: d.brand || '', price: sp(d), list: +d.price || 0, thumb: d.thumb || '', tags: String(d.tags || ''), url: url, own: own, old: old, store: st, auto: ov[k] === undefined }); };
+  const evOf = d => d.discOn === '설정함' && String(d.evName || '').trim() ? { n: clip_(String(d.evName).trim(), 12), f: /^\d{4}-\d\d-\d\d$/.test(String(d.evFrom || '')) ? String(d.evFrom) : '', t: /^\d{4}-\d\d-\d\d$/.test(String(d.evTo || '')) ? String(d.evTo) : '' } : null; // 행사명(숏컷필터) · 기간 — 즉시할인을 건 상품만
+  const push = (k, d, url, own, old) => { if (!d || !d.name) return; const st = ov[k] !== undefined ? +ov[k] : rnRuleStore_(d.name); out.push({ k: k, title: String(d.name).trim(), brand: d.brand || '', price: sp(d), list: +d.price || 0, thumb: d.thumb || '', tags: String(d.tags || ''), url: url, own: own, old: old, store: st, auto: ov[k] === undefined, ev: evOf(d) }); };
   rows_().slice(1).forEach(r => { if (r[1] !== 'store' || !r[4]) return; const t = String(r[0]); if (t === 'ex') return; push('t:' + t, parse_(r[4]), '#/store/' + t, '', t.replace(/[ab]$/, '')); });
   sh_('person').getDataRange().getValues().slice(1).forEach(r => { const d = parse_(r[7]); if (!d) return; const team = String(r[0]), name = String(r[1]); push('p:' + team + '|' + name, d, '#/gallery/store/' + pid_(team, name), team + '|' + name, team); });
   sh_('pextra').getDataRange().getValues().slice(1).forEach(r => { const d = parse_(r[4]); if (!d) return; const team = String(r[0]), name = String(r[1]), x = 'x' + (+r[2]); push('p:' + team + '|' + name + '|' + x, d, '#/gallery/store/' + pid_(team, name) + x, team + '|' + name, team); });
@@ -1654,7 +1655,7 @@ function rnProdsBuild_() {
   out.forEach(o => { Object.assign(o, S[o.k] || { cart: 0, like: 0, buy: 0, disp: 0, pv: 0 }); });
   return out;
 }
-function rnProdsPub_() { return rnProdsAll_().map(o => ({ k: o.k, title: o.title, brand: o.brand, price: o.price, list: o.list, thumb: o.thumb, tags: o.tags, url: o.url, store: o.store, cart: o.cart, like: o.like, buy: o.buy, disp: o.disp, old: o.old, mine: '' })); }
+function rnProdsPub_() { return rnProdsAll_().map(o => ({ k: o.k, title: o.title, brand: o.brand, price: o.price, list: o.list, thumb: o.thumb, tags: o.tags, url: o.url, store: o.store, cart: o.cart, like: o.like, buy: o.buy, disp: o.disp, old: o.old, ev: o.ev, mine: '' })); }
 function rnBuy_(p) {
   const who = viewerAny_(p.token, p.anon); const k = String(p.k || ''); const P = rnProdsAll_().find(x => x.k === k); if (!P) throw new Error('없는 상품입니다');
   if (P.own && who === P.own) return { ok: true, self: true };
@@ -1701,7 +1702,7 @@ function rnPromoView_(p) {
   let viewer = ''; try { viewer = p.token ? viewer_(p.token) : ''; } catch (e) {}
   const canSee = rnReady_(x) || viewer === x.own || (x.kind === 'team' && viewer.indexOf('|') > 0 && rnTeamOf_(viewer) === x.team) || viewer === '강사';
   if (!canSee) throw new Error('아직 준비 중인 기획전이에요');
-  const items = x.items.map(k => byK[k]).filter(Boolean).map(o => ({ k: o.k, title: o.title, brand: o.brand, price: o.price, list: o.list, thumb: o.thumb, url: o.url, store: o.store, cart: o.cart, like: o.like, buy: o.buy }));
+  const items = x.items.map(k => byK[k]).filter(Boolean).map(o => ({ k: o.k, title: o.title, brand: o.brand, price: o.price, list: o.list, thumb: o.thumb, url: o.url, store: o.store, cart: o.cart, like: o.like, buy: o.buy, ev: o.ev }));
   return { ok: true, promo: Object.assign(rnPromoCard_(x), { owner: x.kind === 'team' ? '운영' + x.team + '팀' : '운영' + x.team + '팀 MD' }), items: items, visitors: rnPromoVisitors_()[id] || 0 };
 }
 // 기획전별 · 들어온 구좌별 서로 다른 방문자 + 홈 방문자(홈을 본 서로 다른 사람) → 구좌 클릭률 = 그 구좌로 기획전에 들어온 사람 ÷ 홈을 본 사람
@@ -1836,7 +1837,7 @@ function rnPop_(from, to) {
 function rnHomeData_() {
   const S = rnState_(); const promos = rnPromoRows_(); const byId = {}; promos.forEach(x => { byId[x.id] = x; }); const P = rnProdsAll_(); const byK = {}; P.forEach(o => { byK[o.k] = o; });
   const card = id => byId[id] && rnReady_(byId[id]) ? rnPromoCard_(byId[id]) : null;
-  const prod = o => o ? { k: o.k, title: o.title, brand: o.brand, price: o.price, list: o.list, thumb: o.thumb, url: o.url, store: o.store, cart: o.cart, like: o.like, buy: o.buy } : null;
+  const prod = o => o ? { k: o.k, title: o.title, brand: o.brand, price: o.price, list: o.list, thumb: o.thumb, url: o.url, store: o.store, cart: o.cart, like: o.like, buy: o.buy, ev: o.ev } : null;
   const slots = {};
   Object.keys(RN_SLOTS).forEach(slot => {
     const st = rnSlot_(S, slot); const o = { phase: st.phase, r: st.r, label: RN_SLOTS[slot].label, items: [] };

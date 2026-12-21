@@ -660,3 +660,9 @@ tr.adtop td{border-top:2px solid var(--line)}
 .rnvbar{position:sticky;bottom:0;z-index:6;display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 14px;box-shadow:0 -4px 16px rgba(0,0,0,.08)}
 .rnmain.r4{aspect-ratio:4/1;margin-bottom:14px}.rnmain.r4 .rnov{padding:10px 14px}.rnmain.r4 .rnov b{font-size:clamp(14px,2.6vw,20px)}.rnmain.r4 .rncv{width:28px;height:28px;font-size:16px}
 .rnmain{touch-action:pan-y}
+/* 엠블럼(할인율 · 사진 위) · 숏컷필터(행사명) · 상세 행사 상자 */
+.rnemb{position:absolute;top:6px;left:6px;z-index:2;background:#E8392F;color:#fff;font-size:12px;font-weight:800;padding:2px 7px;border-radius:4px;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.rnsc{display:inline-block;width:max-content;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;font-weight:700;color:#C62A21;background:#FDECEA;border:1px solid #F7C5C0;border-radius:4px;padding:1px 6px}
+.rnscs button{border-color:#F7C5C0;color:#C62A21;background:#FFF6F5}.rnscs button.on{background:#E8392F;border-color:#E8392F;color:#fff}.rnscs small{opacity:.75}
+.rnevbox{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#FDECEA;border:1px solid #F7C5C0;border-radius:10px;padding:8px 12px;font-size:14px;color:#B4231B}.rnevbox>b{background:#E8392F;color:#fff;border-radius:4px;padding:2px 8px;font-size:13px}
+.sorttab.rnsort{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:6px;scrollbar-width:none}.sorttab.rnsort::-webkit-scrollbar{display:none}.sorttab.rnsort button{flex:0 0 auto;white-space:nowrap;width:auto}
