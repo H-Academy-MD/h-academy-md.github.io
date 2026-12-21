@@ -431,7 +431,7 @@ async function rnMy() {
     view.innerHTML = rnBarMe() + `<div class="lhead"><div><h1 style="font-size:22px">운영${r.me.team}팀 · ${esc(r.me.store)} 매장</h1><div class="meta">${esc(r.me.name)} · 나로 입장 중</div></div></div>`
       + ((r.prods || []).filter(o => o.mine && !o.store).length ? `<div class="hint">⚠️ 매장이 아직 안 정해진 내 상품 — ${(r.prods || []).filter(o => o.mine && !o.store).map(o => esc(o.title)).join(' · ')}<br>지금은 검색으로만 찾을 수 있어요 — 강사가 매장을 정하면 매장에도 진열돼요(그 전에도 기획전에는 담을 수 있어요)</div>` : '')
       + (open.length ? `<a class="card mycard gcall" href="#/rn/vote"><span class="mi">🗳️</span><span class="mt"><b>지금 투표 중 — ${open.map(s => RN_SL[s]).join(' · ')}</b><small>눌러서 투표하기</small></span><span class="mw">투표 →</span></a>` : '')
-      + `<div class="mygrp"><h2>🏬 12/24 리뉴얼</h2>${card('#/rn/edit/team', '👥', '팀 기획전', '우리 매장 상품만 · 메인 배너 후보 · ' + st(r.team), '4교시')}${card('#/rn/edit/me', '🌟', '내 기획전', '상품 6~10개 · 1번 = 내 상품 · 우리 매장 2개 이상 · ' + st(r.promo), '5~6교시')}${card('#/rn/apply', '📮', '구좌 신청', '퀵메뉴 · 띠배너 · 추천 검색어 · 하단 테마 — 신청한 것 ' + r.apply.length + '개', '6교시')}${card('#/rn/vote', '🗳️', '편성 투표', '구좌마다 따로 · 우리 팀 · 내 것은 빼고', '3 · 7 · 8교시')}${card('#/rn/shop', '🔧', '매장 관리', '우리 매장 상품 · 점검 메모 · 실패 검색어 · 매장 배너 순서', '3교시~')}</div>`
+      + `<div class="mygrp"><h2>🏬 12/24 리뉴얼</h2>${card('#/rn/edit/team', '👥', '팀 기획전', '우리 매장 상품만 · 메인 배너 후보 · ' + st(r.team), '4교시')}${card('#/rn/edit/me', '🌟', '내 기획전', '상품 6~10개 · 1번 = 내 상품 · 우리 매장 2개 이상 · ' + st(r.promo), '5~6교시')}${card('#/rn/apply', '📮', '구좌 신청', '퀵메뉴 · 띠배너 · 추천 검색어 · 하단 테마 — 신청한 것 ' + r.apply.length + '개', '6교시')}${card('#/rn/vote', '🗳️', '편성 투표', '구좌마다 따로 · 우리 팀 · 내 것은 빼고', '3 · 7 · 8교시')}${card('#/review', '📊', 'H-머니 리뷰', '12/16 반 친구 구매 vs 손님 장바구니 · 찜 — 매장별', '1교시')}${card('#/rn/shop', '🔧', '매장 관리', '우리 매장 상품 · 점검 메모 · 실패 검색어 · 매장 배너 순서', '3교시~')}</div>`
       + `<p class="cap" style="text-align:center"><a href="#/">H-마켓 홈</a> · <a href="#/my">교육생 메뉴</a></p>`;
   } catch (e) { view.innerHTML = rnBarMe() + errBox(e); }
 }
@@ -555,7 +555,7 @@ async function vAdminRn() {
       ${x.phase !== 'idle' ? `<div class="rnatl">${T.rank.map((y, i) => { const c = x.cands.find(z => z.id === y.id); const tie = T.rank.some((z, j) => j !== i && z.n === y.n); return `<span class="${i < x.n ? 'in' : ''}">${i + 1}. ${esc(cname(s, c))} <b>${y.n}표</b>${tie ? ' <em>공동</em>' : ''}</span>`; }).join('')}</div>` : `<div class="rnatl">${x.cands.map(c => `<span>${esc(cname(s, c))}</span>`).join('') || '<span class="meta">후보 없음</span>'}</div>`}
       ${x.phase === 'done' ? `<p class="cap">확정 순서: ${x.live.map((id, i) => (i + 1) + '. ' + esc(cname(s, x.cands.find(c => c.id === id)))).join(' · ')}${x.reason ? ' — 조정 이유: ' + esc(x.reason) : ''}</p>` : ''}<div id="adj_${s}"></div></div>`; };
     const un = r.prods.filter(o => !o.store);
-    view.innerHTML = adminBar('rn') + (un.length ? `<div class="hint">⚠️ 매장 미배정 상품 ${un.length}개 — 검색으로만 찾을 수 있고 매장 · 자동 구좌에는 안 보여요 · 아래 '매장 배정'에서 골라 주세요: ${un.map(o => esc(o.title)).join(' · ')}</div>` : '') + `<div class="card rnadm"><div class="rnah"><b>리뉴얼 홈</b> ${r.on ? '<span class="pill p-ok">켜짐 — 손님에게 새 홈</span>' : '<span class="pill p-gray">꺼짐 — 지금 홈 그대로</span>'}</div><div class="rnab"><button class="btn ${r.on ? 'btn-line' : 'btn-store'}" id="rnOnB">${r.on ? '끄기' : '켜기(12/24 아침)'}</button><a class="btn btn-line" href="#/h">미리 보기</a><a class="btn btn-line" href="#/stage">🖥️ 무대 화면(스크린)</a></div><p class="cap">켜기 전에도 미리 보기 · 무대 화면 · 교육생 운영MD 화면은 쓸 수 있어요</p></div>
+    view.innerHTML = adminBar('rn') + (un.length ? `<div class="hint">⚠️ 매장 미배정 상품 ${un.length}개 — 검색으로만 찾을 수 있고 매장 · 자동 구좌에는 안 보여요 · 아래 '매장 배정'에서 골라 주세요: ${un.map(o => esc(o.title)).join(' · ')}</div>` : '') + `<div class="card rnadm"><div class="rnah"><b>리뉴얼 홈</b> ${r.on ? '<span class="pill p-ok">켜짐 — 손님에게 새 홈</span>' : '<span class="pill p-gray">꺼짐 — 지금 홈 그대로</span>'}</div><div class="rnab"><button class="btn ${r.on ? 'btn-line' : 'btn-store'}" id="rnOnB">${r.on ? '끄기' : '켜기(12/24 아침)'}</button><a class="btn btn-line" href="#/h">미리 보기</a><a class="btn btn-line" href="#/stage">🖥️ 무대 화면(스크린)</a><a class="btn btn-line" href="#/review">📊 H-머니 리뷰</a></div><p class="cap">켜기 전에도 미리 보기 · 무대 화면 · 교육생 운영MD 화면은 쓸 수 있어요</p></div>
       <h2 class="rnh2">편성 회의 — 구좌마다 따로</h2>${RN_DAY.map(slotRow).join('')}
       <div class="card rnadm"><div class="rnah"><b>중단 자동 3단</b> ${r.auto.on ? '<span class="pill p-fund">공개</span>' : '<span class="pill p-gray">편성 대기</span>'}</div><div class="rnab"><button class="btn ${r.auto.on ? 'btn-line' : 'btn-store'}" id="rnAutoB">${r.auto.on ? '숨기기' : '공개하기(8교시)'}</button></div></div>
       <div class="card rnadm"><div class="rnah"><b>기획전 탭 사다리타기</b> ${r.ladder ? '<span class="pill p-fund">' + esc(r.ladder.at) + '</span>' : '<span class="pill p-gray">아직</span>'}</div><p class="cap">무대 화면에서 '🪜 사다리타기'를 누르면 스크린에 애니메이션과 함께 순서가 나와요 · 완성된 기획전 ${r.promos.filter(p => p.ready).length}개</p></div>
@@ -939,7 +939,7 @@ function gate(kind, next) {
 const myTeam = () => ss.get('team') || '';
 const teamOpts = (sel, withEx, bare) => `<option value="">조를 고르세요</option>${withEx ? `<option value="ex" ${sel === 'ex' ? 'selected' : ''}>예시 — 하루온 키친</option>` : ''}${C.TEAMS.map(t => `<option value="${t.t}" ${sel === t.t ? 'selected' : ''}>${t.t}조${bare ? '' : ' — ' + esc(t.n)}</option>`).join('')}`; // bare = 조 번호만(개인 연습 — 각자 고른 상품이라 조 상품명은 헷갈림)
 // 입장 — 가려는 곳에 맞는 칸 하나만: 't' 조 비밀번호(조 등록 · 조 광고) / 'p' 조 + 이름 + 본인 번호(개인 연습 · 내 광고 · 발표 평가)
-const LOGIN_FOR = { '#/rn': ['p', '운영MD팀 화면(12/24 리뉴얼)'], '#/peek': ['p', '다른 조 작업 보기'], '#/rank': ['p', '정량 순위'], '#/hmoney': ['p', '내 H-머니'], '#/manage': ['t', '조 상품 등록'], '#/practice': ['p', '개인 연습(1인 1페이지)'], '#/pres': ['p', '12/15 발표 평가'], '#/ads/team': ['t', '조 광고 만들기'], '#/ads/me': ['p', '내 광고 만들기'] };
+const LOGIN_FOR = { '#/rn': ['p', '운영MD팀 화면(12/24 리뉴얼)'], '#/review': ['p', '12/16 H-머니 리뷰'], '#/peek': ['p', '다른 조 작업 보기'], '#/rank': ['p', '정량 순위'], '#/hmoney': ['p', '내 H-머니'], '#/manage': ['t', '조 상품 등록'], '#/practice': ['p', '개인 연습(1인 1페이지)'], '#/pres': ['p', '12/15 발표 평가'], '#/ads/team': ['t', '조 광고 만들기'], '#/ads/me': ['p', '내 광고 만들기'] };
 function loginPage(next) {
   next = next || location.hash || '#/my';
   const key = Object.keys(LOGIN_FOR).find(k => next.startsWith(k)); const [kind, what] = key ? LOGIN_FOR[key] : ['', ''];
@@ -1867,6 +1867,18 @@ function hmBind(r, pid, draw) {
   const g = $('#hmGo'); if (g) g.onclick = () => { const w = ($('#hmWhy').value || '').trim(); if (w.replace(/\s+/g, ' ').length < 10) { toast('이유를 10자 이상 써 주세요'); $('#hmWhy').focus(); return; } g.disabled = true; go(g.dataset.k, w); };
   $$('[data-hmc]').forEach(b => b.onclick = () => { b.disabled = true; go('cancel', '', b.dataset.hmc); });
 }
+/* 12/16 H-머니 리뷰 — 반 친구(H-머니) vs 손님(12/17~오늘) · 매장별 · 우리 반만 */
+async function rnReviewView() {
+  const tok = auth.p || auth.a; if (!tok) return loginPage('#/review'); loading();
+  try {
+    const r = await api('rnReview', { token: tok }); const S = r.stores || [];
+    const won0 = n => n ? won(n) : '—';
+    view.innerHTML = `${mgrBar()}<div class="lhead"><div><h1 style="font-size:22px">📊 12/16 H-머니 리뷰 — 반 친구 vs 손님</h1><div class="meta">지금 매장 배정 기준 · 손님 = 12/17~오늘(${esc(String(r.at).slice(5, 16))}) · 반복 접속 제외</div></div></div>
+      <div class="sec"><h2>① 12/16 H-머니 — 우리 매장 첫 고객(반 친구)</h2><div class="card"><div class="tblw"><table class="rntbl"><tr><th>매장(팀)</th><th>산 사람</th><th>구매 수</th><th>가장 많이 산 상품</th></tr>${S.map(x => `<tr><td><b>${esc(x.name)}</b><br><small class="meta">운영${x.team}팀</small></td><td class="num">${x.hmPeople}명</td><td class="num">${x.hmBuys}개</td><td>${x.hmTop ? esc(x.hmTop.title) + ` <small class="meta">(${x.hmTop.n}명)</small>` : '—'}</td></tr>`).join('')}</table></div><p class="cap">※ 우리 팀 줄 찾기 → 가장 많이 산 상품 · 산 이유(아래 펼치기) → 우리 매장 손님은 누구?</p></div></div>
+      <div class="sec"><h2>② 반 친구 1위 vs 손님 1위 — 같은 상품이 잘 팔렸나</h2><div class="card"><div class="tblw"><table class="rntbl"><tr><th>매장(팀)</th><th>반 친구 1위(H-머니)</th><th>손님 1위(장바구니)</th><th>같나</th><th>손님 장바구니</th><th>손님 찜</th><th>추정 매출</th></tr>${S.map(x => `<tr><td><b>${esc(x.name)}</b></td><td>${x.hmTop ? esc(x.hmTop.title) : '—'}</td><td>${x.cTop ? esc(x.cTop.title) + ` <small class="meta">(${x.cTop.n})</small>` : '—'}</td><td>${x.hmTop && x.cTop ? (x.same ? '✅ 같음' : '↔ 다름') : '—'}</td><td class="num">${x.cart}</td><td class="num">${x.like}</td><td class="num">${won0(x.sales)}</td></tr>`).join('')}</table></div><p class="cap">※ 손님 = 개인 상품은 반 친구 입장 기록을 뺀 것 · 조 상품 장바구니는 누가 담았는지 안 남아 전부 · 추정 매출 = 손님 장바구니 × 판매가(조 상품은 담은 수량까지)<br>※ 반 친구 = MD 눈으로 고름 · 손님 = 손님 눈으로 고름 → 다르면 왜 다른지가 오늘 팀 기획전 1번 상품의 근거</p></div></div>
+      <div class="sec"><h2>③ 매장별 상품 — 펼쳐 보기</h2>${S.map(x => `<details class="card hmd"><summary><b>${esc(x.name)}</b> <small class="meta">운영${x.team}팀 · 상품 ${x.items.length}개 · H-머니 ${x.hmBuys} · 손님 장바구니 ${x.cart}</small></summary><div class="tblw"><table class="rntbl"><tr><th>상품</th><th>H-머니 산 사람</th><th>갖고 싶어요</th><th>손님 장바구니</th><th>손님 찜</th></tr>${x.items.map(o => `<tr><td><a href="${esc(o.url)}">${esc(o.title)}</a>${o.why.length ? `<br><small class="meta">산 이유: ${o.why.map(esc).join(' / ')}</small>` : ''}</td><td class="num">${o.hb}</td><td class="num">${o.hw}</td><td class="num">${o.cart}</td><td class="num">${o.like}</td></tr>`).join('')}</table></div></details>`).join('')}</div>`;
+  } catch (e) { if (/입장/.test(e.message)) return loginPage('#/review'); view.innerHTML = mgrBar() + errBox(e); }
+}
 async function vHMoney() {
   const tok = auth.p || auth.a; if (!tok) return loginPage('#/hmoney');
   loading();
@@ -1887,7 +1899,7 @@ async function vHMoney() {
         ${wl.length ? `<h3 style="margin:16px 0 8px">💜 갖고 싶어요 <small class="meta">예산을 넘는 상품</small></h3><div class="card hmlist">${wl.map(x => `<div class="hmrank"><span class="hmn">💜</span><a href="#/gallery/store/${encodeURIComponent(x.pid)}"><b>${esc(x.title)}</b><small>${esc(x.team)}조 ${esc(x.name)} · ${hmw(x.price)}</small></a><b class="num">${x.wish}명</b></div>`).join('')}</div>` : ''}
         <h3 style="margin:16px 0 8px">상품별 이유 <small class="meta">이름 없이</small></h3>${R.items.filter(x => x.why.length).map(x => `<details class="card hmd"><summary><b>${esc(x.title)}</b> <small class="meta">${esc(x.team)}조 ${esc(x.name)} · 구매 ${x.buy} · 갖고 싶어요 ${x.wish}</small></summary><ul>${x.why.map(w => `<li>${w.k === 'wish' ? '💜 ' : ''}${esc(w.t)}</li>`).join('')}</ul></details>`).join('')}
         ${R.items.filter(x => !x.buy && !x.wish).length ? `<p class="cap">아직 아무도 안 산 상품 ${R.items.filter(x => !x.buy && !x.wish).length}개</p>` : ''}</div>`; }
-    view.innerHTML = `${mgrBar()}<div class="lhead"><div><h1 style="font-size:22px">💰 H-머니 구매 체험</h1><div class="meta">1인 ${hmw((mine || R).budget || 150000)} H-머니 · 개인 대표 상품(H-스토어) · 상품당 1개 · 예산을 넘는 상품은 갖고 싶어요(1인 1개) · 실제 결제 아님</div></div></div>${mineHtml}${res}`;
+    view.innerHTML = `${mgrBar()}<a class="card mycard" href="#/review" style="margin-bottom:10px"><span class="mi">📊</span><span class="mt"><b>H-머니 리뷰 — 매장별 · 반 친구 vs 손님</b><small>12/16 결과를 지금 매장 기준으로 · 손님 장바구니 · 찜과 비교</small></span><span class="mw">→</span></a><div class="lhead"><div><h1 style="font-size:22px">💰 H-머니 구매 체험</h1><div class="meta">1인 ${hmw((mine || R).budget || 150000)} H-머니 · 개인 대표 상품(H-스토어) · 상품당 1개 · 예산을 넘는 상품은 갖고 싶어요(1인 1개) · 실제 결제 아님</div></div></div>${mineHtml}${res}`;
   } catch (e) { if (/입장/.test(e.message)) { logout(['p']); return loginPage('#/hmoney'); } view.innerHTML = mgrBar() + errBox(e); }
 }
 // 쇼미 — AI 쇼핑 도우미(12/11 · 현대H몰 AI 쇼핑 어시스턴트처럼) · 우리 반 입장 · 개인 대표 상품 페이지 · 이 페이지 내용으로만 답함(평가 · 비교 · 추천 안 함)
@@ -2307,6 +2319,7 @@ function route() {
   if (h[0] === 'peek') return vPeek();
   if (h[0] === 'rank') return vRank();
   if (h[0] === 'hmoney') return vHMoney();
+  if (h[0] === 'review') return rnReviewView();
   if (h[0] === 'pres') return h[1] === 'admin' ? vPresAdmin() : vPres();
   if (h[0] === 'feed') return vFeed();
   if (h[0] === 'lp' && h[1]) return vLanding(h[1]);

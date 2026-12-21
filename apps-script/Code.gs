@@ -1583,6 +1583,7 @@ function rnRoute_(p) {
   if (a === 'rnMemoDone') return rnMemoDone_(p);
   if (a === 'rnShopAdmin') return rnShopAdmin_(p);
   if (a === 'rnShopOrder') return rnShopOrder_(p);
+  if (a === 'rnReview') return rnReview_(p);
   // 강사
   if (a === 'rnAdmin') { need_(p.token, 'a'); return rnAdminData_(); }
   if (a === 'rnSetTeam') { need_(p.token, 'a'); return rnSetKV_('rteam', String(p.key || ''), String(p.team || ''), /^[1-8]?$/); }
@@ -1893,4 +1894,28 @@ function rnAdminData_() {
   const slots = {}; Object.keys(RN_SLOTS).forEach(s => { const st = rnSlot_(S, s); slots[s] = { phase: st.phase, r: st.r, label: RN_SLOTS[s].label, n: RN_SLOTS[s].n, votes: RN_SLOTS[s].votes, live: st.live || [], reason: st.reason || '', cands: st.phase === 'idle' ? rnCands_(s) : (st.cands || []), apps: ap.filter(x => x.slot === s).length, hist: st.hist || {} }; if (st.phase !== 'idle') slots[s].tally = rnTally_(s, st); });
   const now = Date.now();
   return { ok: true, on: rnOn_(), stores: RN_STORES, people: people, prods: prods, promos: promos.map(x => Object.assign(rnPromoCard_(x), { own: x.own, need: rnNeed_(x), upd: fmtT_(x.upd) })), slots: slots, ladder: S.ladder || null, auto: S.auto || {}, pop: rnPop_(now - 864e5, now), hide: String(cfg_('RN_HIDE_Q') || ''), tabOrder: rnTabOrder_(), visitors: rnPromoVisitors_(), flow: rnFlow_() };
+}
+
+/* ---------- 12/16 H-머니 리뷰 — 반 친구(H-머니) vs 손님(12/17~오늘 장바구니 · 찜) · 지금 매장 배정 기준 · 우리 반(교육생 · 강사)만 ----------
+ * 손님 = 개인 상품은 반 친구 입장 기록을 뺀 것(f:) · 조 상품 장바구니는 누가 담았는지 안 남아 전부 · 반복 접속은 공개 기준(blocked_)으로 뺌
+ * 추정 매출 = 손님 장바구니 × 판매가(조 상품은 담은 수량까지) */
+function rnReview_(p) {
+  let who; try { who = viewer_(p.token); } catch (e) { throw new Error('우리 반만 볼 수 있어요 — 입장해 주세요'); }
+  if (who !== '강사' && who.indexOf('|') < 0) throw new Error('우리 반만 볼 수 있어요 — 나로 입장해 주세요');
+  return cjson_('rn:review', 120, () => {
+    const P = rnProdsAll_(); const byK = {}; P.forEach(o => { byK[o.k] = { k: o.k, title: o.title, price: o.price, store: o.store, url: o.url, own: o.own, hb: 0, hw: 0, why: [], cart: 0, like: 0, sales: 0 }; });
+    const H = {}; const buyers = {};
+    hmRows_().filter(x => !x.off).forEach(x => { const o = byK['p:' + x.team + '|' + x.name]; if (!o) return; if (x.kind === 'wish') o.hw++; else { o.hb++; (buyers[o.store] = buyers[o.store] || {})[x.who] = 1; } if (x.why) o.why.push(x.why); });
+    const from = RN_DISP[0]; const okD = t => day_(t) >= from;
+    sh_('cart').getDataRange().getValues().slice(1).forEach(r => { if (!okD(r[0]) || blocked_(r[6])) return; const o = byK['t:' + String(r[1])]; if (!o) return; const q = Math.max(1, +r[3] || 1); o.cart += q; o.sales += q * o.price; });
+    sh_('like').getDataRange().getValues().slice(1).forEach(r => { if (r[2] !== 'store' || !okD(r[0]) || blocked_(r[3])) return; const o = byK['t:' + String(r[1])]; if (o) o.like++; });
+    sh_('preact').getDataRange().getValues().slice(1).forEach(r => { const site = String(r[3]); if (site.indexOf('store') !== 0 || !okD(r[0])) return; const w = String(r[5]); if (w.indexOf('f:') !== 0 || blocked_(w)) return; const k = 'p:' + String(r[1]) + '|' + String(r[2]) + (site.indexOf(':') > 0 ? '|' + site.split(':')[1] : ''); const o = byK[k]; if (!o) return; const kd = String(r[4]); if (kd === 'cart') { o.cart++; o.sales += o.price; } else if (kd === 'like') o.like++; });
+    const stores = []; for (let n = 1; n <= 8; n++) {
+      const L = Object.keys(byK).map(k => byK[k]).filter(o => o.store === n);
+      const top = (f) => L.slice().sort((a, b) => f(b) - f(a) || b.cart - a.cart)[0];
+      const th = top(o => o.hb), tc = top(o => o.cart);
+      stores.push({ n: n, name: RN_STORES[n], team: n, hmPeople: Object.keys(buyers[n] || {}).length, hmBuys: L.reduce((a, o) => a + o.hb, 0), hmWish: L.reduce((a, o) => a + o.hw, 0), hmTop: th && th.hb ? { title: th.title, n: th.hb, why: th.why.slice(0, 12) } : null, cart: L.reduce((a, o) => a + o.cart, 0), like: L.reduce((a, o) => a + o.like, 0), sales: L.reduce((a, o) => a + o.sales, 0), cTop: tc && tc.cart ? { title: tc.title, n: tc.cart } : null, same: !!(th && tc && th.hb && tc.cart && th.k === tc.k), items: L.sort((a, b) => b.hb - a.hb || b.cart - a.cart).map(o => ({ title: o.title, url: o.url, price: o.price, hb: o.hb, hw: o.hw, cart: o.cart, like: o.like, sales: o.sales, why: o.why.slice(0, 20) })) });
+    }
+    return { ok: true, from: from, at: now_(), stores: stores };
+  });
 }
