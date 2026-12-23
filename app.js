@@ -319,12 +319,14 @@ function rnHomeHtml(d) {
 const rnFlag = { get: () => { try { return localStorage.getItem('rnon') === '1'; } catch (e) { return false; } }, set: v => { try { localStorage.setItem('rnon', v ? '1' : '0'); } catch (e) {} } };
 const rnLive = () => rnFlag.get() || Date.now() >= Date.parse('2026-12-24T00:00:00+09:00'); // 교육생 화면의 리뉴얼 메뉴 · 점검 메모는 12/24부터(또는 리뉴얼 홈을 켠 뒤)
 async function rnHomeView(force) {
+  const stu = !force && !rnFlag.get() && rnLive() && !!(auth.p || auth.t); // 12/24 교육생 입장 중이면 리뉴얼 홈을 미리 보기로(손님은 강사가 켤 때까지 지금 홈)
+  if (stu) force = 'stu';
   if (!force && !rnFlag.get()) { vHomeOld(); rnData(true).then(d => { if (d && d.on) { rnFlag.set(true); if ((location.hash || '#/') === '#/' || location.hash === '') rnHomeView(false); } }).catch(() => {}); return; } // 켜기 전에는 지금 홈을 바로 보여 주고 뒤에서만 확인
   loading();
   let d; try { d = await rnWait(force ? 20000 : 6000, rnData(true)); } catch (e) { if (force) { view.innerHTML = errBox(e); return; } return vHomeOld(); }
   if (!force) rnFlag.set(!!d.on);
   if (!d.on && !force) return vHomeOld();
-  view.innerHTML = rnBar('home', d) + (d.on ? '' : '<div class="hint" style="margin:10px 0">미리 보기 — 리뉴얼 홈이 아직 꺼져 있어요(강사 화면에서 켬)</div>') + rnHomeHtml(d) + rnFoot();
+  view.innerHTML = rnBar('home', d) + (d.on ? '' : force === 'stu' ? '<div class="hint" style="margin:10px 0">교육생만 보이는 미리 보기 — 손님은 아직 지금 홈을 봐요(강사가 리뉴얼 홈을 켜면 바뀜)</div>' : '<div class="hint" style="margin:10px 0">미리 보기 — 리뉴얼 홈이 아직 꺼져 있어요(강사 화면에서 켬)</div>') + rnHomeHtml(d) + rnFoot();
   rnBindBar(d); rnCarousel(view); rnBandRoll();
   if (d.on && !ss.get('rnhome')) { ss.set('rnhome', 1); api('rnImp', { ...feedArgs(), at: 'home', ids: ['home'] }).catch(() => {}); }
 }
