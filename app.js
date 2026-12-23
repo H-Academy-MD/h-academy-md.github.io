@@ -442,14 +442,14 @@ async function rnMy() {
     view.innerHTML = rnBarMe() + `<div class="lhead"><div><h1 style="font-size:22px">운영${r.me.team}팀 · ${esc(r.me.store)} 매장</h1><div class="meta">${esc(r.me.name)} · 나로 입장 중</div></div></div>`
       + ((r.prods || []).filter(o => o.mine && !o.store).length ? `<div class="hint">⚠️ 매장이 아직 안 정해진 내 상품 — ${(r.prods || []).filter(o => o.mine && !o.store).map(o => esc(o.title)).join(' · ')}<br>지금은 검색으로만 찾을 수 있어요 — 강사가 매장을 정하면 매장에도 진열돼요(그 전에도 기획전에는 담을 수 있어요)</div>` : '')
       + (open.length ? `<a class="card mycard gcall" href="#/rn/vote"><span class="mi">🗳️</span><span class="mt"><b>지금 투표 중 — ${open.map(s => RN_SL[s]).join(' · ')}</b><small>눌러서 투표하기</small></span><span class="mw">투표 →</span></a>` : '')
-      + `<div class="mygrp"><h2>🏬 12/24 리뉴얼</h2>${card('#/rn/edit/team', '👥', '팀 기획전', '우리 매장 상품만 · 메인 배너 후보 · ' + st(r.team), '4교시')}${card('#/rn/edit/me', '🌟', '내 기획전', '상품 6~10개 · 1번 = 내 상품 · 우리 매장 2개 이상 · ' + st(r.promo), '5~6교시')}${card('#/rn/apply', '📮', '구좌 신청', '퀵메뉴 · 띠배너 · 추천 검색어 · 하단 테마 — 신청한 것 ' + r.apply.length + '개', '6교시')}${card('#/rn/vote', '🗳️', '편성 투표', '구좌마다 따로 · 우리 팀 · 내 것은 빼고', '3 · 7 · 8교시')}${card('#/review', '📊', 'H-머니 리뷰', '12/16 반 친구 구매 vs 손님 장바구니 · 찜 — 매장별', '1교시')}${card('#/rn/shop', '🔧', '매장 관리', '우리 매장 상품 · 점검 메모 · 실패 검색어 · 매장 배너 순서', '3교시~')}</div>`
+      + `<div class="mygrp"><h2>🏬 12/24 리뉴얼</h2>${card('#/rn/edit/team', '👥', '팀 기획전', '우리 매장 상품만 · 메인 배너 후보 · ' + st(r.team), '4교시')}${card('#/rn/edit/me', '🌟', '내 기획전', '상품 6~10개 · 1번 = 내 상품 · 우리 매장 2개 이상 · 5개까지 · ' + ((r.promos || []).length > 1 ? `<span class="pill p-ok">${r.promos.length}개 · 완성 ${r.promos.filter(x => x.ready).length}개</span>` : st(r.promo)), '5~6교시')}${card('#/rn/apply', '📮', '구좌 신청', '퀵메뉴 · 띠배너 · 추천 검색어 · 하단 테마 — 신청한 것 ' + r.apply.length + '개', '6교시')}${card('#/rn/vote', '🗳️', '편성 투표', '구좌마다 따로 · 우리 팀 · 내 것은 빼고', '3 · 7 · 8교시')}${card('#/review', '📊', 'H-머니 리뷰', '12/16 반 친구 구매 vs 손님 장바구니 · 찜 — 매장별', '1교시')}${card('#/rn/shop', '🔧', '매장 관리', '우리 매장 상품 · 점검 메모 · 실패 검색어 · 매장 배너 순서', '3교시~')}</div>`
       + `<p class="cap" style="text-align:center"><a href="#/">H-마켓 홈</a> · <a href="#/my">교육생 메뉴</a></p>`;
   } catch (e) { view.innerHTML = rnBarMe() + errBox(e); }
 }
-async function rnEdit(kind) {
+async function rnEdit(kind, pid) {
   if (!auth.p) return loginPage('#/rn'); loading(); const team = kind === 'team';
   try {
-    const [r, P] = await Promise.all([api('rnMe', { token: auth.p }), rnProdsGet(true)]); const T = r.me.team; const cur = (team ? r.team : r.promo) || { name: '', sub: '', qname: '', items: [], img: {} };
+    const [r, P] = await Promise.all([api('rnMe', { token: auth.p }), rnProdsGet(true)]); const T = r.me.team; const multi = Array.isArray(r.promos); const MP = r.promos || (r.promo ? [r.promo] : []); const isNew = multi && !team && pid === 'new' && MP.length < 5; const cur = (team ? r.team : isNew ? null : (MP.find(x => x.id === pid) || r.promo)) || { name: '', sub: '', qname: '', items: [], img: {} }; // 개인 기획전 5개까지(12/24)
     const st = { name: cur.name, sub: cur.sub, qname: cur.qname && cur.qname !== cur.name.slice(0, 6) ? cur.qname : (cur.qname || ''), items: (cur.items || []).slice(), img: Object.assign({}, cur.img || {}) };
     const mineK = {}; (r.prods || []).forEach(o => { if (o.mine) mineK[o.k] = 1; });
     const pool = team ? P.filter(o => o.store === T) : P.filter(o => o.store >= 1);
@@ -460,7 +460,7 @@ async function rnEdit(kind) {
       const chk = team ? [[sel.length >= 3, `상품 3개 이상(지금 ${sel.length}개 · 최대 10)`], [sel.every(k => byK[k].store === T), `우리 매장(${RNS[T]}) 상품만`]] : [[sel.length >= 6, `상품 6개 이상(지금 ${sel.length}개 · 최대 10)`], [!!sel[0] && !!mineK[sel[0]], '1번 = 내 상품(대표 · 추가)'], [inStore >= 2, `우리 매장(${RNS[T]}) 상품 2개 이상(지금 ${inStore}개)`]];
       const shown = pool.filter(o => (!flt || o.store === flt) && (!qq || o.title.toLowerCase().includes(qq.toLowerCase())));
       view.innerHTML = rnBarMe() + `<div class="lhead"><div><h1 style="font-size:22px">${team ? '팀 기획전 — 운영' + T + '팀' : '내 기획전'}</h1><div class="meta">${team ? '우리 매장 상품으로 함께 만들어요 · 메인 배너 후보 · 팀원 누구나 고칠 수 있어요(마지막 저장이 남음)' : '1번 상품 = 메인 · 하단 구좌를 누른 손님이 처음 보는 상품'}</div></div></div>
-      <div class="card rnform"><div class="f"><label>기획전 이름 <small class="meta">(20자 · 이미지 위에 얹혀요)</small></label><input id="rnN" maxlength="20" value="${esc(st.name)}" placeholder="${team ? '예: 건조한 겨울, 우리 피부 SOS' : '예: 자취방 첫 겨울 준비'}"></div>
+      ${team || !multi ? '' : `<div class="rnchips rnmyp">${MP.map((x, i) => `<a class="${x.id === (cur.id || '') ? 'on' : ''}" href="#/rn/edit/me/${esc(x.id)}">${x.ready ? '✅' : '⬜'} ${i + 1}. ${esc(x.name || '이름 없음')}</a>`).join('')}${MP.length < 5 ? `<a class="${!cur.id ? 'on' : ''}" href="#/rn/edit/me/new">＋ 새 기획전</a>` : ''}<small class="meta">개인 기획전은 5개까지 · 기획전마다 구좌 신청</small></div>`}<div class="card rnform"><div class="f"><label>기획전 이름 <small class="meta">(20자 · 이미지 위에 얹혀요)</small></label><input id="rnN" maxlength="20" value="${esc(st.name)}" placeholder="${team ? '예: 건조한 겨울, 우리 피부 SOS' : '예: 자취방 첫 겨울 준비'}"></div>
         <div class="f"><label>한 줄 문구 <small class="meta">(40자)</small></label><input id="rnS" maxlength="40" value="${esc(st.sub)}" placeholder="예: 바르고 붙이고 덮고, 밤새 촉촉하게"></div>
         ${team ? '' : `<div class="f"><label>퀵메뉴 이름 <small class="meta">(6자 · 비우면 기획전 이름 앞 6자)</small></label><input id="rnQn" maxlength="6" value="${esc(st.qname)}" placeholder="예: 자취겨울"></div>`}</div>
       <div class="card"><h2 class="rnh2" style="margin-top:0">담은 상품 <small class="meta">${sel.length}/10 — 위에서부터 진열 순서</small></h2><ol class="rnsel">${sel.map((k, i) => `<li>${rnImg(byK[k].thumb, '', 'rnth')}<span>${i === 0 ? '<b class="rn1">1번</b> ' : ''}${esc(byK[k].title)} <small class="meta">${esc(RNS[byK[k].store] || '')}${mineK[k] ? ' · 내 상품' : ''}</small></span><button data-mv="${i}|-1" aria-label="위로">▲</button><button data-mv="${i}|1" aria-label="아래로">▼</button><button data-rm="${i}" aria-label="빼기">✕</button></li>`).join('') || '<p class="meta">아래에서 상품을 눌러 담아요</p>'}</ol>
@@ -477,35 +477,36 @@ async function rnEdit(kind) {
       if ($('#rnF')) $('#rnF').oninput = e => { keep(); qq = e.target.value; const pos = e.target.selectionStart; draw(); const f = $('#rnF'); f.focus(); f.setSelectionRange(pos, pos); };
       $$('[data-up]').forEach(inp => inp.onchange = async () => { const f = inp.files[0]; if (!f) return; keep(); const k = inp.dataset.up; toast('올리는 중…'); try { const u = await rnCropUp(f, k); st.img[k] = u.url; draw(); toast(u.small ? '올렸어요 — 사진이 작아 흐릿할 수 있어요(더 큰 사진 권장)' : '올렸어요 — 저장을 눌러 주세요'); } catch (err) { toast(err.message); } });
       $('#rnSave').onclick = async () => { keep(); const b = $('#rnSave'); b.disabled = true; b.textContent = '저장 중…';
-        try { const q = await api('rnPromoSave', { token: auth.p, kind: team ? 'team' : 'me', data: { name: st.name, sub: st.sub, qname: st.qname, items: st.items, img: st.img } }); RN.promos = null; RN.d = null; cur.id = q.id; cur.ready = q.ready; cur.upd = '방금'; toast(q.ready ? '저장했어요 — 완성! 손님에게 보여요' : '저장했어요 — 남은 것: ' + q.need.join(' · ')); draw(); }
+        try { const q = await api('rnPromoSave', { token: auth.p, kind: team ? 'team' : 'me', id: team ? undefined : cur.id, add: multi && !team && !cur.id && MP.length > 0 ? true : undefined, data: { name: st.name, sub: st.sub, qname: st.qname, items: st.items, img: st.img } }); RN.promos = null; RN.d = null; if (!team && !cur.id) { MP.push(Object.assign(cur, { id: q.id, name: st.name })); try { history.replaceState(null, '', '#/rn/edit/me/' + q.id); } catch (x) {} } cur.id = q.id; cur.name = st.name; cur.ready = q.ready; cur.upd = '방금'; toast(q.ready ? '저장했어요 — 완성! 손님에게 보여요' : '저장했어요 — 남은 것: ' + q.need.join(' · ')); draw(); }
         catch (err) { toast(err.message); b.disabled = false; b.textContent = '저장'; } };
     };
     draw();
   } catch (e) { view.innerHTML = rnBarMe() + errBox(e); }
 }
-async function rnApplyView() {
+async function rnApplyView(pid) {
   if (!auth.p) return loginPage('#/rn'); loading();
   try {
-    const r = await api('rnMe', { token: auth.p }); const p = r.promo; const ph = r.phase || {}; const A = {}; r.apply.forEach(x => { A[x.slot] = x; });
+    const r = await api('rnMe', { token: auth.p }); const MP = r.promos || (r.promo ? [r.promo] : []); const p = MP.find(x => x.id === pid) || MP.find(x => x.ready) || MP[0] || r.promo; const ph = r.phase || {}; const A = {}; r.apply.forEach(x => { if (p && x.pid === p.id) A[x.slot] = x; }); // 신청은 기획전마다(12/24)
     const mine = (r.prods || []).filter(o => o.mine); const th = r.themes || {}; const tA = ['theme1', 'theme2', 'theme3'].find(k => A[k]);
     const lock = s => ph[s] === 'open' || ph[s] === 'closed' ? '<span class="pill p-warn">투표 중 — 신청 · 취소 안 됨</span>' : ph[s] === 'done' ? '<span class="pill p-gray">편성 끝(다음 회차 전까지)</span>' : '';
     const row = (s, ic, t, d, body) => `<div class="card rnap" data-slot="${s}"><h2>${ic} ${t} ${A[s] ? '<span class="pill p-ok">신청함</span>' : ''} ${lock(s)}</h2><p class="meta">${d}</p>${body}<div class="f"><label>신청 이유 <small class="meta">(한 줄 · 투표 카드에 보여요)</small></label><input data-why="${s}" maxlength="60" value="${esc(A[s] ? A[s].why : '')}" placeholder="예: 12/16 H-머니 9명이 산 바디토너가 1번"></div><div class="bar">${A[s] ? `<button class="btn btn-line" data-cancel="${s}" style="width:auto">신청 취소</button>` : '<span></span>'}<button class="btn btn-store" data-go="${s}" style="width:auto">${A[s] ? '다시 신청(바꾸기)' : '신청'}</button></div></div>`;
-    view.innerHTML = rnBarMe() + `<div class="lhead"><div><h1 style="font-size:22px">구좌 신청</h1><div class="meta">신청한 것 중에서 투표로 정해요 · 누르면 내 기획전으로 손님이 와요(구좌 = 내 매장으로 트래픽)</div></div></div>`
-      + (!p || !p.ready ? `<div class="hint">먼저 <a href="#/rn/edit/me">내 기획전</a>을 완성해 주세요 — ${p ? esc(p.need.join(' · ')) : '아직 없음'}</div>` : `<div class="card rnmini">${rnImg(p.img.icon, '', 'rnth')}<span><b>${esc(p.name)}</b><small>${esc(p.sub)}</small></span><a href="#/rn/edit/me">고치기</a></div>`)
+    view.innerHTML = rnBarMe() + `<div class="lhead"><div><h1 style="font-size:22px">구좌 신청</h1><div class="meta">신청한 것 중에서 투표로 정해요 · 누르면 내 기획전으로 손님이 와요(구좌 = 내 매장으로 트래픽) · 기획전마다 따로 신청</div></div></div>`
+      + (MP.length > 1 ? `<div class="rnchips rnmyp">${MP.map((x, i) => `<a class="${p && x.id === p.id ? 'on' : ''}" href="#/rn/apply/${esc(x.id)}">${x.ready ? '✅' : '⬜'} ${i + 1}. ${esc(x.name || '이름 없음')} · 신청 ${r.apply.filter(a => a.pid === x.id).length}</a>`).join('')}<small class="meta">신청할 기획전을 먼저 고르세요</small></div>` : '')
+      + (!p || !p.ready ? `<div class="hint">먼저 <a href="#/rn/edit/me${p ? '/' + esc(p.id) : ''}">내 기획전</a>을 완성해 주세요 — ${p ? esc(p.need.join(' · ')) : '아직 없음'}</div>` : `<div class="card rnmini">${rnImg(p.img.icon, '', 'rnth')}<span><b>${esc(p.name)}</b><small>${esc(p.sub)}</small></span><a href="#/rn/edit/me/${esc(p.id)}">고치기</a></div>`)
       + row('quick', '🔘', '퀵메뉴', '홈 배너 아래 아이콘 10개 — 투표 상위 10개 · 아이콘 = 내 기획전 퀵메뉴 아이콘(1:1)', '')
       + row('band', '➖', '띠배너', '구좌 사이 얇은 배너 4곳 × 3개 롤링 — 투표 상위 12개 · 내 기획전 상단 사진으로 자동', '')
       + row('rec', '🔍', '추천 검색어', '검색창 안에서 \'추천\'으로 돌아가는 검색어 3개 — 누르면 검색 결과 맨 위에 내 기획전', `<div class="f"><label>검색어 <small class="meta">(2~12자)</small></label><input data-q="rec" maxlength="12" value="${esc(A.rec ? A.rec.q : '')}" placeholder="예: 자취 겨울템"></div>`)
       + row(tA || 'theme1', '🛍️', '하단 테마', '내 상품 1개를 주제 하나에 — 주제별 투표 상위 10개 · 누르면 내 기획전(그 상품이 1번)', `<div class="rnchips">${['theme1', 'theme2', 'theme3'].map(k => `<label class="rnth"><input type="radio" name="rnT" value="${k}" ${(tA || 'theme1') === k ? 'checked' : ''}> ${esc((th[k] || [''])[0])}</label>`).join('')}</div><div class="f"><label>내 상품</label><select id="rnTk">${mine.map(o => `<option value="${esc(o.k)}" ${tA && A[tA].k === o.k ? 'selected' : ''}>${esc(o.title)}</option>`).join('') || '<option value="">내 상품이 없어요</option>'}</select></div>`)
       + `<p class="cap" style="text-align:center"><a href="#/rn">← 운영MD 화면</a></p>`;
     $$('[data-go]').forEach(b => b.onclick = async () => {
-      const card = b.closest('.rnap'); let s = b.dataset.go; const why = $('[data-why]', card).value; const body = { token: auth.p, slot: s, why };
+      const card = b.closest('.rnap'); let s = b.dataset.go; const why = $('[data-why]', card).value; const body = { token: auth.p, slot: s, why, pid: p ? p.id : '' };
       if (s === 'rec') body.q = $('[data-q="rec"]', card).value;
       if (s.indexOf('theme') === 0) { const c = $('input[name="rnT"]:checked'); s = body.slot = c ? c.value : 'theme1'; body.k = $('#rnTk').value; }
       b.disabled = true;
-      try { await api('rnApply', body); toast('신청했어요'); rnApplyView(); }
-      catch (err) { if (/1번으로 옮길까요/.test(err.message) && confirm('이 상품이 내 기획전 1번이 아니에요.\n1번으로 옮기고 신청할까요?')) { try { await api('rnApply', Object.assign(body, { move: true })); toast('1번으로 옮기고 신청했어요'); rnApplyView(); return; } catch (e2) { toast(e2.message); } } else toast(err.message); b.disabled = false; }
+      try { await api('rnApply', body); toast('신청했어요'); rnApplyView(p ? p.id : ''); }
+      catch (err) { if (/1번으로 옮길까요/.test(err.message) && confirm('이 상품이 내 기획전 1번이 아니에요.\n1번으로 옮기고 신청할까요?')) { try { await api('rnApply', Object.assign(body, { move: true })); toast('1번으로 옮기고 신청했어요'); rnApplyView(p ? p.id : ''); return; } catch (e2) { toast(e2.message); } } else toast(err.message); b.disabled = false; }
     });
-    $$('[data-cancel]').forEach(b => b.onclick = async () => { if (!confirm('신청을 취소할까요?')) return; b.disabled = true; try { await api('rnApply', { token: auth.p, slot: b.dataset.cancel, cancel: true }); toast('취소했어요'); rnApplyView(); } catch (err) { toast(err.message); b.disabled = false; } });
+    $$('[data-cancel]').forEach(b => b.onclick = async () => { if (!confirm('신청을 취소할까요?')) return; b.disabled = true; try { await api('rnApply', { token: auth.p, slot: b.dataset.cancel, cancel: true, pid: p ? p.id : '' }); toast('취소했어요'); rnApplyView(p ? p.id : ''); } catch (err) { toast(err.message); b.disabled = false; } });
   } catch (e) { view.innerHTML = rnBarMe() + errBox(e); }
 }
 let rnVoteT = null;
@@ -2322,7 +2323,7 @@ function route() {
   if (h[0] === 'promo' && h[1]) return rnPromoPage(h[1], h[2]);
   if (h[0] === 'search') return rnSearchView(decodeURIComponent(h[1] || ''));
   if (h[0] === 'stage') return vStage();
-  if (h[0] === 'rn') return h[1] === 'edit' ? rnEdit(h[2] === 'team' ? 'team' : 'me') : h[1] === 'apply' ? rnApplyView() : h[1] === 'vote' ? rnVoteView(h[2] && RN_SL[h[2]] ? h[2] : '') : h[1] === 'shop' ? rnShopMgr() : rnMy();
+  if (h[0] === 'rn') return h[1] === 'edit' ? rnEdit(h[2] === 'team' ? 'team' : 'me', h[3] || '') : h[1] === 'apply' ? rnApplyView(h[2] || '') : h[1] === 'vote' ? rnVoteView(h[2] && RN_SL[h[2]] ? h[2] : '') : h[1] === 'shop' ? rnShopMgr() : rnMy();
   if (h[0] === 'store' || h[0] === 'fund') return h[1] ? vItem(h[0], h[1]) : vList(h[0]);
   if (h[0] === 'manage') return h[1] ? vStudio(h[1] === 'store' ? 'store' : 'fund', h[1] === 'store' && /^[ab]$/.test(h[2] || '') ? h[2] : '') : vManage();
   if (h[0] === 'admin') return h[1] === 'rn' ? vAdminRn() : h[1] === 'pres' ? vPresAdmin() : vAdmin(h[1] === 'stats' || h[1] === 'ads' ? h[1] : 'review');

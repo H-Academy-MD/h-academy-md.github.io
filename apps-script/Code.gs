@@ -1668,6 +1668,9 @@ function rnBuy_(p) {
   } finally { lock.releaseLock(); }
 }
 /* ---------- 기획전 ---------- */
+// 개인 기획전 — 한 사람 5개까지(12/24) · id = P+pid(첫 번째) · P+pid-2 ~ -5(추가)
+function rnMyIds_(w) { const b = 'P' + pid_(w.oldTeam, w.name); return [b, b + '-2', b + '-3', b + '-4', b + '-5']; }
+function rnMyPid_(w, id) { const L = rnMyIds_(w); id = String(id || ''); if (!id) return L[0]; if (L.indexOf(id) < 0) throw new Error('내 기획전이 아니에요'); return id; }
 function rnPromoRows_() { return sh_('rpromo').getDataRange().getValues().slice(1).map((r, i) => ({ i: i + 2, id: String(r[0]), at: r[1], kind: String(r[2]), team: +r[3] || 0, own: String(r[4]), name: String(r[5] || ''), sub: String(r[6] || ''), qname: String(r[7] || ''), items: parse_(r[8]) || [], img: parse_(r[9]) || {}, upd: r[10] })); }
 function rnReady_(x) { const I = x.img || {}; const need = x.kind === 'team' ? ['main', 'cat', 'top'] : ['cat', 'top', 'icon']; return !!x.name && x.items.length >= (x.kind === 'team' ? 3 : 6) && need.every(k => !!I[k]); }
 function rnPromoCard_(x) { return { id: x.id, kind: x.kind, team: x.team, store: x.team, name: x.name, sub: x.sub, qname: x.qname || x.name.slice(0, 6), img: x.img, n: x.items.length, first: x.items[0] || '', items: x.items, ready: rnReady_(x) }; }
@@ -1685,9 +1688,10 @@ function rnPromoSave_(p) {
     if (items.length >= 6 && items.filter(k => byK[k].store === w.team).length < 2) throw new Error('우리 매장(' + RN_STORES[w.team] + ') 상품을 2개 이상 담아 주세요');
   }
   const img = {}; const I = d.img || {}; ['main', 'cat', 'top', 'icon'].forEach(k => { const u = String(I[k] || ''); if (/^https:\/\/lh3\.googleusercontent\.com\/d\/[\w-]+$/.test(u)) img[k] = u; });
-  const id = kind === 'team' ? 'T' + w.team : 'P' + pid_(w.oldTeam, w.name);
+  let id = kind === 'team' ? 'T' + w.team : rnMyPid_(w, p.id);
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
+    if (kind === 'me' && p.add) { const have = rnPromoRows_().map(x => x.id); const L = rnMyIds_(w); const free = L.find(x => have.indexOf(x) < 0); if (!free) throw new Error('개인 기획전은 5개까지 만들 수 있어요'); id = free; }
     const R = rnPromoRows_().find(x => x.id === id); const row = [id, R ? R.at : now_(), kind, w.team, kind === 'team' ? 'T' + w.team : w.key, name, sub, kind === 'team' ? '' : qname, JSON.stringify(items), JSON.stringify(img), now_()];
     if (R) sh_('rpromo').getRange(R.i, 1, 1, row.length).setValues([row]); else add_('rpromo', row);
     if (kind === 'team') add_('log', [now_(), '팀 기획전 저장', String(w.team), w.key]);
@@ -1729,13 +1733,13 @@ function rnApplyRows_() { return sh_('rapply').getDataRange().getValues().slice(
 function rnApply_(p) {
   const w = rnWho_(p.token); const slot = String(p.slot || ''); if (RN_APPLY.indexOf(slot) < 0) throw new Error('신청할 수 없는 구좌입니다');
   const S = rnState_(); const st = rnSlot_(S, slot); if (st.phase === 'open' || st.phase === 'closed') throw new Error(RN_SLOTS[slot].label + ' 투표가 진행 중이라 지금은 신청 · 취소를 할 수 없어요');
-  const myId = 'P' + pid_(w.oldTeam, w.name);
+  const myId = rnMyPid_(w, p.pid);
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
-    const mine = rnApplyRows_().filter(x => x.who === w.key);
+    const mine = rnApplyRows_().filter(x => x.who === w.key && x.pid === myId); // 신청 · 취소는 기획전마다 따로(12/24)
     const cancel = x => sh_('rapply').getRange(x.i, 8).setValue(now_());
     if (p.cancel) { mine.filter(x => x.slot === slot).forEach(cancel); rnClear_(); return { ok: true, cancelled: true }; }
-    const X = rnPromoRows_().find(o => o.id === myId); if (!X || !rnReady_(X)) throw new Error('먼저 내 개인 기획전을 다 만들어 주세요(이름 · 상품 6개 이상 · 이미지 3장)');
+    const X = rnPromoRows_().find(o => o.id === myId); if (!X || !rnReady_(X)) throw new Error('먼저 이 개인 기획전을 다 만들어 주세요(이름 · 상품 6개 이상 · 이미지 3장)');
     const why = clip_(String(p.why || '').trim(), 60); if (why.length < 5) throw new Error('신청 이유를 한 줄(5자 이상) 써 주세요');
     let k = '', q = '';
     if (slot.indexOf('theme') === 0) {
@@ -1744,7 +1748,7 @@ function rnApply_(p) {
         if (!p.move) return { ok: false, needMove: true, error: '이 상품이 내 기획전 1번이 아니에요 — 1번으로 옮길까요?' };
         const items = [k].concat(X.items.filter(z => z !== k)).slice(0, 10); sh_('rpromo').getRange(X.i, 9).setValue(JSON.stringify(items)); sh_('rpromo').getRange(X.i, 11).setValue(now_());
       }
-      mine.filter(x => x.slot.indexOf('theme') === 0).forEach(cancel); // 하단 테마는 주제 하나에만
+      mine.filter(x => x.slot.indexOf('theme') === 0).forEach(cancel); // 하단 테마는 기획전마다 주제 하나에만
     } else {
       if (slot === 'rec') { q = String(p.q || '').replace(/\s+/g, ' ').trim(); if (!/^[가-힣A-Za-z0-9 ]{2,12}$/.test(q)) throw new Error('추천 검색어는 2~12자(한글 · 영문 · 숫자)로 써 주세요'); }
       mine.filter(x => x.slot === slot).forEach(cancel);
@@ -1759,7 +1763,7 @@ function rnCands_(slot) {
   const promos = rnPromoRows_(); const byId = {}; promos.forEach(x => { byId[x.id] = x; });
   if (slot === 'main') return promos.filter(x => x.kind === 'team' && rnReady_(x)).sort((a, b) => a.team - b.team).map(x => ({ id: x.id, team: x.team, pid: x.id, name: x.name, sub: x.sub }));
   const P = rnProdsAll_(); const byK = {}; P.forEach(o => { byK[o.k] = o; });
-  return rnApplyRows_().filter(x => x.slot === slot && byId[x.pid] && rnReady_(byId[x.pid])).sort((a, b) => tms_(a.at) - tms_(b.at)).map(x => ({ id: x.who, who: x.who, pid: x.pid, name: byId[x.pid].name, sub: byId[x.pid].sub, team: byId[x.pid].team, k: x.k, ptitle: x.k && byK[x.k] ? byK[x.k].title : '', q: x.q, why: x.why }));
+  return rnApplyRows_().filter(x => x.slot === slot && byId[x.pid] && rnReady_(byId[x.pid])).sort((a, b) => tms_(a.at) - tms_(b.at)).map(x => ({ id: x.pid, who: x.who, pid: x.pid, name: byId[x.pid].name, sub: byId[x.pid].sub, team: byId[x.pid].team, k: x.k, ptitle: x.k && byK[x.k] ? byK[x.k].title : '', q: x.q, why: x.why }));
 }
 function rnExcluded_(slot, c, w) { if (slot === 'tab' || slot === 'main') return +c.team === w.team; return c.who === w.key; }
 function rnVotes_(slot, r) { const last = {}; sh_('rvote').getDataRange().getValues().slice(1).forEach(row => { if (String(row[1]) === slot + '#' + r) last[String(row[2])] = parse_(row[3]) || []; }); return last; }
@@ -1858,13 +1862,13 @@ function rnHomeData_() {
 }
 /* ---------- 내 화면 · 매장 관리 ---------- */
 function rnMe_(token) {
-  const w = rnWho_(token); const promos = rnPromoRows_(); const myId = 'P' + pid_(w.oldTeam, w.name);
+  const w = rnWho_(token); const promos = rnPromoRows_(); const myIds = rnMyIds_(w); const myId = myIds[0];
   const mineP = promos.find(x => x.id === myId), teamP = promos.find(x => x.id === 'T' + w.team);
   const P = rnProdsAll_().filter(o => o.own === w.key || o.store === w.team).map(o => ({ k: o.k, title: o.title, price: o.price, thumb: o.thumb, store: o.store, mine: o.own === w.key, url: o.url }));
   const S = rnState_(); const ph = {}; Object.keys(RN_SLOTS).forEach(s => { ph[s] = rnSlot_(S, s).phase; });
-  const ap = rnApplyRows_().filter(x => x.who === w.key).map(x => ({ slot: x.slot, k: x.k, q: x.q, why: x.why }));
+  const ap = rnApplyRows_().filter(x => x.who === w.key).map(x => ({ slot: x.slot, pid: x.pid, k: x.k, q: x.q, why: x.why }));
   const pack = x => x ? Object.assign(rnPromoCard_(x), { items: x.items, need: rnNeed_(x), upd: fmtT_(x.upd) }) : null;
-  return { ok: true, me: { key: w.key, team: w.team, store: RN_STORES[w.team], name: w.name }, promo: pack(mineP), team: pack(teamP), prods: P, apply: ap, phase: ph, themes: RN_THEMES, stores: RN_STORES };
+  return { ok: true, me: { key: w.key, team: w.team, store: RN_STORES[w.team], name: w.name }, promo: pack(mineP), promos: myIds.map(id => pack(promos.find(x => x.id === id))).filter(Boolean), team: pack(teamP), prods: P, apply: ap, phase: ph, themes: RN_THEMES, stores: RN_STORES };
 }
 function rnShopAdmin_(p) {
   const w = rnWho_(p.token); const P = rnProdsAll_(); const mine = P.filter(o => o.store === w.team);
