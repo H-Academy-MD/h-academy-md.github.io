@@ -1746,7 +1746,7 @@ function rnApply_(p) {
     const cancel = x => sh_('rapply').getRange(x.i, 8).setValue(now_());
     if (p.cancel) { mine.filter(x => x.slot === slot).forEach(cancel); rnClear_(); return { ok: true, cancelled: true }; }
     const X = rnPromoRows_().find(o => o.id === myId); if (!X || !rnReady_(X)) throw new Error('먼저 이 개인 기획전을 다 만들어 주세요(이름 · 상품 6개 이상 · 이미지 3장)');
-    const why = clip_(String(p.why || '').trim(), 60); if (why.length < 5) throw new Error('신청 이유를 한 줄(5자 이상) 써 주세요');
+    const why = clip_(String(p.why || '').trim(), 60); // 12/24 신청 이유는 선택(비워도 됨)
     let k = '', q = '';
     if (slot.indexOf('theme') === 0) {
       k = String(p.k || ''); const P = rnProdsAll_().find(o => o.k === k); if (!P) throw new Error('하단 테마에 걸 상품을 골라 주세요'); // 12/24 내 상품이 아니어도 됨
