@@ -1587,6 +1587,7 @@ function rnRoute_(p) {
   if (a === 'rnMemoDone') return rnMemoDone_(p);
   if (a === 'rnShopAdmin') return rnShopAdmin_(p);
   if (a === 'rnShopOrder') return rnShopOrder_(p);
+  if (a === 'rnMainPick') { const w = rnWho_(p.token); const id = String(p.id || ''); if (id !== 'T' + w.team && id !== 'T' + w.team + '-2') throw new Error('우리 팀 기획전만 고를 수 있어요'); rnPut_('mainpick' + w.team, { id: id, by: w.key, at: now_() }); rnClear_(); return { ok: true, id: id }; }
   if (a === 'rnBundleSave') return rnBundleSave_(p);
   if (a === 'rnBundleDel') return rnBundleDel_(p);
   if (a === 'rnReview') return rnReview_(p);
@@ -1687,19 +1688,21 @@ function rnPromoSave_(p) {
   const P = rnProdsAll_(); const byK = {}; P.forEach(o => { byK[o.k] = o; });
   let items = (Array.isArray(d.items) ? d.items : []).map(String).filter((k, i, A) => byK[k] && A.indexOf(k) === i);
   if (items.length > 10) throw new Error('상품은 10개까지 담아요');
-  if (kind === 'team') { if (items.some(k => byK[k].store !== w.team)) throw new Error('팀 기획전에는 우리 매장(' + RN_STORES[w.team] + ') 상품만 담아요'); }
+  const t2 = kind === 'team' && String(p.tid || '') === '2'; // 12/24 팀 기획전 2 — 상품은 H-마켓 전체에서
+  if (kind === 'team' && !(w.team >= 1)) throw new Error('운영팀이 정해진 뒤에 만들 수 있어요');
+  if (kind === 'team') { if (!t2 && items.some(k => byK[k].store !== w.team)) throw new Error('팀 기획전에는 우리 매장(' + RN_STORES[w.team] + ') 상품만 담아요'); }
   else {
     if (items.length && byK[items[0]].own !== w.key) throw new Error('개인 기획전 1번은 내 상품(대표 · 추가 상품)이어야 해요');
     if (items.length >= 6 && items.filter(k => byK[k].store === w.team).length < 2) throw new Error('우리 매장(' + RN_STORES[w.team] + ') 상품을 2개 이상 담아 주세요');
   }
   const img = {}; const I = d.img || {}; ['main', 'cat', 'top', 'icon'].forEach(k => { const u = String(I[k] || ''); if (/^https:\/\/lh3\.googleusercontent\.com\/d\/[\w-]+$/.test(u)) img[k] = u; });
-  let id = kind === 'team' ? 'T' + w.team : rnMyPid_(w, p.id);
+  let id = kind === 'team' ? 'T' + w.team + (t2 ? '-2' : '') : rnMyPid_(w, p.id);
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     if (kind === 'me' && p.add) { const have = rnPromoRows_().map(x => x.id); const L = rnMyIds_(w); const free = L.find(x => have.indexOf(x) < 0); if (!free) throw new Error('개인 기획전은 5개까지 만들 수 있어요'); id = free; }
     const R = rnPromoRows_().find(x => x.id === id); const row = [id, R ? R.at : now_(), kind, w.team, kind === 'team' ? 'T' + w.team : w.key, name, sub, kind === 'team' ? '' : qname, JSON.stringify(items), JSON.stringify(img), now_()];
     if (R) sh_('rpromo').getRange(R.i, 1, 1, row.length).setValues([row]); else add_('rpromo', row);
-    if (kind === 'team') add_('log', [now_(), '팀 기획전 저장', String(w.team), w.key]);
+    if (kind === 'team') add_('log', [now_(), t2 ? '팀 기획전 2 저장' : '팀 기획전 저장', String(w.team), w.key]);
   } finally { lock.releaseLock(); }
   rnClear_();
   const x = rnPromoRows_().find(o => o.id === id);
@@ -1766,7 +1769,7 @@ function rnApply_(p) {
 function rnCands_(slot) {
   if (slot === 'tab') return [1, 2, 3, 4, 5, 6, 7, 8].map(n => ({ id: String(n), team: n, name: RN_STORES[n] }));
   const promos = rnPromoRows_(); const byId = {}; promos.forEach(x => { byId[x.id] = x; });
-  if (slot === 'main') return promos.filter(x => x.kind === 'team' && rnReady_(x)).sort((a, b) => a.team - b.team).map(x => ({ id: x.id, team: x.team, pid: x.id, name: x.name, sub: x.sub }));
+  if (slot === 'main') { const S = rnState_(); return [1, 2, 3, 4, 5, 6, 7, 8].map(n => { const pk = ((S['mainpick' + n] || {}).id) || ('T' + n); const L = [pk, 'T' + n, 'T' + n + '-2'].map(id => byId[id]).filter(x => x && x.kind === 'team' && x.team === n && rnReady_(x)); return L[0]; }).filter(Boolean).map(x => ({ id: x.id, team: x.team, pid: x.id, name: x.name, sub: x.sub })); } // 팀당 1개 — 팀이 고른 후보(없거나 미완성이면 완성된 다른 하나)
   const P = rnProdsAll_(); const byK = {}; P.forEach(o => { byK[o.k] = o; });
   return rnApplyRows_().filter(x => x.slot === slot && byId[x.pid] && rnReady_(byId[x.pid])).sort((a, b) => tms_(a.at) - tms_(b.at)).map(x => ({ id: x.pid, who: x.who, pid: x.pid, name: byId[x.pid].name, sub: byId[x.pid].sub, team: byId[x.pid].team, k: x.k, ptitle: x.k && byK[x.k] ? byK[x.k].title : '', q: x.q, why: x.why }));
 }
@@ -1869,12 +1872,12 @@ function rnHomeData_() {
 /* ---------- 내 화면 · 매장 관리 ---------- */
 function rnMe_(token) {
   const w = rnWho_(token); const promos = rnPromoRows_(); const myIds = rnMyIds_(w); const myId = myIds[0];
-  const mineP = promos.find(x => x.id === myId), teamP = promos.find(x => x.id === 'T' + w.team);
+  const mineP = promos.find(x => x.id === myId), teamP = promos.find(x => x.id === 'T' + w.team), teamP2 = promos.find(x => x.id === 'T' + w.team + '-2');
   const P = rnProdsAll_().filter(o => o.own === w.key || o.store === w.team).map(o => ({ k: o.k, title: o.title, price: o.price, thumb: o.thumb, store: o.store, mine: o.own === w.key, url: o.url }));
   const S = rnState_(); const ph = {}; Object.keys(RN_SLOTS).forEach(s => { ph[s] = rnSlot_(S, s).phase; });
   const ap = rnApplyRows_().filter(x => x.who === w.key).map(x => ({ slot: x.slot, pid: x.pid, k: x.k, q: x.q, why: x.why }));
   const pack = x => x ? Object.assign(rnPromoCard_(x), { items: x.items, need: rnNeed_(x), upd: fmtT_(x.upd) }) : null;
-  return { ok: true, me: { key: w.key, team: w.team, store: RN_STORES[w.team], name: w.name }, promo: pack(mineP), promos: myIds.map(id => pack(promos.find(x => x.id === id))).filter(Boolean), team: pack(teamP), prods: P, apply: ap, phase: ph, themes: RN_THEMES, stores: RN_STORES };
+  return { ok: true, me: { key: w.key, team: w.team, store: RN_STORES[w.team], name: w.name }, promo: pack(mineP), promos: myIds.map(id => pack(promos.find(x => x.id === id))).filter(Boolean), team: pack(teamP), team2: pack(teamP2), mainPick: ((rnState_()['mainpick' + w.team] || {}).id) || ('T' + w.team), prods: P, apply: ap, phase: ph, themes: RN_THEMES, stores: RN_STORES };
 }
 function rnShopAdmin_(p) {
   const w = rnWho_(p.token); const P = rnProdsAll_(); const mine = P.filter(o => o.store === w.team);
