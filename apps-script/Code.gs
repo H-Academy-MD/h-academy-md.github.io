@@ -1692,10 +1692,7 @@ function rnPromoSave_(p) {
   const t2 = kind === 'team' && String(p.tid || '') === '2'; // 12/24 팀 기획전 2 — 상품은 H-마켓 전체에서
   if (kind === 'team' && !(w.team >= 1)) throw new Error('운영팀이 정해진 뒤에 만들 수 있어요');
   if (kind === 'team') { if (!t2 && items.some(k => byK[k].store !== w.team)) throw new Error('팀 기획전에는 우리 매장(' + RN_STORES[w.team] + ') 상품만 담아요'); }
-  else {
-    if (items.length && byK[items[0]].own !== w.key) throw new Error('개인 기획전 1번은 내 상품(대표 · 추가 상품)이어야 해요');
-    if (items.length >= 6 && items.filter(k => byK[k].store === w.team).length < 2) throw new Error('우리 매장(' + RN_STORES[w.team] + ') 상품을 2개 이상 담아 주세요');
-  }
+  // 12/24 개인 기획전 — 내 상품 · 우리 매장 상품이 없어도 됨(H-마켓 전체 상품 · 6~10개)
   const img = {}; const I = d.img || {}; ['main', 'cat', 'top', 'icon'].forEach(k => { const u = String(I[k] || ''); if (/^https:\/\/lh3\.googleusercontent\.com\/d\/[\w-]+$/.test(u)) img[k] = u; });
   let id = kind === 'team' ? 'T' + w.team + (t2 ? '-2' : '') : rnMyPid_(w, p.id);
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
@@ -1752,9 +1749,9 @@ function rnApply_(p) {
     const why = clip_(String(p.why || '').trim(), 60); if (why.length < 5) throw new Error('신청 이유를 한 줄(5자 이상) 써 주세요');
     let k = '', q = '';
     if (slot.indexOf('theme') === 0) {
-      k = String(p.k || ''); const P = rnProdsAll_().find(o => o.k === k); if (!P || P.own !== w.key) throw new Error('하단 테마에는 내 상품(대표 · 추가 상품)만 신청해요');
+      k = String(p.k || ''); const P = rnProdsAll_().find(o => o.k === k); if (!P) throw new Error('하단 테마에 걸 상품을 골라 주세요'); // 12/24 내 상품이 아니어도 됨
       if (X.items[0] !== k) {
-        if (!p.move) return { ok: false, needMove: true, error: '이 상품이 내 기획전 1번이 아니에요 — 1번으로 옮길까요?' };
+        if (!p.move) return { ok: false, needMove: true, error: '이 상품이 이 기획전 1번이 아니에요 — 1번으로 옮길까요?' };
         const items = [k].concat(X.items.filter(z => z !== k)).slice(0, 10); sh_('rpromo').getRange(X.i, 9).setValue(JSON.stringify(items)); sh_('rpromo').getRange(X.i, 11).setValue(now_());
       }
       mine.filter(x => x.slot.indexOf('theme') === 0).forEach(cancel); // 하단 테마는 기획전마다 주제 하나에만
