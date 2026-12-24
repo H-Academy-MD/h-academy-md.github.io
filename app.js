@@ -275,8 +275,9 @@ const rnWaitBox = (t, s, cls) => `<div class="rnwait ${cls || ''}"><b>📋 편�
 const rnTitle = (name, sub) => `<div class="rnov"><b>${esc(name)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}</div>`;
 function rnBar(cur, d) {
   const ord = rnOrder(d); const tab = (h, l, k) => `<a class="${cur === k ? 'on' : ''}" href="${h}">${esc(l)}</a>`;
-  return `<div class="rnhd"><a class="logo mk" href="#/"><b>H-</b>마켓</a><form class="rnsch" id="rnSch" role="search" autocomplete="off"><input id="rnQ" type="search" aria-label="상품 · 기획전 검색" placeholder="검색어를 입력해 주세요"><button type="submit" aria-label="검색">🔍</button><div class="rnsug" id="rnSug" hidden></div></form><a class="rnme" href="#/rn">교육생</a></div>
-  <nav class="rntabs" aria-label="H-마켓 메뉴">${tab('#/', '홈', 'home')}${tab('#/best', '베스트', 'best')}${ord.map(n => tab('#/shop/' + n, RNS[n], 's' + n)).join('')}${tab('#/promos', '기획전', 'promos')}</nav>`;
+  const hm = d && d.on ? '#/' : '#/h'; // 12/24 리뉴얼 홈을 켜기 전에는 홈 · 로고가 리뉴얼 미리 보기(#/h)로 — '#/'는 지금 홈(손님용)
+  return `<div class="rnhd"><a class="logo mk" href="${hm}"><b>H-</b>마켓</a><form class="rnsch" id="rnSch" role="search" autocomplete="off"><input id="rnQ" type="search" aria-label="상품 · 기획전 검색" placeholder="검색어를 입력해 주세요"><button type="submit" aria-label="검색">🔍</button><div class="rnsug" id="rnSug" hidden></div></form><a class="rnme" href="#/rn">교육생</a></div>
+  <nav class="rntabs" aria-label="H-마켓 메뉴">${tab(hm, '홈', 'home')}${tab('#/best', '베스트', 'best')}${ord.map(n => tab('#/shop/' + n, RNS[n], 's' + n)).join('')}${tab('#/promos', '기획전', 'promos')}</nav>`;
 }
 const rnRecent = { get: () => { try { return JSON.parse(localStorage.getItem('rnrecent') || '[]'); } catch (e) { return []; } }, add: q => { try { const L = rnRecent.get().filter(x => x !== q); L.unshift(q); localStorage.setItem('rnrecent', JSON.stringify(L.slice(0, 8))); } catch (e) {} } };
 function rnBindBar(d) {
