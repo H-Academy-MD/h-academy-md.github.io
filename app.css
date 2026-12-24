@@ -689,3 +689,8 @@ tr.adtop td{border-top:2px solid var(--line)}
 .rnrep{font-size:13px;white-space:nowrap;display:flex !important;align-items:center;gap:4px;margin:0 !important;flex:0 0 auto}.rnrep input{width:auto !important;margin:0}
 .rnsel li button.rnbxb{width:auto;padding:0 10px;font-size:13px}
 @media (max-width:720px){.rnbund{grid-template-columns:1fr}}
+/* 12/24 모바일 — 검색창이 화면 밖으로 밀리지 않게 · 4:1 배너 글자가 태그와 겹치지 않게(한 줄 말줄임 · 태그는 오른쪽 위) */
+.rnsch{min-width:0}
+.rnpb .rntag,.rnmain.r4 .rntag{left:auto;right:8px}
+.rnpb .rnov b,.rnpb .rnov span,.rnmain.r4 .rnov b,.rnmain.r4 .rnov span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+@media (max-width:480px){.rnhd .logo{font-size:17px}.rnme{font-size:12px}.rnsch input{padding:8px 10px}.rnsch button{padding:0 10px}.rnpb .rnov,.rnmain.r4 .rnov{padding:6px 10px}.rnpb .rnov b,.rnmain.r4 .rnov b{font-size:15px}.rnpb .rnov span,.rnmain.r4 .rnov span{font-size:12px}.rnpb .rntag,.rnmain.r4 .rntag{top:6px;font-size:10px;padding:1px 7px}}
