@@ -42,6 +42,8 @@ const SHEETS = {
   rapply: ['구좌신청', ['시각', '구좌', '신청자', '기획전 ID', '상품 키', '검색어', '이유', '취소 시각']],
   rvote: ['편성투표', ['시각', '구좌#회차', '투표자', '고른 것(JSON)']],
   rstate: ['편성상태', ['키', '값(JSON)', '바꾼 시각']],
+  rbundle: ['묶음상품', ['ID', '만든 시각', '운영팀', '만든 사람', '이름', '대표 상품 키', '상품(JSON)', '수정 시각']], // 12/28 묶음전시
+  rbv: ['묶음방문', ['시각', '묶음 ID', '고른 상품 키', '보는 사람']],
   rsearch: ['검색기록', ['시각', '검색어', '결과 수', '누가', '기기']],
   rmemo: ['점검메모', ['ID', '시각', '상품 키', '남긴 사람', '내용', '고침 시각', '고친 사람']],
   rbuy: ['바로구매', ['시각', '상품 키', '누가', '기기', '채널']],
@@ -1567,13 +1569,14 @@ const RN_DISP = ['2026-12-17', '2026-12-23']; // 첫 진열 순서 = 이 기간 
 function rnRoute_(p) {
   const a = p.action;
   if (a === 'rnHome') return Object.assign({ ok: true }, cjson_('rn:home', 20, rnHomeData_));
-  if (a === 'rnProds') return { ok: true, items: rnProdsPub_(), stores: RN_STORES };
+  if (a === 'rnProds') return { ok: true, items: rnProdsPub_(), stores: RN_STORES, bundles: rnBundlesPub_() };
   if (a === 'rnPromo') return rnPromoView_(p);
   if (a === 'rnPromos') { const S = rnState_(); const sord = {}; [1, 2, 3, 4, 5, 6, 7, 8].forEach(n => { sord[n] = (S['sord' + n] || {}).order || []; }); return { ok: true, items: rnPromosPub_(), order: rnTabOrder_(), sord: sord, vis: rnPromoVisitors_() }; }
   if (a === 'rnPv') { const who = viewerAny_(p.token, p.anon); const id = String(p.id || '').slice(0, 20); const src = String(p.src || '').replace(/[^a-z0-9]/g, '').slice(0, 10) || 'direct'; add_('rpv', [now_(), id, src, who, dk_(p.dk), ch_(p.ch)]); return { ok: true }; }
   if (a === 'rnImp') { const who = viewerAny_(p.token, p.anon); const ids = (Array.isArray(p.ids) ? p.ids : []).map(x => String(x).slice(0, 20)).filter(Boolean).slice(0, 80); if (ids.length) add_('rimp', [now_(), String(p.at || 'tab').slice(0, 10), who, ids.join(',')]); return { ok: true }; }
   if (a === 'rnSearch') { const who = viewerAny_(p.token, p.anon); const q = clip_(String(p.q || '').trim(), 30); if (q) add_('rsearch', [now_(), q, Math.max(0, Math.min(999, +p.n || 0)), who, dk_(p.dk)]); return { ok: true }; }
   if (a === 'rnBuy') return rnBuy_(p);
+  if (a === 'rnBv') { const who = viewerAny_(p.token, p.anon); add_('rbv', [now_(), String(p.id || '').slice(0, 20), String(p.k || '').slice(0, 80), who]); return { ok: true }; }
   // 교육생(나로 입장)
   if (a === 'rnMe') return rnMe_(p.token);
   if (a === 'rnPromoSave') return rnPromoSave_(p);
@@ -1584,6 +1587,8 @@ function rnRoute_(p) {
   if (a === 'rnMemoDone') return rnMemoDone_(p);
   if (a === 'rnShopAdmin') return rnShopAdmin_(p);
   if (a === 'rnShopOrder') return rnShopOrder_(p);
+  if (a === 'rnBundleSave') return rnBundleSave_(p);
+  if (a === 'rnBundleDel') return rnBundleDel_(p);
   if (a === 'rnReview') return rnReview_(p);
   // 강사
   if (a === 'rnAdmin') { need_(p.token, 'a'); return rnAdminData_(); }
@@ -1597,7 +1602,7 @@ function rnRoute_(p) {
   throw new Error('알 수 없는 요청');
 }
 function rnOn_() { return cfg_('RN_ON') === 'Y'; }
-function rnClear_() { try { CacheService.getScriptCache().removeAll(['rn:home', 'rn:prods', 'rn:promos', 'rn:tabord']); } catch (e) {} } // rn:flow · rn:pvis는 2분 캐시(기록이 쌓이는 숫자)
+function rnClear_() { try { CacheService.getScriptCache().removeAll(['rn:home', 'rn:prods', 'rn:promos', 'rn:tabord', 'rn:bund']); } catch (e) {} } // rn:flow · rn:pvis는 2분 캐시(기록이 쌓이는 숫자)
 function rnNorm_(q) { return String(q || '').toLowerCase().replace(/\s+/g, '').slice(0, 30); }
 function rnSetKV_(k, key, val, re) {
   if (!key || !re.test(val)) throw new Error('값이 맞지 않습니다');
@@ -1853,7 +1858,8 @@ function rnHomeData_() {
     else o.items = live.map(id => { const c = C[id] || {}; const pc = card(c.pid); if (!pc) return null; return { promo: pc, q: c.q || '', prod: c.k ? prod(byK[c.k]) : null }; }).filter(Boolean);
     slots[slot] = o;
   });
-  const top = (f, n) => P.filter(o => o.store >= 1 && o.store <= 8 && f(o) > 0).sort((a, b) => f(b) - f(a) || b.cart - a.cart).slice(0, n || 10).map(prod);
+  const PF = rnFoldB_(P); // 12/28 묶음 — 묶인 상품은 대표 상품 하나로(숫자는 묶음 합계)
+  const top = (f, n) => PF.filter(o => o.store >= 1 && o.store <= 8 && f(o) > 0).sort((a, b) => f(b) - f(a) || b.cart - a.cart).slice(0, n || 10).map(o => Object.assign(prod(o), o.bid ? { bid: o.bid, bn: o.bn } : {}));
   const auto = S.auto || {};
   const now = Date.now();
   const pop = rnPop_(now - 864e5, now), prev = rnPop_(now - 864e5 - 36e5, now - 36e5);
@@ -1877,8 +1883,39 @@ function rnShopAdmin_(p) {
   sh_('rsearch').getDataRange().getValues().slice(1).forEach(r => { if (+r[2] > 0 || tms_(r[0]) < since) return; const q = rnNorm_(r[1]); if (!q || blocked_(r[3])) return; const o = F[q] = F[q] || { q: String(r[1]).trim(), who: {}, last: '' }; o.who[String(r[3])] = 1; o.last = fmtT_(r[0]); });
   const fails = Object.keys(F).map(q => ({ q: F[q].q, n: Object.keys(F[q].who).length, last: F[q].last })).sort((a, b) => b.n - a.n).slice(0, 50);
   const S = rnState_(); const promos = rnPromoRows_().filter(x => x.team === w.team && rnReady_(x)).map(rnPromoCard_);
-  return { ok: true, team: w.team, store: RN_STORES[w.team], prods: mine.map(o => ({ k: o.k, title: o.title, price: o.price, thumb: o.thumb, url: o.url, cart: o.cart, like: o.like, buy: o.buy, disp: o.disp, pv: o.pv, tags: o.tags })), memos: memos, fails: fails, promos: promos, order: ((S['sord' + w.team] || {}).order || []), visitors: rnPromoVisitors_(), flow: rnFlow_() };
+  const B = rnBundleRows_(); const myB = B.filter(b => b.team === w.team); const bst = rnBundleStats_(myB.map(b => b.id));
+  return { ok: true, bundles: myB.map(b => ({ id: b.id, name: b.name, rep: b.rep, items: b.items, by: b.by, up: b.up, stat: bst[b.id] })), allB: B.map(b => ({ id: b.id, team: b.team, name: b.name, items: b.items })), team: w.team, store: RN_STORES[w.team], prods: mine.map(o => ({ k: o.k, title: o.title, price: o.price, thumb: o.thumb, url: o.url, cart: o.cart, like: o.like, buy: o.buy, disp: o.disp, pv: o.pv, tags: o.tags })), memos: memos, fails: fails, promos: promos, order: ((S['sord' + w.team] || {}).order || []), visitors: rnPromoVisitors_(), flow: rnFlow_() };
 }
+// ---------- 12/28 묶음전시 — 여러 상품을 묶음 하나로 · 목록엔 대표 상품만(외 N개) · 누르면 묶음 페이지에서 옵션처럼 고름 ----------
+// 운영팀이 만들고 고침(팀원 누구나 · 마지막 저장) · 다른 매장 상품도 넣을 수 있음 · 개수 제한 없음 · 한 상품은 묶음 하나에만
+function rnBundleRows_() { return sh_('rbundle').getDataRange().getValues().slice(1).map((r, i) => ({ i: i + 2, id: String(r[0]), at: fmtT_(r[1]), team: +r[2] || 0, by: String(r[3]), name: String(r[4] || ''), rep: String(r[5] || ''), items: (() => { try { const a = JSON.parse(r[6] || '[]'); return Array.isArray(a) ? a.map(String) : []; } catch (e) { return []; } })(), up: fmtT_(r[7]) })).filter(x => x.id && x.items.length >= 2); }
+function rnBundlesPub_() { return cjson_('rn:bund', 60, () => { const K = {}; rnProdsAll_().forEach(o => { K[o.k] = 1; }); return rnBundleRows_().map(b => { const items = b.items.filter(k => K[k]); return { id: b.id, team: b.team, name: b.name, rep: K[b.rep] ? b.rep : items[0], items: items }; }).filter(b => b.items.length >= 2); }); }
+function rnBundleSave_(p) {
+  const w = rnWho_(p.token); if (!(w.team >= 1)) throw new Error('운영팀이 정해진 뒤에 만들 수 있어요');
+  const name = clip_(String(p.name || '').trim(), 20); if (!name) throw new Error('묶음 이름을 적어 주세요');
+  const K = {}; rnProdsAll_().forEach(o => { K[o.k] = o; });
+  const items = (Array.isArray(p.items) ? p.items : []).map(String).filter((k, i, A) => K[k] && A.indexOf(k) === i).slice(0, 30);
+  if (items.length < 2) throw new Error('상품을 2개 이상 골라 주세요');
+  const rep = String(p.rep || ''); if (items.indexOf(rep) < 0) throw new Error('대표 상품을 골라 주세요(묶은 상품 중 하나)');
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const rows = rnBundleRows_(); let id = String(p.id || ''); const R = id ? rows.find(x => x.id === id) : null;
+    if (id && !R) throw new Error('없는 묶음이에요(지워졌을 수 있음) — 새로고침해 주세요');
+    if (R && R.team !== w.team) throw new Error('우리 팀 묶음만 고칠 수 있어요');
+    const clash = items.map(k => { const b = rows.find(x => x.id !== id && x.items.indexOf(k) >= 0); return b ? '"' + clip_(K[k].title, 20) + '" → ' + b.name + '(운영' + b.team + '팀)' : ''; }).filter(Boolean);
+    if (clash.length) throw new Error('이미 다른 묶음에 들어 있는 상품이 있어요: ' + clash.join(' / '));
+    const row = [id, now_(), w.team, w.key, name, rep, JSON.stringify(items), now_()];
+    if (R) { row[1] = sh_('rbundle').getRange(R.i, 2).getValue(); sh_('rbundle').getRange(R.i, 1, 1, 8).setValues([row]); }
+    else { id = 'B' + Utilities.getUuid().replace(/-/g, '').slice(0, 8); row[0] = id; add_('rbundle', row); }
+    rnClear_(); return { ok: true, id: id };
+  } finally { lock.releaseLock(); }
+}
+function rnBundleDel_(p) {
+  const w = rnWho_(p.token); const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try { const R = rnBundleRows_().find(x => x.id === String(p.id || '')); if (!R) return { ok: true }; if (R.team !== w.team) throw new Error('우리 팀 묶음만 지울 수 있어요'); sh_('rbundle').deleteRow(R.i); rnClear_(); return { ok: true }; } finally { lock.releaseLock(); }
+}
+function rnBundleStats_(ids) { const S = {}; ids.forEach(id => { S[id] = { v: {}, k: {} }; }); sh_('rbv').getDataRange().getValues().slice(1).forEach(r => { const o = S[String(r[1])]; if (!o || blocked_(r[3])) return; const who = String(r[3]); o.v[who] = 1; const k = String(r[2] || ''); if (k) { o.k[k] = o.k[k] || {}; o.k[k][who] = 1; } }); const out = {}; ids.forEach(id => { const o = S[id]; const pk = {}; Object.keys(o.k).forEach(k => { pk[k] = Object.keys(o.k[k]).length; }); out[id] = { visit: Object.keys(o.v).length, pick: pk }; }); return out; }
+function rnFoldB_(P) { const B = rnBundlesPub_(); if (!B.length) return P; const byK = {}; P.forEach(o => { byK[o.k] = o; }); const BM = {}; B.forEach(b => b.items.forEach(k => { BM[k] = b; })); const out = []; const done = {}; P.forEach(o => { const b = BM[o.k]; if (!b) { out.push(o); return; } if (done[b.id]) return; done[b.id] = 1; const r = byK[b.rep] || o; const x = Object.assign({}, r, { bid: b.id, bn: b.items.length, cart: 0, like: 0, buy: 0 }); b.items.forEach(k => { const m = byK[k]; if (m) { x.cart += m.cart || 0; x.like += m.like || 0; x.buy += m.buy || 0; } }); out.push(x); }); return out; }
 function rnShopOrder_(p) { const w = rnWho_(p.token); const ids = rnPromoRows_().filter(x => x.team === w.team).map(x => x.id); const order = (Array.isArray(p.order) ? p.order : []).map(String).filter((x, i, A) => ids.indexOf(x) >= 0 && A.indexOf(x) === i); rnPut_('sord' + w.team, { order: order, by: w.key, at: now_() }); rnClear_(); return { ok: true }; }
 function rnMemoRows_() { return sh_('rmemo').getDataRange().getValues().slice(1).map((r, i) => ({ i: i + 2, id: String(r[0]), at: fmtT_(r[1]), k: String(r[2]), who: String(r[3]), text: String(r[4]), done: String(r[5] || '') !== '', doneBy: String(r[6] || '') })); }
 function rnMemo_(p) {

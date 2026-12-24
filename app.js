@@ -254,7 +254,9 @@ function logVisit(team, site) { const k = 'v_' + team + site; if (ss.get(k)) ret
 const RN = { d: null, t: 0, prods: null, pt: 0, promos: null, mt: 0, recI: 0, recT: null };
 const rnWait = (ms, p) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('시간 초과')), ms))]);
 async function rnData(fresh) { if (!fresh && RN.d && Date.now() - RN.t < 20000) return RN.d; const r = await api('rnHome'); RN.d = r; RN.t = Date.now(); return r; }
-async function rnProdsGet(fresh) { if (!fresh && RN.prods && Date.now() - RN.pt < 60000) return RN.prods; const r = await api('rnProds'); RN.prods = r.items || []; RN.pt = Date.now(); return RN.prods; }
+async function rnProdsGet(fresh) { if (!fresh && RN.prods && Date.now() - RN.pt < 60000) return RN.prods; const r = await api('rnProds'); RN.prods = r.items || []; RN.bund = r.bundles || []; RN.bm = {}; RN.bund.forEach(b => b.items.forEach(k => { RN.bm[k] = b; })); RN.pt = Date.now(); return RN.prods; }
+// 12/28 묶음전시 — 묶인 상품은 목록에서 대표 상품 하나로(숫자는 묶음 합계 · 검색 점수는 가장 높은 것) · 누르면 묶음 페이지
+function rnFold(L, P) { const bm = RN.bm || {}; if (!Object.keys(bm).length) return L; const byK = {}; (P || RN.prods || []).forEach(o => { byK[o.k] = o; }); const out = [], seen = {}; L.forEach(o => { const b = bm[o.k]; if (!b) { out.push(o); return; } if (seen[b.id]) { if (o.rel != null && o.rel > (seen[b.id].rel || 0)) seen[b.id].rel = o.rel; return; } const r = byK[b.rep] || o; const x = Object.assign({}, r, { bid: b.id, bn: b.items.length, cart: 0, like: 0, buy: 0, disp: 0 }, o.rel != null ? { rel: o.rel } : {}); b.items.forEach(k => { const m = byK[k]; if (m) { x.cart += m.cart || 0; x.like += m.like || 0; x.buy += m.buy || 0; x.disp = Math.max(x.disp, m.disp || 0); } }); seen[b.id] = x; out.push(x); }); return out; }
 async function rnPromosGet(fresh) { if (!fresh && RN.promos && Date.now() - RN.mt < 30000) return RN.promos; const r = await api('rnPromos'); RN.promos = r; RN.mt = Date.now(); return r; }
 const RNS = ['', '스킨케어', '메이크업·향', '식품', '침구·욕실·주방', '리빙·문화', '패션 잡화·액세서리', '패션 의류', '디지털·가전'];
 const rnOrder = d => { const t = ((d && d.slots && d.slots.tab) || {}).items || []; const a = t.length ? t.filter(n => n >= 1 && n <= 8) : [1, 2, 3, 4, 5, 6, 7, 8]; [1, 2, 3, 4, 5, 6, 7, 8].forEach(n => { if (a.indexOf(n) < 0) a.push(n); }); return a; };
@@ -265,7 +267,7 @@ const rnToday = () => new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10)
 const rnEv = o => { const e = o && o.ev; if (!e || !e.n) return null; const d = rnToday(); return (!e.f || d >= e.f) && (!e.t || d <= e.t) ? e : null; };
 const rnOffTxt = o => { if (!(o.list > o.price)) return ''; const r = Math.round((1 - o.price / o.list) * 100); return r >= 1 ? r + '%' : (o.list - o.price).toLocaleString('ko-KR') + '원↓'; };
 const rnMd = x => x ? +x.slice(5, 7) + '/' + +x.slice(8, 10) : '';
-const rnPcard = (o, href, extra) => { const ev = rnEv(o), off = rnOffTxt(o); return `<a class="rnpc" href="${esc(href || o.url)}">${off ? `<span class="rnemb">${esc(off)}</span>` : ''}${rnImg(o.thumb, o.title, 'rnpi')}<div class="rnpt">${esc(o.title)}</div><div class="rnpp num">${rnPrice(o)}</div>${ev ? `<div class="rnsc">${esc(ev.n)}${ev.t ? ' ~' + rnMd(ev.t) : ''}</div>` : ''}${extra || ''}</a>`; };
+const rnPcard = (o, href, extra) => { const ev = rnEv(o), off = rnOffTxt(o); const b = o.bid ? { id: o.bid, n: o.bn } : null; if (b && (!href || href === o.url)) href = '#/b/' + b.id; return `<a class="rnpc" href="${esc(href || o.url)}">${off ? `<span class="rnemb">${esc(off)}</span>` : ''}${rnImg(o.thumb, o.title, 'rnpi')}<div class="rnpt">${esc(o.title)}</div><div class="rnpp num">${rnPrice(o)}</div>${ev ? `<div class="rnsc">${esc(ev.n)}${ev.t ? ' ~' + rnMd(ev.t) : ''}</div>` : ''}${b ? `<div class="rnbx">묶음 · 외 ${b.n - 1}개</div>` : ''}${extra || ''}</a>`; };
 // 숏컷필터 줄 — 지금 진행 중인 행사명 + 할인 상품 · 누르면 그것만
 function rnShortcuts(L, cur, attr) { const M = {}; L.forEach(o => { const e = rnEv(o); if (e) M[e.n] = (M[e.n] || 0) + 1; }); const dn = L.filter(o => o.list > o.price).length; const ks = Object.keys(M); if (!ks.length && !dn) return ''; return `<div class="rnchips rnscs">${ks.map(n => `<button class="${cur === 'e:' + n ? 'on' : ''}" ${attr}="e:${esc(n)}">${esc(n)} <small>${M[n]}</small></button>`).join('')}${dn ? `<button class="${cur === 'd' ? 'on' : ''}" ${attr}="d">할인 상품 <small>${dn}</small></button>` : ''}${cur ? `<button ${attr}="">✕ 풀기</button>` : ''}</div>`; }
 const rnScF = cur => !cur ? () => true : cur === 'd' ? o => o.list > o.price : o => { const e = rnEv(o); return !!e && 'e:' + e.n === cur; };
@@ -339,7 +341,7 @@ async function rnShop(n) {
   n = +n; if (!(n >= 1 && n <= 8)) return go('#/'); loading();
   try {
     const [d, P, M] = await Promise.all([rnData(), rnProdsGet(), rnPromosGet()]);
-    const mode = ss.get('rnsort') || 'disp'; const scur = ss.get('rnsc' + n) || ''; const L0 = P.filter(o => o.store === n); const L = L0.filter(rnScF(scur)).sort(rnSortF(mode));
+    const mode = ss.get('rnsort') || 'disp'; const scur = ss.get('rnsc' + n) || ''; const L0 = rnFold(P, P).filter(o => o.store === n); const L = L0.filter(rnScF(scur)).sort(rnSortF(mode));
     const mine = (M.items || []).filter(p => p.team === n); const ord = ((M.sord || {})[n] || []); const team = mine.filter(p => p.kind === 'team'), me = mine.filter(p => p.kind !== 'team');
     const sorted = ord.length ? ord.map(id => mine.find(p => p.id === id)).filter(Boolean).concat(mine.filter(p => ord.indexOf(p.id) < 0)) : team.concat(me);
     view.innerHTML = rnBar('s' + n, d) + `<div class="rnshead"><h1>${esc(RNS[n])}</h1><span class="meta">운영${n}팀이 운영하는 매장 · 상품 ${L.length}개</span></div>`
@@ -354,7 +356,7 @@ async function rnBest() {
   try {
     const [d, P, M] = await Promise.all([rnData(), rnProdsGet(), rnPromosGet()]); const V = M.vis || {};
     const top = (M.items || []).slice().sort((a, b) => (V[b.id] || 0) - (V[a.id] || 0)).filter(p => V[p.id]).slice(0, 5);
-    const best = P.filter(o => o.store >= 1 && rnPop(o) > 0).sort((a, b) => rnPop(b) - rnPop(a)).slice(0, 20);
+    const best = rnFold(P, P).filter(o => o.store >= 1 && rnPop(o) > 0).sort((a, b) => rnPop(b) - rnPop(a)).slice(0, 20);
     view.innerHTML = rnBar('best', d) + `<div class="rnshead"><h1>베스트</h1><span class="meta">기획전 성과 TOP 5 · 베스트 상품</span></div>`
       + (top.length ? `<div class="rnplist">${top.map((p, i) => `<a class="rnpb" href="#/promo/${esc(p.id)}/best">${rnImg(p.img.cat, p.name, '')}${rnTitle((i + 1) + '위 · ' + p.name, '방문 ' + (V[p.id] || 0) + '명')}</a>`).join('')}</div>` : rnWaitBox('기획전 성과 TOP 5', '기획전 페이지에 들어온 서로 다른 사람 수로 자동'))
       + `<section class="rnsec"><h2>베스트 상품</h2><div class="rngrid">${best.map((o, i) => rnPcard(o, o.url, `<div class="rnps"><b>${i + 1}</b> · 구매 ${o.buy} · 담기 ${o.cart} · ♥ ${o.like}</div>`)).join('')}</div></section><p class="cap">※ 베스트 = 구매 + 장바구니 + 찜 · 반복 접속은 자동 제외</p>` + rnFoot();
@@ -390,7 +392,7 @@ async function rnSearchView(q) {
   try {
     const [d, P, M] = await Promise.all([rnData(), rnProdsGet(), rnPromosGet()]); const toks = q.toLowerCase().split(/\s+/).filter(Boolean);
     const mode = ss.get('rnqsort') || 'rel'; const flt = +(ss.get('rnqst') || 0);
-    let L = P.map(o => Object.assign({}, o, { rel: rnScore(o, toks) })).filter(o => o.rel > 0); // 검색은 등록된 상품 전부(매장 미배정도) — 전시(매장 · 기획전 · 구좌)와 따로
+    let L = rnFold(P.map(o => Object.assign({}, o, { rel: rnScore(o, toks) })).filter(o => o.rel > 0), P); // 검색은 등록된 상품 전부(매장 미배정도) — 전시(매장 · 기획전 · 구좌)와 따로
     const byK = {}; P.forEach(o => { byK[o.k] = o; }); const V = M.vis || {};
     const pm = (M.items || []).map(p => { let s = 0; const nm = (p.name + ' ' + p.sub).toLowerCase(); toks.forEach(k => { if (nm.includes(k)) s += 3; (p.items || []).forEach(x => { if (byK[x] && String(byK[x].title).toLowerCase().includes(k)) s += 1; }); }); return [p, s]; }).filter(x => x[1] > 0).sort((a, b) => (V[b[0].id] || 0) - (V[a[0].id] || 0)).slice(0, 5).map(x => x[0]);
     const rec = ((((d || {}).slots || {}).rec || {}).items || []).find(x => x.q.replace(/\s/g, '').toLowerCase() === q.replace(/\s/g, '').toLowerCase());
@@ -546,12 +548,60 @@ async function rnShopMgr() {
       <div class="card"><h2 class="rnh2" style="margin-top:0">🔧 점검 메모 <small class="meta">반 친구가 남긴 것 · 고치면 '고침' 표시</small></h2>${r.memos.length ? r.memos.map(m => `<div class="rnmrow ${m.done ? 'done' : ''}"><span><b>${esc((RN.prods || []).find(o => o.k === m.k) ? RN.prods.find(o => o.k === m.k).title : m.k)}</b><br>${esc(m.text)} <small class="meta">${esc(m.at)}</small></span><button class="btn btn-line" data-md="${esc(m.id)}|${m.done ? 0 : 1}" style="width:auto">${m.done ? '되돌리기' : '고침'}</button></div>`).join('') : '<p class="meta">아직 없어요</p>'}</div>
       <div class="card"><h2 class="rnh2" style="margin-top:0">❌ 실패 검색어 <small class="meta">최근 7일 · 결과가 0개였던 검색어 · 찾은 사람 수 — 12/28 입점 확대 근거</small></h2>${r.fails.length ? `<div class="rnchips">${r.fails.map(f => `<span class="rnfail">${esc(f.q)} <b>${f.n}</b></span>`).join('')}</div>` : '<p class="meta">아직 없어요</p>'}</div>
       <div class="card"><h2 class="rnh2" style="margin-top:0">🪧 매장 배너 순서 <small class="meta">우리 매장 화면 맨 위 기획전 순서</small></h2>${ord.length ? `<ol class="rnsel">${ord.map((id, i) => `<li>${rnImg((by[id].img || {}).cat, '', 'rnth wide')}<span>${esc(by[id].name)} <small class="meta">${by[id].kind === 'team' ? '팀 기획전' : '개인'} · 방문 ${V[id] || 0}명</small></span><button data-om="${i}|-1">▲</button><button data-om="${i}|1">▼</button></li>`).join('')}</ol><div class="bar"><span></span><button class="btn btn-store" id="rnOs" style="width:auto">순서 저장</button></div>` : '<p class="meta">완성된 기획전이 없어요</p>'}</div>
+      ${r.bundles ? `<div class="card"><h2 class="rnh2" style="margin-top:0">🧺 묶음 상품 ${r.bundles.length}개 <small class="meta">여러 상품을 대표 상품 하나로 보여 주기 · 다른 매장 상품도 · 개수 제한 없음</small></h2>${r.bundles.length ? `<div class="tblw"><table class="rntbl"><tr><th>묶음</th><th>대표 상품</th><th>상품 수</th><th>방문</th><th>많이 고른 상품</th><th></th></tr>${r.bundles.map(b => { const t = (RN.prods || []).find(o => o.k === b.rep); const pk = (b.stat || {}).pick || {}; const top = Object.keys(pk).sort((x, y) => pk[y] - pk[x])[0]; const tp = top ? (RN.prods || []).find(o => o.k === top) : null; return `<tr><td><a href="#/b/${esc(b.id)}">${esc(b.name)}</a></td><td>${esc(t ? t.title : '')}</td><td class="num">${b.items.length}</td><td class="num">${(b.stat || {}).visit || 0}</td><td>${tp ? esc(tp.title) + ' (' + pk[top] + '명)' : '-'}</td><td><a class="btn btn-line" href="#/rn/bundle/${esc(b.id)}">고치기</a></td></tr>`; }).join('')}</table></div>` : '<p class="meta">아직 없어요</p>'}<p><a class="btn btn-store" href="#/rn/bundle/new">＋ 묶음 만들기</a></p><p class="cap">※ 방문 = 묶음 페이지에 들어온 서로 다른 사람 · 많이 고른 상품 = 옵션에서 눌러 본 사람 수 · 반복 접속 제외</p></div>` : ''}
       <div class="card"><h2 class="rnh2" style="margin-top:0">🛍️ 우리 매장 상품 ${r.prods.length}개</h2><div class="tblw"><table class="rntbl"><tr><th>상품</th><th>진열 점수</th><th>구매</th><th>담기</th><th>찜</th><th>검색 태그</th></tr>${r.prods.sort((a, b) => b.disp - a.disp).map(o => `<tr><td><a href="${esc(o.url)}">${esc(o.title)}</a></td><td class="num">${o.disp}</td><td class="num">${o.buy}</td><td class="num">${o.cart}</td><td class="num">${o.like}</td><td><small>${esc(o.tags || '—')}</small></td></tr>`).join('')}</table></div><p class="cap">※ 진열 점수 = 12/17~23 방문 + 장바구니 + 찜 → 매장 첫 진열 순서</p></div>
       <p class="cap" style="text-align:center"><a href="#/rn">← 운영MD 화면</a></p>`;
       $$('[data-md]').forEach(b => b.onclick = async () => { const [id, on] = b.dataset.md.split('|'); b.disabled = true; try { await api('rnMemoDone', { token: auth.p, id, on: on === '1' }); const m = r.memos.find(x => x.id === id); m.done = on === '1'; draw(); } catch (err) { toast(err.message); b.disabled = false; } });
       $$('[data-om]').forEach(b => b.onclick = () => { const [i, d] = b.dataset.om.split('|').map(Number); const j = i + d; if (j < 0 || j >= ord.length) return; const t = ord[i]; ord[i] = ord[j]; ord[j] = t; draw(); });
       if ($('#rnOs')) $('#rnOs').onclick = async () => { try { await api('rnShopOrder', { token: auth.p, order: ord }); RN.promos = null; toast('순서를 저장했어요'); } catch (err) { toast(err.message); } }; };
     await rnProdsGet().catch(() => {}); draw();
+  } catch (e) { view.innerHTML = rnBarMe() + errBox(e); }
+}
+/* 12/28 묶음 페이지 — 대표 상품 + 옵션처럼 고르는 묶인 상품 */
+async function rnBundleView(id, k) {
+  loading();
+  try {
+    const [d, P] = await Promise.all([rnData().catch(() => null), rnProdsGet()]); const b = (RN.bund || []).find(x => x.id === id);
+    if (!b) { view.innerHTML = rnBar('', d) + '<div class="rnzero"><b>묶음을 찾을 수 없어요</b><p>운영팀이 묶음을 풀었을 수 있어요</p></div>' + rnFoot(); if (d) rnBindBar(d); return; }
+    const byK = {}; P.forEach(o => { byK[o.k] = o; }); const L = [b.rep].concat(b.items.filter(x => x !== b.rep)).map(x => byK[x]).filter(Boolean);
+    let sel = L.find(o => o.k === k) || L[0];
+    const draw = () => { const o = sel, ev = rnEv(o);
+      view.innerHTML = rnBar('', d) + `<div class="rnbund"><div class="rnbpic">${rnImg(o.thumb, o.title, '')}</div><div class="rnbinfo"><div class="meta">묶음 상품 · ${esc(b.name)} · 운영${b.team}팀</div><h1>${esc(o.title)}</h1><div class="meta">${[o.brand, RNS[o.store]].filter(Boolean).map(esc).join(' · ')}</div><div class="rnpp num">${rnPrice(o)}</div>${ev ? `<div class="rnsc">${esc(ev.n)}${ev.t ? ' ~' + rnMd(ev.t) : ''}</div>` : ''}
+        <div class="rnbopt"><b>옵션 선택</b> <small class="meta">${L.length}개 중 고르기</small></div><div class="rnbchips">${L.map((x, i) => `<button class="${x.k === o.k ? 'on' : ''}" data-bk="${esc(x.k)}">${rnImg(x.thumb, '', '')}<span>${esc(x.title)}${i === 0 ? ' <em>대표</em>' : ''}<br><b class="num">${won(x.price)}</b></span></button>`).join('')}</div>
+        <a class="btn btn-store rnbgo" href="${esc(o.url)}">이 상품 자세히 보기 · 장바구니 →</a><p class="cap">♥ ${o.like || 0} · 담기 ${o.cart || 0}${o.buy ? ' · 구매 ' + o.buy : ''}</p></div></div>` + rnFoot();
+      if (d) rnBindBar(d);
+      $$('[data-bk]').forEach(x => x.onclick = () => { sel = byK[x.dataset.bk] || sel; try { history.replaceState(null, '', '#/b/' + id + '/' + encodeURIComponent(sel.k)); } catch (e) {} const kk = 'rbv_' + id + '_' + sel.k; if (!ss.get(kk)) { ss.set(kk, 1); api('rnBv', { ...feedArgs(), id, k: sel.k }).catch(() => {}); } draw(); window.scrollTo(0, 0); }); };
+    draw();
+    const kv = 'rbv_' + id; if (!ss.get(kv)) { ss.set(kv, 1); api('rnBv', { ...feedArgs(), id, k: '' }).catch(() => {}); }
+  } catch (e) { view.innerHTML = errBox(e) + rnFoot(); }
+}
+/* 12/28 묶음 만들기 · 고치기(운영팀 누구나 · 다른 매장 상품도 · 개수 제한 없음 · 한 상품은 묶음 하나에만) */
+async function rnBundleEdit(id) {
+  if (!auth.p) return loginPage('#/rn'); loading();
+  try {
+    const [r, P] = await Promise.all([api('rnShopAdmin', { token: auth.p }), rnProdsGet(true)]); const byK = {}; P.forEach(o => { byK[o.k] = o; });
+    const cur = id !== 'new' ? r.bundles.find(b => b.id === id) : null; if (id !== 'new' && !cur) { view.innerHTML = rnBarMe() + '<div class="hint">우리 팀 묶음이 아니거나 지워진 묶음이에요</div><p class="cap"><a href="#/rn/shop">← 매장 관리</a></p>'; return; }
+    const other = {}; (r.allB || []).forEach(b => { if (!cur || b.id !== cur.id) b.items.forEach(k => { other[k] = b; }); });
+    const st = { name: cur ? cur.name : '', items: cur ? cur.items.filter(k => byK[k]) : [], rep: cur ? cur.rep : '', q: '' };
+    const draw = () => {
+      const q = st.q.trim().toLowerCase(); const pool = P.filter(o => !q || (o.title + ' ' + o.brand + ' ' + (o.tags || '')).toLowerCase().includes(q)).sort((a, b) => (b.store === r.team) - (a.store === r.team) || (a.store - b.store)).slice(0, 40);
+      if (st.items.indexOf(st.rep) < 0) st.rep = st.items[0] || '';
+      view.innerHTML = rnBarMe() + `<div class="lhead"><div><h1 style="font-size:22px">${cur ? '묶음 고치기' : '묶음 만들기'} — ${esc(r.store)} (운영${r.team}팀)</h1><div class="meta">목록엔 대표 상품 하나만 · 누르면 묶음 페이지에서 옵션처럼 고름 · 다른 매장 상품도 넣을 수 있음 · 한 상품은 묶음 하나에만</div></div></div>
+        <div class="card rnform"><div class="f"><label>묶음 이름 <small class="meta">20자까지 · 예: 겨울 보습 바디케어</small></label><input id="bnN" maxlength="20" value="${esc(st.name)}"></div>
+        <div class="f"><label>묶은 상품 ${st.items.length}개 <small class="meta">2개 이상 · ● = 대표 상품(목록에 보이는 상품)</small></label>${st.items.length ? `<ol class="rnsel">${st.items.map(k => { const o = byK[k]; return `<li>${rnImg(o.thumb, '', 'rnth')}<span>${esc(o.title)} <small class="meta">${esc(RNS[o.store] || '매장 미배정')} · ${won(o.price)}</small></span><label class="rnrep"><input type="radio" name="bnRep" value="${esc(k)}" ${k === st.rep ? 'checked' : ''}><span>대표</span></label><button class="rnbxb" data-bx="${esc(k)}">빼기</button></li>`; }).join('')}</ol>` : '<p class="meta">아래에서 상품을 골라 담으세요</p>'}</div>
+        <div class="f"><label>상품 찾기 <small class="meta">H-마켓 전체 상품 · 우리 매장 먼저</small></label><input id="bnQ" placeholder="상품명 · 브랜드 · 태그" value="${esc(st.q)}"></div>
+        <div class="rnpick">${pool.map(o => { const on = st.items.indexOf(o.k) >= 0, ob = other[o.k]; return `<button class="${on ? 'on' : ''}" data-ba="${esc(o.k)}" ${ob ? 'disabled' : ''}>${rnImg(o.thumb, '', 'rnth')}<span>${esc(o.title)}<br><small class="meta">${esc(RNS[o.store] || '매장 미배정')} · ${won(o.price)}${ob ? ' · 다른 묶음(' + esc(ob.name) + ')' : ''}</small></span><b>${on ? '✓' : '＋'}</b></button>`; }).join('')}</div>
+        <div class="row" style="gap:8px;margin-top:12px"><button class="btn btn-store" id="bnSave">저장</button>${cur ? '<button class="btn btn-line" id="bnDel">묶음 풀기(지우기)</button>' : ''}${cur ? `<a class="btn btn-line" href="#/b/${esc(cur.id)}">묶음 페이지 보기</a>` : ''}</div></div>
+        <p class="cap" style="text-align:center"><a href="#/rn/shop">← 매장 관리</a></p>`;
+      $('#bnN').oninput = e => { st.name = e.target.value; };
+      $('#bnQ').oninput = e => { st.q = e.target.value; clearTimeout(st.t); st.t = setTimeout(() => { const p0 = e.target.selectionStart; draw(); const el = $('#bnQ'); el.focus(); try { el.setSelectionRange(p0, p0); } catch (x) {} }, 250); };
+      $$('[name="bnRep"]').forEach(x => x.onchange = () => { st.rep = x.value; });
+      $$('[data-bx]').forEach(x => x.onclick = () => { st.items = st.items.filter(k => k !== x.dataset.bx); draw(); });
+      $$('[data-ba]').forEach(x => x.onclick = () => { const k = x.dataset.ba; st.items = st.items.indexOf(k) >= 0 ? st.items.filter(y => y !== k) : st.items.concat(k); draw(); });
+      $('#bnSave').onclick = async () => { const bt = $('#bnSave'); bt.disabled = true; try { const q2 = await api('rnBundleSave', { token: auth.p, id: cur ? cur.id : '', name: st.name, items: st.items, rep: st.rep }); RN.prods = null; toast('저장했어요'); go('#/rn/bundle/' + q2.id); } catch (err) { toast(err.message); bt.disabled = false; } };
+      if ($('#bnDel')) $('#bnDel').onclick = async () => { if (!confirm('이 묶음을 풀까요? 상품은 그대로 남고, 목록에 다시 따로 보여요.')) return; try { await api('rnBundleDel', { token: auth.p, id: cur.id }); RN.prods = null; toast('묶음을 풀었어요'); go('#/rn/shop'); } catch (err) { toast(err.message); } };
+    };
+    draw();
   } catch (e) { view.innerHTML = rnBarMe() + errBox(e); }
 }
 /* 강사 — 리뉴얼 관리 · 무대(스크린) */
@@ -2324,9 +2374,10 @@ function route() {
   if (h[0] === 'best') return rnBest();
   if (h[0] === 'promos') return rnPromosView();
   if (h[0] === 'promo' && h[1]) return rnPromoPage(h[1], h[2]);
+  if (h[0] === 'b' && h[1]) return rnBundleView(h[1], h[2] ? decodeURIComponent(h[2]) : '');
   if (h[0] === 'search') return rnSearchView(decodeURIComponent(h[1] || ''));
   if (h[0] === 'stage') return vStage();
-  if (h[0] === 'rn') return h[1] === 'edit' ? rnEdit(h[2] === 'team' ? 'team' : 'me', h[3] || '') : h[1] === 'apply' ? rnApplyView(h[2] || '') : h[1] === 'vote' ? rnVoteView(h[2] && RN_SL[h[2]] ? h[2] : '') : h[1] === 'shop' ? rnShopMgr() : rnMy();
+  if (h[0] === 'rn') return h[1] === 'edit' ? rnEdit(h[2] === 'team' ? 'team' : 'me', h[3] || '') : h[1] === 'apply' ? rnApplyView(h[2] || '') : h[1] === 'vote' ? rnVoteView(h[2] && RN_SL[h[2]] ? h[2] : '') : h[1] === 'shop' ? rnShopMgr() : h[1] === 'bundle' ? rnBundleEdit(h[2] || 'new') : rnMy();
   if (h[0] === 'store' || h[0] === 'fund') return h[1] ? vItem(h[0], h[1]) : vList(h[0]);
   if (h[0] === 'manage') return h[1] ? vStudio(h[1] === 'store' ? 'store' : 'fund', h[1] === 'store' && /^[ab]$/.test(h[2] || '') ? h[2] : '') : vManage();
   if (h[0] === 'admin') return h[1] === 'rn' ? vAdminRn() : h[1] === 'pres' ? vPresAdmin() : vAdmin(h[1] === 'stats' || h[1] === 'ads' ? h[1] : 'review');
