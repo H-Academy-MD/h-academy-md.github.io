@@ -1593,6 +1593,7 @@ function rnRoute_(p) {
   if (a === 'rnReview') return rnReview_(p);
   // 강사
   if (a === 'rnAdmin') { need_(p.token, 'a'); return rnAdminData_(); }
+  if (a === 'rnExport') { need_(p.token, 'a'); return rnExport_(p); }
   if (a === 'rnSetTeam') { need_(p.token, 'a'); return rnSetKV_('rteam', String(p.key || ''), String(p.team || ''), /^[1-8]?$/); }
   if (a === 'rnSetShop') { need_(p.token, 'a'); return rnSetKV_('rshop', String(p.k || ''), String(p.store || ''), /^[0-8]?$/); }
   if (a === 'rnOn') { need_(p.token, 'a'); setCfg_('RN_ON', p.on === 'Y' ? 'Y' : ''); rnClear_(); add_('log', [now_(), p.on === 'Y' ? '리뉴얼 홈 켜기' : '리뉴얼 홈 끄기', '', '']); return { ok: true, on: p.on === 'Y' }; }
@@ -1919,6 +1920,45 @@ function rnBundleDel_(p) {
 }
 function rnBundleStats_(ids) { const S = {}; ids.forEach(id => { S[id] = { v: {}, k: {} }; }); sh_('rbv').getDataRange().getValues().slice(1).forEach(r => { const o = S[String(r[1])]; if (!o || blocked_(r[3])) return; const who = String(r[3]); o.v[who] = 1; const k = String(r[2] || ''); if (k) { o.k[k] = o.k[k] || {}; o.k[k][who] = 1; } }); const out = {}; ids.forEach(id => { const o = S[id]; const pk = {}; Object.keys(o.k).forEach(k => { pk[k] = Object.keys(o.k[k]).length; }); out[id] = { visit: Object.keys(o.v).length, pick: pk }; }); return out; }
 function rnFoldB_(P) { const B = rnBundlesPub_(); if (!B.length) return P; const byK = {}; P.forEach(o => { byK[o.k] = o; }); const BM = {}; B.forEach(b => b.items.forEach(k => { BM[k] = b; })); const out = []; const done = {}; P.forEach(o => { const b = BM[o.k]; if (!b) { out.push(o); return; } if (done[b.id]) return; done[b.id] = 1; const r = byK[b.rep] || o; const x = Object.assign({}, r, { bid: b.id, bn: b.items.length, cart: 0, like: 0, buy: 0 }); b.items.forEach(k => { const m = byK[k]; if (m) { x.cart += m.cart || 0; x.like += m.like || 0; x.buy += m.buy || 0; } }); out.push(x); }); return out; }
+// ---------- 12/30 · 12/31 엑셀 수업용 — H-마켓 실적 내려받기(강사) · 기간(from~to) 기록만 · 반복 접속 제외 · 방문자는 번호로 ----------
+function rnExport_(p) {
+  const ok = d => /^\d{4}-\d\d-\d\d$/.test(String(d || ''));
+  const from = ok(p.from) ? String(p.from) : '2026-12-28', to = ok(p.to) ? String(p.to) : '9999-12-31';
+  const inR = v => { const d = day_(v); return d >= from && d <= to; };
+  const SRC = { main: '메인 배너', quick: '퀵메뉴', band: '띠배너', t1: '하단 테마1', t2: '하단 테마2', t3: '하단 테마3', rec: '추천 검색어', search: '검색', shop: '매장', tab: '기획전 탭', best: '베스트', direct: '직접(링크)' };
+  const DEV = {}; let dn = 0; const vid = w => { if (!DEV[w]) DEV[w] = '방문자' + ('000' + (++dn)).slice(-3); return DEV[w]; };
+  const promos = rnPromoRows_(); const byId = {}; promos.forEach(x => { byId[x.id] = x; });
+  const owner = x => x.kind === 'team' ? '운영' + x.team + '팀' : String(x.own).split('|')[1] || '';
+  // 기획전 방문 기록(원자료) — 같은 사람 · 같은 기획전 · 같은 구좌는 한 번만
+  const visits = [], seen = {};
+  sh_('rpv').getDataRange().getValues().slice(1).forEach(r => { if (!inR(r[0])) return; const id = String(r[1]), w = String(r[3]), sc = String(r[2] || 'direct'); if (!w || blocked_(w)) return; const k = id + '#' + sc + '#' + w; if (seen[k]) return; seen[k] = 1; const x = byId[id]; if (!x) return; const t = String(r[0] instanceof Date ? Utilities.formatDate(r[0], 'Asia/Seoul', 'yyyy-MM-dd HH:mm') : r[0]).slice(0, 16); visits.push([t.slice(0, 10), +t.slice(11, 13) || 0, x.name, x.kind === 'team' ? '팀' : '개인', '운영' + x.team + '팀', RN_STORES[x.team] || '', SRC[sc] || sc, vid(w)]); });
+  // 기획전 요약
+  const pv = {}, ps = {}; visits.forEach(v => { const k = v[2] + '#' + v[4]; (pv[k] = pv[k] || {})[v[7]] = 1; (ps[k + '#' + v[6]] = ps[k + '#' + v[6]] || {})[v[7]] = 1; });
+  const srcL = ['메인 배너', '퀵메뉴', '띠배너', '하단 테마1', '하단 테마2', '하단 테마3', '추천 검색어', '검색', '매장', '기획전 탭', '베스트', '직접(링크)'];
+  const plist = promos.filter(rnReady_).map(x => { const k = x.name + '#운영' + x.team + '팀'; return [x.name, x.kind === 'team' ? '팀' : '개인', '운영' + x.team + '팀', RN_STORES[x.team] || '', owner(x), x.items.length, Object.keys(pv[k] || {}).length].concat(srcL.map(s => Object.keys(ps[k + '#' + s] || {}).length)); }).sort((a, b) => b[6] - a[6]);
+  // 구좌 클릭률 — 홈을 본 사람 중 그 구좌로 기획전에 들어온 사람
+  const home = {}; sh_('rimp').getDataRange().getValues().slice(1).forEach(r => { if (!inR(r[0]) || String(r[1]) !== 'home') return; const w = String(r[2]); if (w && !blocked_(w)) home[w] = 1; });
+  const H = Object.keys(home).length; const bySrc = {}; visits.forEach(v => { (bySrc[v[6]] = bySrc[v[6]] || {})[v[7]] = 1; });
+  const slots = ['메인 배너', '퀵메뉴', '띠배너', '하단 테마1', '하단 테마2', '하단 테마3'].map(s => { const c = Object.keys(bySrc[s] || {}).length; return [s, H, c, H ? Math.round(c / H * 1000) / 10 : 0]; });
+  // 검색어
+  const Q = {}; sh_('rsearch').getDataRange().getValues().slice(1).forEach(r => { if (!inR(r[0])) return; const w = String(r[3]); if (!w || blocked_(w)) return; const q = String(r[1] || '').trim(); if (!q) return; const nq = rnNorm_(q); const o = Q[nq] = Q[nq] || { q: q, who: {}, n: 0, zero: 0, times: 0 }; o.who[w] = 1; o.times++; if (+r[2] > 0) o.n = Math.max(o.n, +r[2]); else o.zero++; });
+  const qs = Object.keys(Q).map(k => { const o = Q[k]; return [o.q, Object.keys(o.who).length, o.times, o.n, o.n ? '' : '실패(결과 0)']; }).sort((a, b) => b[1] - a[1] || b[2] - a[2]);
+  // 상품(누적 숫자 · 상품 페이지 방문은 12/24 리뉴얼부터)
+  const B = rnBundleRows_(); const bm = {}; B.forEach(b => b.items.forEach(k => { bm[k] = b.name; }));
+  const prods = rnProdsAll_().filter(o => o.store >= 1).map(o => [o.title, RN_STORES[o.store] || '', '운영' + o.store + '팀', o.brand || '', o.list || o.price, o.price, o.list > o.price ? Math.round((1 - o.price / o.list) * 100) : 0, o.ev ? o.ev.n : '', o.pv || 0, o.cart || 0, o.like || 0, o.buy || 0, bm[o.k] || '']).sort((a, b) => a[2].localeCompare(b[2]) || b[9] - a[9]);
+  // 묶음
+  const bv = {}; sh_('rbv').getDataRange().getValues().slice(1).forEach(r => { if (!inR(r[0])) return; const w = String(r[3]); if (!w || blocked_(w)) return; (bv[String(r[1])] = bv[String(r[1])] || {})[w] = 1; });
+  const K = {}; rnProdsAll_().forEach(o => { K[o.k] = o; });
+  const bund = B.map(b => [b.name, '운영' + b.team + '팀', RN_STORES[b.team] || '', K[b.rep] ? K[b.rep].title : '', b.items.length, Object.keys(bv[b.id] || {}).length]);
+  return { ok: true, from: from, to: to === '9999-12-31' ? '' : to, at: now_(), sheets: [
+    { name: '기획전 성과', head: ['기획전', '종류', '운영팀', '매장', '만든 사람', '상품 수', '방문(사람)'].concat(srcL), rows: plist },
+    { name: '구좌 클릭률', head: ['구좌', '홈을 본 사람', '이 구좌로 들어온 사람', '클릭률(%)'], rows: slots },
+    { name: '기획전 방문 기록', head: ['날짜', '시', '기획전', '종류', '운영팀', '매장', '들어온 구좌', '방문자'], rows: visits },
+    { name: '검색어', head: ['검색어', '찾은 사람', '검색 횟수', '결과 수', '실패'], rows: qs },
+    { name: '상품', head: ['상품', '매장', '운영팀', '브랜드', '정가', '판매가', '할인율(%)', '행사명', '상품 페이지 방문(12/24~)', '장바구니(누적)', '찜(누적)', 'H-머니 구매(누적)', '묶음'], rows: prods },
+    { name: '묶음', head: ['묶음', '운영팀', '매장', '대표 상품', '상품 수', '방문(사람)'], rows: bund }
+  ] };
+}
 function rnShopOrder_(p) { const w = rnWho_(p.token); const ids = rnPromoRows_().filter(x => x.team === w.team).map(x => x.id); const order = (Array.isArray(p.order) ? p.order : []).map(String).filter((x, i, A) => ids.indexOf(x) >= 0 && A.indexOf(x) === i); rnPut_('sord' + w.team, { order: order, by: w.key, at: now_() }); rnClear_(); return { ok: true }; }
 function rnMemoRows_() { return sh_('rmemo').getDataRange().getValues().slice(1).map((r, i) => ({ i: i + 2, id: String(r[0]), at: fmtT_(r[1]), k: String(r[2]), who: String(r[3]), text: String(r[4]), done: String(r[5] || '') !== '', doneBy: String(r[6] || '') })); }
 function rnMemo_(p) {
