@@ -1738,7 +1738,7 @@ function rnSlot_(S, slot) { return Object.assign({ r: 1, phase: 'idle', live: []
 function rnApplyRows_() { return sh_('rapply').getDataRange().getValues().slice(1).map((r, i) => ({ i: i + 2, at: r[0], slot: String(r[1]), who: String(r[2]), pid: String(r[3]), k: String(r[4] || ''), q: String(r[5] || ''), why: String(r[6] || ''), off: String(r[7] || '') !== '' })).filter(x => !x.off); }
 function rnApply_(p) {
   const w = rnWho_(p.token); const slot = String(p.slot || ''); if (RN_APPLY.indexOf(slot) < 0) throw new Error('신청할 수 없는 구좌입니다');
-  const S = rnState_(); const st = rnSlot_(S, slot); if (st.phase === 'open' || st.phase === 'closed') throw new Error(RN_SLOTS[slot].label + ' 투표가 진행 중이라 지금은 신청 · 취소를 할 수 없어요');
+  const S = rnState_(); const st = rnSlot_(S, slot); const voting = st.phase === 'open' || st.phase === 'closed'; if (voting && p.cancel) throw new Error(RN_SLOTS[slot].label + ' 투표가 진행 중이라 지금은 취소할 수 없어요(신청은 돼요)'); // 12/24 투표 중에도 신청 → 지금 회차 후보에 바로 추가
   const myId = rnMyPid_(w, p.pid);
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
@@ -1760,6 +1760,7 @@ function rnApply_(p) {
       mine.filter(x => x.slot === slot).forEach(cancel);
     }
     add_('rapply', [now_(), slot, w.key, myId, k, q, why, '']);
+    if (voting) { const st2 = rnSlot_(rnState_(), slot); if (st2.phase === 'open' || st2.phase === 'closed') { const have = (st2.cands || []).map(c => c.id); const add = rnCands_(slot).filter(c => have.indexOf(c.id) < 0); if (add.length) { st2.cands = (st2.cands || []).concat(add); rnPut_(slot, st2); } } }
   } finally { lock.releaseLock(); }
   rnClear_(); return { ok: true };
 }
