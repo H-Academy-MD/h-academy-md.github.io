@@ -44,6 +44,7 @@ const SHEETS = {
   rstate: ['편성상태', ['키', '값(JSON)', '바꾼 시각']],
   rbundle: ['묶음상품', ['ID', '만든 시각', '운영팀', '만든 사람', '이름', '대표 상품 키', '상품(JSON)', '수정 시각']], // 12/28 묶음전시
   rbv: ['묶음방문', ['시각', '묶음 ID', '고른 상품 키', '보는 사람']],
+  rnew: ['신상품', ['상품 키', '처음 보인 시각']], // 12/28 신상품 탭 — 처음 이 표가 만들어질 때 있던 상품은 12/23로
   rsearch: ['검색기록', ['시각', '검색어', '결과 수', '누가', '기기']],
   rmemo: ['점검메모', ['ID', '시각', '상품 키', '남긴 사람', '내용', '고침 시각', '고친 사람']],
   rbuy: ['바로구매', ['시각', '상품 키', '누가', '기기', '채널']],
@@ -1661,9 +1662,10 @@ function rnProdsBuild_() {
   hmRows_().forEach(x => { if (!x.off && x.kind === 'buy') g('p:' + x.team + '|' + x.name).buy++; });
   const seen = {}; sh_('rbuy').getDataRange().getValues().slice(1).forEach(r => { const k = String(r[1]), w = String(r[2]); if (blocked_(w) || seen[k + '#' + w]) return; seen[k + '#' + w] = 1; g(k).buy++; });
   out.forEach(o => { Object.assign(o, S[o.k] || { cart: 0, like: 0, buy: 0, disp: 0, pv: 0 }); });
+  try { const NW = rnKV_('rnew'); const first = !Object.keys(NW).length; const add = []; out.forEach(o => { if (!NW[o.k]) { NW[o.k] = first ? '2026-12-23 00:00:00' : now_(); add.push([o.k, NW[o.k]]); } o.nt = NW[o.k]; }); if (add.length) { const sh = sh_('rnew'); sh.getRange(sh.getLastRow() + 1, 1, add.length, 2).setValues(add); } } catch (e) { out.forEach(o => { o.nt = o.nt || ''; }); } // 12/28 신상품 — 처음 보인 시각
   return out;
 }
-function rnProdsPub_() { return rnProdsAll_().map(o => ({ k: o.k, title: o.title, brand: o.brand, price: o.price, list: o.list, thumb: o.thumb, tags: o.tags, url: o.url, store: o.store, cart: o.cart, like: o.like, buy: o.buy, disp: o.disp, old: o.old, ev: o.ev, mine: '' })); }
+function rnProdsPub_() { return rnProdsAll_().map(o => ({ k: o.k, title: o.title, brand: o.brand, price: o.price, list: o.list, thumb: o.thumb, tags: o.tags, url: o.url, store: o.store, cart: o.cart, like: o.like, buy: o.buy, disp: o.disp, old: o.old, ev: o.ev, nt: o.nt || '', mine: '' })); }
 function rnBuy_(p) {
   const who = viewerAny_(p.token, p.anon); const k = String(p.k || ''); const P = rnProdsAll_().find(x => x.k === k); if (!P) throw new Error('없는 상품입니다');
   if (P.own && who === P.own) return { ok: true, self: true };

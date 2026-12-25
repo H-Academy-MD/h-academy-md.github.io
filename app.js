@@ -277,7 +277,7 @@ function rnBar(cur, d) {
   const ord = rnOrder(d); const tab = (h, l, k) => `<a class="${cur === k ? 'on' : ''}" href="${h}">${esc(l)}</a>`;
   const hm = d && d.on ? '#/' : '#/h'; // 12/24 리뉴얼 홈을 켜기 전에는 홈 · 로고가 리뉴얼 미리 보기(#/h)로 — '#/'는 지금 홈(손님용)
   return `<div class="rnhd"><a class="logo mk" href="${hm}"><b>H-</b>마켓</a><form class="rnsch" id="rnSch" role="search" autocomplete="off"><input id="rnQ" type="search" aria-label="상품 · 기획전 검색" placeholder="검색어를 입력해 주세요"><button type="submit" aria-label="검색">🔍</button><div class="rnsug" id="rnSug" hidden></div></form><a class="rnme" href="#/rn">교육생</a></div>
-  <nav class="rntabs" aria-label="H-마켓 메뉴">${tab(hm, '홈', 'home')}${tab('#/best', '베스트', 'best')}${ord.map(n => tab('#/shop/' + n, RNS[n], 's' + n)).join('')}${tab('#/promos', '기획전', 'promos')}</nav>`;
+  <nav class="rntabs" aria-label="H-마켓 메뉴">${tab(hm, '홈', 'home')}${tab('#/best', '베스트', 'best')}${tab('#/new', '신상품', 'new')}${ord.map(n => tab('#/shop/' + n, RNS[n], 's' + n)).join('')}${tab('#/promos', '기획전', 'promos')}</nav>`;
 }
 const rnRecent = { get: () => { try { return JSON.parse(localStorage.getItem('rnrecent') || '[]'); } catch (e) { return []; } }, add: q => { try { const L = rnRecent.get().filter(x => x !== q); L.unshift(q); localStorage.setItem('rnrecent', JSON.stringify(L.slice(0, 8))); } catch (e) {} } };
 function rnBindBar(d) {
@@ -329,7 +329,7 @@ async function rnHomeView(force) {
   let d; try { d = await rnWait(force ? 20000 : 6000, rnData(true)); } catch (e) { if (force) { view.innerHTML = errBox(e); return; } return vHomeOld(); }
   if (!force) rnFlag.set(!!d.on);
   if (!d.on && !force) return vHomeOld();
-  view.innerHTML = rnBar('home', d) + (d.on ? '' : force === 'stu' ? '<div class="hint" style="margin:10px 0">교육생만 보이는 미리 보기 — 손님은 아직 지금 홈을 봐요(강사가 리뉴얼 홈을 켜면 바뀜)</div>' : '<div class="hint" style="margin:10px 0">미리 보기 — 리뉴얼 홈이 아직 꺼져 있어요(강사 화면에서 켬)</div>') + rnHomeHtml(d) + rnFoot();
+  view.innerHTML = rnBar('home', d) + rnHomeHtml(d) + rnFoot(); // 12/25 미리 보기 안내 칸 없앰
   rnBindBar(d); rnCarousel(view); rnBandRoll();
   if (d.on && !ss.get('rnhome')) { ss.set('rnhome', 1); api('rnImp', { ...feedArgs(), at: 'home', ids: ['home'] }).catch(() => {}); }
 }
@@ -560,6 +560,21 @@ async function rnShopMgr() {
       if ($('#rnOs')) $('#rnOs').onclick = async () => { try { await api('rnShopOrder', { token: auth.p, order: ord }); RN.promos = null; toast('순서를 저장했어요'); } catch (err) { toast(err.message); } }; };
     await rnProdsGet().catch(() => {}); draw();
   } catch (e) { view.innerHTML = rnBarMe() + errBox(e); }
+}
+/* 12/28 신상품 — H-마켓에 새로 들어온 상품(처음 보인 시각 순) · 입점 확대 독려 */
+async function rnNew() {
+  loading();
+  try {
+    const [d, P] = await Promise.all([rnData().catch(() => null), rnProdsGet()]); const SEED = '2026-12-23 00:00:00';
+    const L = P.filter(o => o.store >= 1 && o.nt && o.nt > SEED).sort((a, b) => b.nt.localeCompare(a.nt));
+    const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); const nToday = L.filter(o => o.nt.slice(0, 10) === today).length;
+    const byS = {}; L.forEach(o => { byS[o.store] = (byS[o.store] || 0) + 1; });
+    view.innerHTML = (d ? rnBar('new', d) : '') + `<div class="rnshead"><h1>신상품</h1><span class="meta">H-마켓에 새로 들어온 상품 · 최근 순 · 오늘 ${nToday}개 · 전체 ${L.length}개</span></div>`
+      + (L.length ? `<div class="rnchips">${Object.keys(byS).sort((a, b) => byS[b] - byS[a]).map(n => `<span class="pill p-gray">${esc(RNS[n] || '')} ${byS[n]}</span>`).join(' ')}</div><section class="rnsec"><div class="rngrid">${L.slice(0, 60).map(o => rnPcard(o, o.url, `<div class="rnps"><b class="rnnew">NEW</b> ${rnMd(o.nt.slice(0, 10))} 입점</div>`)).join('')}</div></section>`
+        : '<div class="rnzero"><b>아직 새로 들어온 상품이 없어요</b><p>추가 상품을 등록하면 여기 맨 앞에 나와요</p></div>')
+      + '<p class="cap">※ 신상품 = H-마켓에 처음 보인 날 기준 · 12/24 리뉴얼 전 상품은 빠짐</p>' + rnFoot();
+    if (d) rnBindBar(d);
+  } catch (e) { view.innerHTML = errBox(e) + rnFoot(); }
 }
 /* 12/28 묶음 페이지 — 대표 상품 + 옵션처럼 고르는 묶인 상품 */
 async function rnBundleView(id, k) {
@@ -2402,6 +2417,7 @@ function route() {
   if (h[0] === 'old') return vHomeOld();
   if (h[0] === 'shop') return rnShop(h[1]);
   if (h[0] === 'best') return rnBest();
+  if (h[0] === 'new') return rnNew();
   if (h[0] === 'promos') return rnPromosView();
   if (h[0] === 'promo' && h[1]) return rnPromoPage(h[1], h[2]);
   if (h[0] === 'b' && h[1]) return rnBundleView(h[1], h[2] ? decodeURIComponent(h[2]) : '');

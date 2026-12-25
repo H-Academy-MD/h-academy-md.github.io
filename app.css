@@ -694,3 +694,7 @@ tr.adtop td{border-top:2px solid var(--line)}
 .rnpb .rntag,.rnmain.r4 .rntag{left:auto;right:8px}
 .rnpb .rnov b,.rnpb .rnov span,.rnmain.r4 .rnov b,.rnmain.r4 .rnov span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 @media (max-width:480px){.rnhd .logo{font-size:17px}.rnme{font-size:12px}.rnsch input{padding:8px 10px}.rnsch button{padding:0 10px}.rnpb .rnov,.rnmain.r4 .rnov{padding:6px 10px}.rnpb .rnov b,.rnmain.r4 .rnov b{font-size:15px}.rnpb .rnov span,.rnmain.r4 .rnov span{font-size:12px}.rnpb .rntag,.rnmain.r4 .rntag{top:6px;font-size:10px;padding:1px 7px}}
+/* 12/25 맨 윗줄 한 줄 · 모바일 메인 배너 키움 · 신상품 */
+.notice{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-inline:10px}
+@media (max-width:600px){.rnmain:not(.r4){aspect-ratio:2/1}}
+.rnnew{color:#fff;background:#e5484d;border-radius:4px;padding:0 5px;font-size:11px;margin-right:4px}
