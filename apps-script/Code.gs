@@ -1745,26 +1745,20 @@ function rnPromoRel_(p) {
   } finally { lock.releaseLock(); }
   rnClear_(); return { ok: true };
 }
-// 12/25 기획전 순위 — 방문(사람) · 클릭률(노출된 사람 중 들어온 사람) · 상품 클릭률(들어온 사람 중 상품을 누른 사람) · 상품 인기(담은 상품의 구매 + 장바구니 + 찜)
+// 12/25 기획전 순위(쉽고 공정하게) — 들어온 사람 수 하나로만 · 같은 사람은 한 번 · 모든 기록 · 본인 · 팀원 포함(기획전 페이지의 '방문 N명'과 같은 기준)
+// ▲▼ = 지난 수업일(그날 끝) 순위와 비교 — 휴일에 들어온 사람도 바로 반영
+const RN_CLASS_DAYS = ['2026-12-24', '2026-12-28', '2026-12-30', '2026-12-31'];
 function rnRankData_() {
   return cjson_('rn:rank', 120, () => {
     const promos = rnPromoRows_().filter(rnReady_); const today = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
-    const M = { imp: {}, vis: {}, pc: {} }, Y = { imp: {}, vis: {}, pc: {} }; const put = (T, id, w) => { (T[id] = T[id] || {})[w] = 1; };
-    const eat = (sheet, idCol, whoCol, key, split) => sh_(sheet).getDataRange().getValues().slice(1).forEach(r => { const w = String(r[whoCol] || ''); if (!w || blocked_(w)) return; const old = day_(r[0]) < today; (split ? String(r[idCol]).split(',') : [String(r[idCol])]).forEach(id => { if (!id) return; put(M[key], id, w); if (old) put(Y[key], id, w); }); });
-    eat('rimp', 3, 2, 'imp', true); eat('rpv', 1, 3, 'vis', false); eat('rpc', 1, 3, 'pc', false);
-    const K = {}; rnProdsFast_().forEach(o => { K[o.k] = o; });
-    const cnt = (T, id) => Object.keys(T[id] || {}).length;
-    const calc = S => promos.map(x => { const I = S.imp[x.id] || {}, V = S.vis[x.id] || {}, C = S.pc[x.id] || {}; const ni = Object.keys(I).length, nv = Object.keys(V).length;
-      const both = Object.keys(V).filter(w => I[w]).length, clk = Object.keys(C).filter(w => V[w]).length;
-      return { id: x.id, imp: ni, vis: nv, ctr: ni >= 5 ? Math.round(both / ni * 1000) / 10 : null, pcr: nv >= 3 ? Math.round(clk / nv * 1000) / 10 : null, pop: x.items.reduce((a, k) => a + (K[k] ? (+K[k].buy || 0) + (+K[k].cart || 0) + (+K[k].like || 0) : 0), 0) }; });
-    const KS = ['vis', 'ctr', 'pcr', 'pop'];
-    const rank = L => { const N = L.length; L.forEach(o => { o.rk = {}; let pt = 0; KS.forEach(k => { const v = o[k]; if (v == null || !(v > 0)) return; o.rk[k] = 1 + L.filter(u => u[k] != null && u[k] > v).length; pt += N - o.rk[k] + 1; }); o.pt = pt; });
-      L.forEach(o => { o.r = o.pt > 0 ? 1 + L.filter(u => u.pt > o.pt || (u.pt === o.pt && u.vis > o.vis)).length : 0; }); return L; };
-    const now = rank(calc(M)), prev = rank(calc(Y)); const pm = {}; prev.forEach(o => { pm[o.id] = o.r; });
-    const hasPrev = prev.some(o => o.r > 0);
-    const items = now.map(o => { const x = promos.find(z => z.id === o.id); return { id: o.id, kind: x.kind, team: x.team, name: x.name, sub: x.sub, img: { cat: (x.img || {}).cat || '' }, n: { imp: o.imp, vis: o.vis, ctr: o.ctr, pcr: o.pcr, pop: o.pop }, rk: o.rk, r: o.r, pr: pm[o.id] || 0 }; })
-      .sort((a, b) => (a.r || 1e9) - (b.r || 1e9) || b.n.vis - a.n.vis || a.name.localeCompare(b.name));
-    return { at: now_(), hasPrev: hasPrev, items: items };
+    const base = RN_CLASS_DAYS.filter(d => d < today).pop() || '';
+    const V = {}, B = {};
+    sh_('rpv').getDataRange().getValues().slice(1).forEach(r => { const id = String(r[1]), w = String(r[3]); if (blocked_(w)) return; (V[id] = V[id] || {})[w] = 1; if (base && day_(r[0]) <= base) (B[id] = B[id] || {})[w] = 1; });
+    const L = promos.map(x => ({ x: x, vis: Object.keys(V[x.id] || {}).length, bv: Object.keys(B[x.id] || {}).length }));
+    const rk = (o, key) => o[key] > 0 ? 1 + L.filter(u => u[key] > o[key]).length : 0; // 같은 사람 수면 같은 순위
+    const items = L.map(o => ({ id: o.x.id, kind: o.x.kind, team: o.x.team, name: o.x.name, sub: o.x.sub, img: { cat: (o.x.img || {}).cat || '' }, n: { vis: o.vis }, r: rk(o, 'vis'), pr: base ? rk(o, 'bv') : 0 }))
+      .sort((a, b) => (a.r || 1e9) - (b.r || 1e9) || a.name.localeCompare(b.name));
+    return { at: now_(), base: base, items: items };
   });
 }
 // 기획전별 · 들어온 구좌별 서로 다른 방문자 + 홈 방문자(홈을 본 서로 다른 사람) → 구좌 클릭률 = 그 구좌로 기획전에 들어온 사람 ÷ 홈을 본 사람
