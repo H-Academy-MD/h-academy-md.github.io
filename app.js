@@ -326,7 +326,7 @@ async function rnHomeView(force) {
   if (stu) force = 'stu';
   if (!force && !rnFlag.get()) { vHomeOld(); rnData(true).then(d => { if (d && d.on) { rnFlag.set(true); if ((location.hash || '#/') === '#/' || location.hash === '') rnHomeView(false); } }).catch(() => {}); return; } // 켜기 전에는 지금 홈을 바로 보여 주고 뒤에서만 확인
   loading();
-  let d; try { d = await rnWait(force ? 20000 : 6000, rnData(true)); } catch (e) { if (force) { view.innerHTML = errBox(e); return; } return vHomeOld(); }
+  let d; try { d = await rnWait(force ? 45000 : 6000, rnData(true)); } catch (e) { if (force) { view.innerHTML = errBox(e); return; } return vHomeOld(); }
   if (!force) rnFlag.set(!!d.on);
   if (!d.on && !force) return vHomeOld();
   view.innerHTML = rnBar('home', d) + rnHomeHtml(d) + rnFoot(); // 12/25 미리 보기 안내 칸 없앰
