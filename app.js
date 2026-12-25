@@ -566,6 +566,8 @@ async function rnNew() {
   loading();
   try {
     const [d, P] = await Promise.all([rnData().catch(() => null), rnProdsGet()]); const SEED = '2026-12-23 00:00:00';
+    // 12/25 서버가 'Wed Dec 23 2026 …' 꼴로 줄 때도 'yyyy-MM-dd HH:mm:ss'(한국 시각)로 맞춤
+    P.forEach(o => { const t = String(o.nt || ''); if (t && !/^\d{4}-\d\d-\d\d/.test(t)) { const x = new Date(t.replace(/\s*\(.*\)$/, '')); o.nt = isNaN(x) ? '' : new Date(x.getTime() + 9 * 3600e3).toISOString().slice(0, 19).replace('T', ' '); } });
     const L = P.filter(o => o.store >= 1 && o.nt && o.nt > SEED).sort((a, b) => b.nt.localeCompare(a.nt));
     const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); const nToday = L.filter(o => o.nt.slice(0, 10) === today).length;
     const byS = {}; L.forEach(o => { byS[o.store] = (byS[o.store] || 0) + 1; });
