@@ -274,6 +274,7 @@ const rnScF = cur => !cur ? () => true : cur === 'd' ? o => o.list > o.price : o
 // 12/25 기획전 순위 — 들어온 사람 수 하나로(같은 사람은 하루에 한 번 · DAU 합) · ▲▼ = 지난 수업일 대비
 const rkMv = (pr, r) => !r ? '' : !pr ? '<small class="rkup">NEW</small>' : pr > r ? `<small class="rkup">▲${pr - r}</small>` : pr < r ? `<small class="rkdn">▼${r - pr}</small>` : '<small class="meta">–</small>';
 const rkRow = (x, src, mine, base) => `<a class="rnpr${mine ? ' mine' : ''}" href="#/promo/${esc(x.id)}/${src}"><div class="rnprb">${rnImg(x.img.cat, x.name, 'rnpri')}<b class="rnprn${x.r === 1 ? ' top' : ''}">${x.r ? (x.r === 1 ? '👑 1위' : x.r + '위') : '—'}</b></div><span class="rnprt"><span><b>${esc(x.name)}</b> ${base ? rkMv(x.pr, x.r) : ''}</span><small class="meta">${x.kind === 'team' ? '팀 기획전' : '개인 기획전'} · ${esc(RNS[x.team] || '')}</small><small class="rnprm">들어온 사람 <b>${x.n.vis}명</b></small></span></a>`;
+const RN_DAYS = ['2026-12-24', '2026-12-28', '2026-12-30', '2026-12-31']; // 수업일(서버 RN_CLASS_DAYS와 같게)
 const rkBase = b => b ? `${+b.slice(5, 7)}/${+b.slice(8, 10)} 수업 끝` : '';
 const rnWaitBox = (t, s, cls) => `<div class="rnwait ${cls || ''}"><b>📋 편성 대기 — ${esc(t)}</b><span>${esc(s || '12/24 편성 회의에서 투표로 정해요')}</span></div>`;
 const rnTitle = (name, sub) => `<div class="rnov"><b>${esc(name)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}</div>`;
@@ -281,7 +282,7 @@ function rnBar(cur, d) {
   const ord = rnOrder(d); const tab = (h, l, k) => `<a class="${cur === k ? 'on' : ''}" href="${h}">${esc(l)}</a>`;
   const hm = d && d.on ? '#/' : '#/h'; // 12/24 리뉴얼 홈을 켜기 전에는 홈 · 로고가 리뉴얼 미리 보기(#/h)로 — '#/'는 지금 홈(손님용)
   return `<div class="rnhd"><a class="logo mk" href="${hm}"><b>H-</b>마켓</a><form class="rnsch" id="rnSch" role="search" autocomplete="off"><input id="rnQ" type="search" aria-label="상품 · 기획전 검색" placeholder="검색어를 입력해 주세요"><button type="submit" aria-label="검색">🔍</button><div class="rnsug" id="rnSug" hidden></div></form><a class="rnme" href="#/rn">교육생</a></div>
-  <nav class="rntabs" aria-label="H-마켓 메뉴">${tab(hm, '홈', 'home')}${tab('#/best', '베스트', 'best')}${tab('#/new', '신상품', 'new')}${ord.map(n => tab('#/shop/' + n, RNS[n], 's' + n)).join('')}${tab('#/promos', '기획전', 'promos')}</nav>`;
+  <nav class="rntabs" aria-label="H-마켓 메뉴">${tab(hm, '홈', 'home')}${tab('#/best', '베스트', 'best')}${tab('#/new', 'NEW', 'new')}${ord.map(n => tab('#/shop/' + n, RNS[n], 's' + n)).join('')}${tab('#/promos', '기획전', 'promos')}</nav>`;
 }
 const rnRecent = { get: () => { try { return JSON.parse(localStorage.getItem('rnrecent') || '[]'); } catch (e) { return []; } }, add: q => { try { const L = rnRecent.get().filter(x => x !== q); L.unshift(q); localStorage.setItem('rnrecent', JSON.stringify(L.slice(0, 8))); } catch (e) {} } };
 function rnBindBar(d) {
@@ -393,7 +394,7 @@ async function rnPromosView() {
   try {
     const [d, M] = await Promise.all([rnData(), rnPromosGet(true)]); const by = {}; (M.items || []).forEach(p => { by[p.id] = p; });
     const ids = ((M.order || {}).order || []).filter(id => by[id]); (M.items || []).forEach(p => { if (ids.indexOf(p.id) < 0) ids.push(p.id); });
-    view.innerHTML = rnBar('promos', d) + `<div class="rnshead"><h1>기획전</h1><span class="meta">${ids.length}개 · 사다리타기로 첫 순서 → 그 뒤 배너 클릭률 순(30분마다)</span></div>`
+    view.innerHTML = rnBar('promos', d) + `<div class="rnshead"><h1>기획전</h1><span class="meta">${ids.length}개 · 사다리타기로 첫 순서 → 본 사람 10명이 넘으면 배너 클릭률 순(30분마다)</span></div>`
       + (ids.length ? `<div class="rnplist two">${ids.map(id => { const p = by[id]; return `<a class="rnpb" href="#/promo/${esc(id)}/tab">${rnImg(p.img.cat, p.name, '')}${rnTitle(p.name, p.sub)}<em class="rntag">${p.kind === 'team' ? '팀 · ' : ''}${esc(RNS[p.team] || '')}</em></a>`; }).join('')}</div>` : rnWaitBox('기획전', '12/24 기획전을 만들면 여기에 모여요')) + rnFoot();
     rnBindBar(d);
     const k = 'rnimp_' + ids.length; if (ids.length && !ss.get(k)) { ss.set(k, 1); api('rnImp', { ...feedArgs(), at: 'tab', ids }).catch(() => {}); }
@@ -572,7 +573,7 @@ async function rnShopMgr() {
   try {
     const r = await api('rnShopAdmin', { token: auth.p }); const V = r.visitors || {}; let ord = r.order.length ? r.order.filter(id => r.promos.some(p => p.id === id)) : []; r.promos.forEach(p => { if (ord.indexOf(p.id) < 0) ord.push(p.id); });
     const by = {}; r.promos.forEach(p => { by[p.id] = p; });
-    const F = r.flow || { by: {}, src: {}, home: 0 }; const SRC = [['main', '메인 배너'], ['quick', '퀵메뉴'], ['band', '띠배너'], ['t1', '하단 테마1'], ['t2', '하단 테마2'], ['t3', '하단 테마3'], ['rec', '추천 검색어'], ['search', '검색'], ['shop', '매장'], ['tab', '기획전 탭'], ['best', '베스트']];
+    const F = r.flow || { by: {}, src: {}, home: 0 }; const SRC = [['main', '메인 배너'], ['quick', '퀵메뉴'], ['band', '띠배너'], ['t1', '하단 테마1'], ['t2', '하단 테마2'], ['t3', '하단 테마3'], ['rec', '추천 검색어'], ['search', '검색'], ['shop', '매장'], ['tab', '기획전 탭'], ['best', '베스트'], ['new', 'NEW 탭']];
     const tot = (o, keys) => keys.reduce((a, k) => a + (o[k] || 0), 0); const allK = Object.keys(F.by).reduce((A, id) => A.concat(Object.keys(F.by[id])), []).filter((k, i, A) => A.indexOf(k) === i);
     const sumP = k => r.prods.reduce((a, o) => a + (o[k] || 0), 0);
     const perf = `<div class="card"><h2 class="rnh2" style="margin-top:0">📈 매장 실적 <small class="meta">운영 일지용 · 사람 수(같은 사람은 하루에 한 번) · 2분마다 갱신 · 12/24 리뉴얼부터</small></h2>
@@ -596,16 +597,24 @@ async function rnShopMgr() {
 async function rnNew() {
   loading();
   try {
-    const [d, P] = await Promise.all([rnData().catch(() => null), rnProdsGet()]); const SEED = '2026-12-23 00:00:00';
+    const [d, P, M] = await Promise.all([rnData().catch(() => null), rnProdsGet(), rnPromosGet().catch(() => ({ items: [] }))]); const SEED = '2026-12-23 00:00:00';
     // 12/25 서버가 'Wed Dec 23 2026 …' 꼴로 줄 때도 'yyyy-MM-dd HH:mm:ss'(한국 시각)로 맞춤
     P.forEach(o => { const t = String(o.nt || ''); if (t && !/^\d{4}-\d\d-\d\d/.test(t)) { const x = new Date(t.replace(/\s*\(.*\)$/, '')); o.nt = isNaN(x) ? '' : new Date(x.getTime() + 9 * 3600e3).toISOString().slice(0, 19).replace('T', ' '); } });
     const L = P.filter(o => o.store >= 1 && o.nt && o.nt > SEED).sort((a, b) => b.nt.localeCompare(a.nt));
     const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); const nToday = L.filter(o => o.nt.slice(0, 10) === today).length;
     const byS = {}; L.forEach(o => { byS[o.store] = (byS[o.store] || 0) + 1; });
-    view.innerHTML = (d ? rnBar('new', d) : '') + `<div class="rnshead"><h1>신상품</h1><span class="meta">H-마켓에 새로 들어온 상품 · 최근 순 · 오늘 ${nToday}개 · 전체 ${L.length}개</span></div>`
+    // 12/25 NEW 탭 — 위: 지난 수업일 뒤 새로 만든 기획전(최근 순) · 아래: 신상품
+    const base = RN_DAYS.filter(x => x < today).pop() || '';
+    const NP = base ? (M.items || []).filter(x => x.made && x.made.slice(0, 10) > base).sort((a, b) => b.made.localeCompare(a.made)) : [];
+    const npCard = x => `<a class="rnpb" href="#/promo/${esc(x.id)}/new">${rnImg(x.img.cat, x.name, '')}${rnTitle(x.name, x.sub)}<em class="rntag">NEW ${rnMd(x.made.slice(0, 10))} · ${x.kind === 'team' ? '팀 · ' : ''}${esc(RNS[x.team] || '')}</em></a>`;
+    view.innerHTML = (d ? rnBar('new', d) : '') + `<div class="rnshead"><h1>NEW</h1><span class="meta">새 기획전 · 신상품</span></div>`
+      + `<section class="rnsec"><h2>새 기획전 <small class="meta">${base ? rkBase(base) + ' 뒤 새로 만든 기획전 · 최근 순 · ' + NP.length + '개' : ''}</small></h2>`
+      + (NP.length ? `<div class="rnplist two">${NP.slice(0, 6).map(npCard).join('')}</div>${NP.length > 6 ? `<details class="rnprmore"><summary>나머지 ${NP.length - 6}개 더 보기</summary><div class="rnplist two">${NP.slice(6).map(npCard).join('')}</div></details>` : ''}`
+        : `<div class="rnzero"><b>아직 새로 만든 기획전이 없어요</b><p>기획전을 완성하면 여기 맨 앞에 나와요</p></div>`) + '</section>'
+      + `<section class="rnsec"><h2>신상품 <small class="meta">H-마켓에 새로 들어온 상품 · 최근 순 · 오늘 ${nToday}개 · 전체 ${L.length}개</small></h2>`
       + (L.length ? `<div class="rnchips">${Object.keys(byS).sort((a, b) => byS[b] - byS[a]).map(n => `<span class="pill p-gray">${esc(RNS[n] || '')} ${byS[n]}</span>`).join(' ')}</div><section class="rnsec"><div class="rngrid">${L.slice(0, 60).map(o => rnPcard(o, o.url, `<div class="rnps"><b class="rnnew">NEW</b> ${rnMd(o.nt.slice(0, 10))} 입점</div>`)).join('')}</div></section>`
-        : '<div class="rnzero"><b>아직 새로 들어온 상품이 없어요</b><p>추가 상품을 등록하면 여기 맨 앞에 나와요</p></div>')
-      + '<p class="cap">※ 신상품 = H-마켓에 처음 보인 날 기준 · 12/24 리뉴얼 전 상품은 빠짐</p>' + rnFoot();
+        : '<div class="rnzero"><b>아직 새로 들어온 상품이 없어요</b><p>추가 상품을 등록하면 여기 맨 앞에 나와요</p></div>') + '</section>'
+      + `<p class="cap">※ 새 기획전 = 지난 수업일(${base ? rkBase(base) : '—'}) 뒤 처음 만든 완성 기획전 · 신상품 = H-마켓에 처음 보인 날 기준 · 12/24 리뉴얼 전 상품은 빠짐</p>` + rnFoot();
     if (d) rnBindBar(d);
   } catch (e) { view.innerHTML = errBox(e) + rnFoot(); }
 }
@@ -698,7 +707,7 @@ async function vAdminRn() {
       <h2 class="rnh2">편성 회의 — 구좌마다 따로</h2>${RN_DAY.map(slotRow).join('')}
       <div class="card rnadm"><div class="rnah"><b>중단 자동 3단</b> ${r.auto.on ? '<span class="pill p-fund">공개</span>' : '<span class="pill p-gray">편성 대기</span>'}</div><div class="rnab"><button class="btn ${r.auto.on ? 'btn-line' : 'btn-store'}" id="rnAutoB">${r.auto.on ? '숨기기' : '공개하기(8교시)'}</button></div></div>
       <div class="card rnadm"><div class="rnah"><b>기획전 탭 사다리타기</b> ${r.ladder ? '<span class="pill p-fund">' + esc(r.ladder.at) + '</span>' : '<span class="pill p-gray">아직</span>'}</div><p class="cap">무대 화면에서 '🪜 사다리타기'를 누르면 스크린에 애니메이션과 함께 순서가 나와요 · 완성된 기획전 ${r.promos.filter(p => p.ready).length}개</p></div>
-      <h2 class="rnh2">기획전 ${r.promos.length}개 <small class="meta">완성 ${r.promos.filter(p => p.ready).length}</small></h2>${(() => { const F = r.flow || { src: {}, home: 0 }; const L = [['main', '메인 배너'], ['quick', '퀵메뉴'], ['band', '띠배너'], ['t1', '하단1'], ['t2', '하단2'], ['t3', '하단3'], ['rec', '추천 검색어'], ['search', '검색'], ['tab', '기획전 탭'], ['rel', '함께 볼 기획전'], ['rank', '기획전 순위']]; return `<p class="cap">구좌별 유입(서로 다른 사람) · 홈을 본 사람(하루 기준) ${F.home}명 — ${L.map(x => `${x[1]} ${F.src[x[0]] || 0}${F.home && ['main', 'quick', 'band', 't1', 't2', 't3'].indexOf(x[0]) >= 0 ? '(' + Math.round((F.src[x[0]] || 0) / F.home * 1000) / 10 + '%)' : ''}`).join(' · ')}</p>`; })()}<div class="card"><div class="tblw"><table class="rntbl"><tr><th>ID</th><th>종류</th><th>팀</th><th>이름</th><th>상태</th><th>방문</th></tr>${r.promos.map(p => `<tr><td><a href="#/promo/${esc(p.id)}/admin">${esc(p.id)}</a></td><td>${p.kind === 'team' ? '팀' : '개인'}</td><td>${p.team}</td><td>${esc(p.name)}<br><small class="meta">${esc(p.own)}</small></td><td>${p.ready ? '✅' : '<small>' + esc(p.need.join(' · ')) + '</small>'}</td><td class="num">${(r.visitors || {})[p.id] || 0}</td></tr>`).join('')}</table></div></div>
+      <h2 class="rnh2">기획전 ${r.promos.length}개 <small class="meta">완성 ${r.promos.filter(p => p.ready).length}</small></h2>${(() => { const F = r.flow || { src: {}, home: 0 }; const L = [['main', '메인 배너'], ['quick', '퀵메뉴'], ['band', '띠배너'], ['t1', '하단1'], ['t2', '하단2'], ['t3', '하단3'], ['rec', '추천 검색어'], ['search', '검색'], ['tab', '기획전 탭'], ['new', 'NEW 탭'], ['rel', '함께 볼 기획전'], ['rank', '기획전 순위']]; return `<p class="cap">구좌별 유입(서로 다른 사람) · 홈을 본 사람(하루 기준) ${F.home}명 — ${L.map(x => `${x[1]} ${F.src[x[0]] || 0}${F.home && ['main', 'quick', 'band', 't1', 't2', 't3'].indexOf(x[0]) >= 0 ? '(' + Math.round((F.src[x[0]] || 0) / F.home * 1000) / 10 + '%)' : ''}`).join(' · ')}</p>`; })()}<div class="card"><div class="tblw"><table class="rntbl"><tr><th>ID</th><th>종류</th><th>팀</th><th>이름</th><th>상태</th><th>방문</th></tr>${r.promos.map(p => `<tr><td><a href="#/promo/${esc(p.id)}/admin">${esc(p.id)}</a></td><td>${p.kind === 'team' ? '팀' : '개인'}</td><td>${p.team}</td><td>${esc(p.name)}<br><small class="meta">${esc(p.own)}</small></td><td>${p.ready ? '✅' : '<small>' + esc(p.need.join(' · ')) + '</small>'}</td><td class="num">${(r.visitors || {})[p.id] || 0}</td></tr>`).join('')}</table></div></div>
       <h2 class="rnh2">인기 검색어 <small class="meta">최근 24시간 · 서로 다른 2명 이상 · 결과 있는 말</small></h2><div class="card"><div class="rnchips">${r.pop.map(x => `<span class="rnfail">${esc(x.q)} <b>${x.n}</b> <button data-hq="${esc(x.q)}|Y" title="숨기기">✕</button></span>`).join('') || '<span class="meta">없음</span>'}</div>${r.hide ? `<p class="cap">숨긴 말: ${r.hide.split(',').filter(Boolean).map(q => `${esc(q)} <a href="#" data-hq="${esc(q)}|N">되살리기</a>`).join(' · ')}</p>` : ''}</div>
       <h2 class="rnh2">운영팀 배정 <small class="meta">${r.people.filter(x => !x.team).length}명 못 맞춤 · 확인 필요 ${r.people.filter(x => /확인/.test(x.how)).length}명</small></h2><div class="card"><div class="tblw"><table class="rntbl"><tr><th>H-마켓 이름(옛 조)</th><th>운영팀</th><th>맞춘 방법</th></tr>${r.people.sort((a, b) => (a.team || 99) - (b.team || 99)).map(x => `<tr class="${!x.team ? 'rnbad' : /확인/.test(x.how) ? 'rnchk2' : ''}"><td>${esc(x.key.replace('|', '조 '))}</td><td><select data-tm="${esc(x.key)}"><option value="">—</option>${[1, 2, 3, 4, 5, 6, 7, 8].map(n => `<option value="${n}" ${x.team === n ? 'selected' : ''}>운영${n}팀</option>`).join('')}</select></td><td><small>${esc(x.how)}${x.guess ? ' (' + esc(x.guess) + ')' : ''}</small></td></tr>`).join('')}</table></div></div>
       <h2 class="rnh2">매장 배정 <small class="meta">${r.prods.length}개 · 미배정 ${r.prods.filter(o => !o.store).length}</small></h2><div class="card"><div class="tblw"><table class="rntbl"><tr><th>상품</th><th>주인</th><th>매장</th><th>진열 점수</th></tr>${r.prods.sort((a, b) => a.store - b.store).map(o => `<tr class="${!o.store ? 'rnbad' : ''}"><td><a href="${esc(o.url)}">${esc(o.title)}</a></td><td><small>${esc(o.own ? o.own.replace('|', '조 ') : o.old + '조')}</small></td><td><select data-sh="${esc(o.k)}">${RNS.map((n, i) => `<option value="${i}" ${o.store === i ? 'selected' : ''}>${i ? esc(n) : '미배정'}</option>`).join('')}</select>${o.auto ? ' <small class="meta">자동</small>' : ''}</td><td class="num">${o.disp}</td></tr>`).join('')}</table></div></div>`;

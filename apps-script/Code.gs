@@ -1689,7 +1689,7 @@ function rnMyIds_(w) { const b = 'P' + pid_(w.oldTeam, w.name); return [b, b + '
 function rnMyPid_(w, id) { const L = rnMyIds_(w); id = String(id || ''); if (!id) return L[0]; if (L.indexOf(id) < 0) throw new Error('내 기획전이 아니에요'); return id; }
 function rnPromoRows_() { return sh_('rpromo').getDataRange().getValues().slice(1).map((r, i) => ({ i: i + 2, id: String(r[0]), at: r[1], kind: String(r[2]), team: +r[3] || 0, own: String(r[4]), name: String(r[5] || ''), sub: String(r[6] || ''), qname: String(r[7] || ''), items: parse_(r[8]) || [], img: parse_(r[9]) || {}, upd: r[10], rel: parse_(r[11]) || null })); }
 function rnReady_(x) { const I = x.img || {}; const need = x.kind === 'team' ? ['main', 'cat', 'top'] : ['cat', 'top', 'icon']; return !!x.name && x.items.length >= (x.kind === 'team' ? 3 : 6) && need.every(k => !!I[k]); }
-function rnPromoCard_(x) { return { id: x.id, kind: x.kind, team: x.team, store: x.team, name: x.name, sub: x.sub, qname: x.qname || x.name.slice(0, 6), img: x.img, n: x.items.length, first: x.items[0] || '', items: x.items, ready: rnReady_(x), rel: x.rel || null }; }
+function rnPromoCard_(x) { return { id: x.id, kind: x.kind, team: x.team, store: x.team, name: x.name, sub: x.sub, qname: x.qname || x.name.slice(0, 6), img: x.img, n: x.items.length, first: x.items[0] || '', items: x.items, ready: rnReady_(x), rel: x.rel || null, made: x.at instanceof Date ? Utilities.formatDate(x.at, 'Asia/Seoul', 'yyyy-MM-dd HH:mm:ss') : String(x.at || '') }; } // 12/25 made = 처음 만든 시각(NEW 탭)
 function rnPromosPub_() { return cjson_('rn:promos', 30, () => rnPromoRows_().filter(rnReady_).map(rnPromoCard_)); }
 function rnPromoSave_(p) {
   const w = rnWho_(p.token); const kind = p.kind === 'team' ? 'team' : 'me'; const d = p.data || {};
@@ -1873,7 +1873,7 @@ function rnLadder_() {
   rnPut_('ladder', { order: ids, at: now_() }); add_('log', [now_(), '기획전 탭 사다리타기', String(ids.length), '']); rnClear_();
   return { ok: true, order: ids };
 }
-// 기획전 탭 순서 — 사다리 순서에서 시작 · 본 사람 30명이 넘은 기획전끼리만 배너 클릭률(누른 사람 ÷ 본 사람) 순으로 자리를 바꿈 · 30분마다
+// 기획전 탭 순서 — 사다리 순서에서 시작 · 본 사람 10명이 넘은 기획전끼리만(12/25 30명 → 10명) 배너 클릭률(누른 사람 ÷ 본 사람) 순으로 자리를 바꿈 · 30분마다
 function rnTabOrder_() {
   return cjson_('rn:tabord', 1800, () => {
     const S = rnState_(); const ready = rnPromoRows_().filter(rnReady_).map(x => x.id);
@@ -1881,7 +1881,7 @@ function rnTabOrder_() {
     const imp = {}, clk = {}, s1 = {}, s2 = {};
     sh_('rimp').getDataRange().getValues().slice(1).forEach(r => { if (String(r[1]) !== 'tab') return; const w = String(r[2]); if (blocked_(w)) return; String(r[3]).split(',').forEach(id => { if (!s1[id + '#' + w]) { s1[id + '#' + w] = 1; imp[id] = (imp[id] || 0) + 1; } }); });
     sh_('rpv').getDataRange().getValues().slice(1).forEach(r => { if (String(r[2]) !== 'tab') return; const id = String(r[1]), w = String(r[3]); if (blocked_(w) || s2[id + '#' + w]) return; s2[id + '#' + w] = 1; clk[id] = (clk[id] || 0) + 1; });
-    const ok = base.filter(id => (imp[id] || 0) >= 30); const pos = base.map((id, i) => ok.indexOf(id) >= 0 ? i : -1).filter(i => i >= 0);
+    const ok = base.filter(id => (imp[id] || 0) >= 10); const pos = base.map((id, i) => ok.indexOf(id) >= 0 ? i : -1).filter(i => i >= 0);
     const sorted = ok.slice().sort((a, b) => (clk[b] || 0) / imp[b] - (clk[a] || 0) / imp[a]); const out = base.slice(); pos.forEach((i, j) => { out[i] = sorted[j]; });
     return { order: out, imp: imp, clk: clk, ladderAt: (S.ladder || {}).at || '' };
   });
@@ -1969,7 +1969,7 @@ function rnExport_(p) {
   const ok = d => /^\d{4}-\d\d-\d\d$/.test(String(d || ''));
   const from = ok(p.from) ? String(p.from) : '2026-12-28', to = ok(p.to) ? String(p.to) : '9999-12-31';
   const inR = v => { const d = day_(v); return d >= from && d <= to; };
-  const SRC = { main: '메인 배너', quick: '퀵메뉴', band: '띠배너', t1: '하단 테마1', t2: '하단 테마2', t3: '하단 테마3', rec: '추천 검색어', search: '검색', shop: '매장', tab: '기획전 탭', best: '베스트', rel: '함께 볼 기획전', rank: '기획전 순위', direct: '직접(링크)' };
+  const SRC = { main: '메인 배너', quick: '퀵메뉴', band: '띠배너', t1: '하단 테마1', t2: '하단 테마2', t3: '하단 테마3', rec: '추천 검색어', search: '검색', shop: '매장', tab: '기획전 탭', best: '베스트', new: 'NEW 탭', rel: '함께 볼 기획전', rank: '기획전 순위', direct: '직접(링크)' };
   const DEV = {}; let dn = 0; const vid = w => { if (!DEV[w]) DEV[w] = '방문자' + ('000' + (++dn)).slice(-3); return DEV[w]; };
   const promos = rnPromoRows_(); const byId = {}; promos.forEach(x => { byId[x.id] = x; });
   const owner = x => x.kind === 'team' ? '운영' + x.team + '팀' : String(x.own).split('|')[1] || '';
@@ -1978,7 +1978,7 @@ function rnExport_(p) {
   sh_('rpv').getDataRange().getValues().slice(1).forEach(r => { if (!inR(r[0])) return; const id = String(r[1]), w = String(r[3]), sc = String(r[2] || 'direct'); if (!w || blocked_(w)) return; const k = id + '#' + sc + '#' + day_(r[0]) + '#' + w; if (seen[k]) return; seen[k] = 1; const x = byId[id]; if (!x) return; const t = String(r[0] instanceof Date ? Utilities.formatDate(r[0], 'Asia/Seoul', 'yyyy-MM-dd HH:mm') : r[0]).slice(0, 16); visits.push([t.slice(0, 10), +t.slice(11, 13) || 0, x.name, x.kind === 'team' ? '팀' : '개인', '운영' + x.team + '팀', RN_STORES[x.team] || '', SRC[sc] || sc, vid(w)]); });
   // 기획전 요약
   const pv = {}, ps = {}; visits.forEach(v => { const k = v[2] + '#' + v[4], dw = v[0] + '#' + v[7]; (pv[k] = pv[k] || {})[dw] = 1; (ps[k + '#' + v[6]] = ps[k + '#' + v[6]] || {})[dw] = 1; }); // 하루 기준 사람 수의 합
-  const srcL = ['메인 배너', '퀵메뉴', '띠배너', '하단 테마1', '하단 테마2', '하단 테마3', '추천 검색어', '검색', '매장', '기획전 탭', '베스트', '함께 볼 기획전', '기획전 순위', '직접(링크)'];
+  const srcL = ['메인 배너', '퀵메뉴', '띠배너', '하단 테마1', '하단 테마2', '하단 테마3', '추천 검색어', '검색', '매장', '기획전 탭', '베스트', 'NEW 탭', '함께 볼 기획전', '기획전 순위', '직접(링크)'];
   const plist = promos.filter(rnReady_).map(x => { const k = x.name + '#운영' + x.team + '팀'; return [x.name, x.kind === 'team' ? '팀' : '개인', '운영' + x.team + '팀', RN_STORES[x.team] || '', owner(x), x.items.length, Object.keys(pv[k] || {}).length].concat(srcL.map(s => Object.keys(ps[k + '#' + s] || {}).length)); }).sort((a, b) => b[6] - a[6]);
   // 구좌 클릭률 — 홈을 본 사람 중 그 구좌로 기획전에 들어온 사람
   const home = {}; sh_('rimp').getDataRange().getValues().slice(1).forEach(r => { if (!inR(r[0]) || String(r[1]) !== 'home') return; const w = String(r[2]); if (w && !blocked_(w)) home[day_(r[0]) + '#' + w] = 1; });
