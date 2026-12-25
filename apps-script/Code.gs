@@ -1649,7 +1649,7 @@ function rnWho_(token) {
 function rnRuleStore_(title) { const t = String(title || ''); for (const r of RN_RULES) if (r[1].test(t)) return r[0]; return 0; }
 function rnProdsAll_() { const c = CacheService.getScriptCache(); try { const v = c.get('rn:prods'); if (v) return JSON.parse(v); } catch (e) {} const o = rnProdsBuild_(); try { const s = JSON.stringify(o); if (s.length < 95000) { c.put('rn:prods', s, 60); c.put('rn:prods:s', s, 21600); c.put('rn:prods:t', String(Date.now()), 21600); } } catch (e) {} return o; }
 // 12/25 손님 화면(홈 · 상품 목록 · 묶음)은 기다리지 않게 — 1분 캐시가 지났으면 직전 값을 바로 씀(판매 · 찜 숫자는 몇 분 늦을 수 있음)
-function rnProdsFast_() { const c = CacheService.getScriptCache(); try { const v = c.get('rn:prods'); if (v) return JSON.parse(v); const t = +c.get('rn:prods:t') || 0; const sv = Date.now() - t < 600000 ? c.get('rn:prods:s') : null; if (sv) return JSON.parse(sv); } catch (e) {} return rnProdsAll_(); } // 직전 값은 10분까지만 · 상품을 올리고 내리거나 매장을 옮기면 바로 버림
+function rnProdsFast_() { const c = CacheService.getScriptCache(); try { const v = c.get('rn:prods'); if (v) return JSON.parse(v); const t = +c.get('rn:prods:t') || 0; const sv = Date.now() - t < 21600000 ? c.get('rn:prods:s') : null; if (sv) return JSON.parse(sv); } catch (e) {} return rnProdsAll_(); } // 12/26 직전 값은 6시간까지(밤새 비어 아침 첫 손님이 15초 기다리던 것 없앰) · 상품을 올리고 내리거나 매장을 옮기면 바로 버림 · 교육생 화면 · 구매는 1분마다 새로 만들어 채워 둠
 function rnProdsStale_() { try { CacheService.getScriptCache().removeAll(['rn:prods:s', 'rn:prods:t']); } catch (e) {} }
 function rnProdsBuild_() {
   const ov = rnKV_('rshop'); const out = [];

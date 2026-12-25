@@ -253,11 +253,44 @@ function logVisit(team, site) { const k = 'v_' + team + site; if (ss.get(k)) ret
 /* ===== 12/24 리뉴얼 — 새 홈 · 카테고리 매장 · 기획전 · 검색 · 편성 투표(운영MD팀) ===== */
 const RN = { d: null, t: 0, prods: null, pt: 0, promos: null, mt: 0, recI: 0, recT: null };
 const rnWait = (ms, p) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('시간 초과')), ms))]);
-async function rnData(fresh) { if (!fresh && RN.d && Date.now() - RN.t < 20000) return RN.d; const r = await api('rnHome'); RN.d = r; RN.t = Date.now(); return r; }
-async function rnProdsGet(fresh) { if (!fresh && RN.prods && Date.now() - RN.pt < 60000) return RN.prods; const r = await api('rnProds'); RN.prods = r.items || []; RN.bund = r.bundles || []; RN.bm = {}; RN.bund.forEach(b => b.items.forEach(k => { RN.bm[k] = b; })); RN.pt = Date.now(); return RN.prods; }
+// 12/26 손님 화면은 기다리지 않게 — 이 브라우저에 저장해 둔 직전 데이터(12시간 이내)로 바로 그리고, 뒤에서 새로 받아 바뀌었으면 그 화면만 다시 그림
+// (fresh === true 는 지금처럼 새로 받을 때까지 기다림 — 강사 · 교육생 편집 화면)
+const rnLS = { get: k => { try { const v = JSON.parse(localStorage.getItem('rnc_' + k) || 'null'); return v && Date.now() - v.t < 12 * 3600e3 ? v.d : null; } catch (e) { return null; } }, set: (k, d) => { try { localStorage.setItem('rnc_' + k, JSON.stringify({ t: Date.now(), d })); } catch (e) {} } };
+const rnSig = o => { try { return JSON.stringify(o, (k, v) => (k === 'at' ? undefined : v)); } catch (e) { return String(Math.random()); } };
+const rnBgOn = {}; let rnRrT = null;
+function rnRerender(h) {
+  clearTimeout(rnRrT); rnRrT = setTimeout(() => {
+    if ((location.hash || '#/') !== h) return; if (!/^#\/(|h|best|new|promos|shop|search|b|promo)(\/|$)/.test(h)) return; // 손님 화면만
+    const a = document.activeElement; if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return; if (document.querySelector('.modal, .ovl')) return;
+    const y = scrollY; Promise.resolve(route()).then(() => setTimeout(() => scrollTo(0, y), 60));
+  }, 120);
+}
+function rnBg(key, f, apply) { if (rnBgOn[key]) return; rnBgOn[key] = 1; const h = location.hash || '#/'; f().then(r => { if (!r || r.ok === false) return; rnLS.set(key, r); if (apply(r)) rnRerender(h); }).catch(() => {}).finally(() => { rnBgOn[key] = 0; }); }
+function rnSetProds(r) { RN.prods = r.items || []; RN.bund = r.bundles || []; RN.bm = {}; RN.bund.forEach(b => b.items.forEach(k => { RN.bm[k] = b; })); RN.pt = Date.now(); RN.psig = rnSig(r); }
+async function rnData(fresh) {
+  const age = Date.now() - RN.t;
+  if (fresh !== true) {
+    if (!RN.d) { const s = rnLS.get('home'); if (s) { RN.d = s; RN.t = 1; RN.dsig = rnSig(s); } }
+    if (RN.d) { if (Date.now() - RN.t > (fresh === 'swr' ? 3000 : 20000)) rnBg('home', () => api('rnHome'), r => { const ch = rnSig(r) !== RN.dsig; RN.d = r; RN.t = Date.now(); RN.dsig = rnSig(r); return ch; }); return RN.d; }
+  } else if (RN.d && age < 3000) return RN.d;
+  const r = await api('rnHome'); RN.d = r; RN.t = Date.now(); RN.dsig = rnSig(r); rnLS.set('home', r); return r;
+}
+async function rnProdsGet(fresh) {
+  if (!fresh) {
+    if (!RN.prods) { const s = rnLS.get('prods'); if (s) { rnSetProds(s); RN.pt = 1; } }
+    if (RN.prods) { if (Date.now() - RN.pt > 60000) rnBg('prods', () => api('rnProds'), r => { const ch = rnSig(r) !== RN.psig; rnSetProds(r); return ch; }); return RN.prods; }
+  }
+  const r = await api('rnProds'); rnSetProds(r); rnLS.set('prods', r); return RN.prods;
+}
 // 12/28 묶음전시 — 묶인 상품은 목록에서 대표 상품 하나로(숫자는 묶음 합계 · 검색 점수는 가장 높은 것) · 누르면 묶음 페이지
 function rnFold(L, P) { const bm = RN.bm || {}; if (!Object.keys(bm).length) return L; const byK = {}; (P || RN.prods || []).forEach(o => { byK[o.k] = o; }); const out = [], seen = {}; L.forEach(o => { const b = bm[o.k]; if (!b) { out.push(o); return; } if (seen[b.id]) { if (o.rel != null && o.rel > (seen[b.id].rel || 0)) seen[b.id].rel = o.rel; return; } const r = byK[b.rep] || o; const x = Object.assign({}, r, { bid: b.id, bn: b.items.length, cart: 0, like: 0, buy: 0, disp: 0 }, o.rel != null ? { rel: o.rel } : {}); b.items.forEach(k => { const m = byK[k]; if (m) { x.cart += m.cart || 0; x.like += m.like || 0; x.buy += m.buy || 0; x.disp = Math.max(x.disp, m.disp || 0); } }); seen[b.id] = x; out.push(x); }); return out; }
-async function rnPromosGet(fresh) { if (!fresh && RN.promos && Date.now() - RN.mt < 30000) return RN.promos; const r = await api('rnPromos'); RN.promos = r; RN.mt = Date.now(); return r; }
+async function rnPromosGet(fresh) {
+  if (!fresh) {
+    if (!RN.promos) { const s = rnLS.get('promos'); if (s) { RN.promos = s; RN.mt = 1; RN.msig = rnSig(s); } }
+    if (RN.promos) { if (Date.now() - RN.mt > 30000) rnBg('promos', () => api('rnPromos'), r => { const ch = rnSig(r) !== RN.msig; RN.promos = r; RN.mt = Date.now(); RN.msig = rnSig(r); return ch; }); return RN.promos; }
+  }
+  const r = await api('rnPromos'); RN.promos = r; RN.mt = Date.now(); RN.msig = rnSig(r); rnLS.set('promos', r); return r;
+}
 const RNS = ['', '스킨케어', '메이크업·향', '식품', '침구·욕실·주방', '리빙·문화', '패션 잡화·액세서리', '패션 의류', '디지털·가전'];
 const rnOrder = d => { const t = ((d && d.slots && d.slots.tab) || {}).items || []; const a = t.length ? t.filter(n => n >= 1 && n <= 8) : [1, 2, 3, 4, 5, 6, 7, 8]; [1, 2, 3, 4, 5, 6, 7, 8].forEach(n => { if (a.indexOf(n) < 0) a.push(n); }); return a; };
 const rnImg = (u, alt, cls) => safeUrl(u) ? `<img class="${cls || ''}" src="${esc(u)}" alt="${esc(alt || '')}" loading="lazy">` : `<div class="rnnoimg ${cls || ''}">${esc(alt || '이미지 준비 중')}</div>`;
@@ -331,7 +364,7 @@ async function rnHomeView(force) {
   if (stu) force = 'stu';
   if (!force && !rnFlag.get()) { vHomeOld(); rnData(true).then(d => { if (d && d.on) { rnFlag.set(true); if ((location.hash || '#/') === '#/' || location.hash === '') rnHomeView(false); } }).catch(() => {}); return; } // 켜기 전에는 지금 홈을 바로 보여 주고 뒤에서만 확인
   loading();
-  let d; try { d = await rnWait(force ? 45000 : 6000, rnData(true)); } catch (e) { if (force) { view.innerHTML = errBox(e); return; } return vHomeOld(); }
+  let d; try { d = await rnWait(force ? 45000 : 6000, rnData('swr')); } catch (e) { if (force) { view.innerHTML = errBox(e); return; } return vHomeOld(); }
   if (!force) rnFlag.set(!!d.on);
   if (!d.on && !force) return vHomeOld();
   view.innerHTML = rnBar('home', d) + rnHomeHtml(d) + rnFoot(); // 12/25 미리 보기 안내 칸 없앰
@@ -392,7 +425,7 @@ async function rnBest() {
 async function rnPromosView() {
   loading();
   try {
-    const [d, M] = await Promise.all([rnData(), rnPromosGet(true)]); const by = {}; (M.items || []).forEach(p => { by[p.id] = p; });
+    const [d, M] = await Promise.all([rnData(), rnPromosGet()]); const by = {}; (M.items || []).forEach(p => { by[p.id] = p; });
     const ids = ((M.order || {}).order || []).filter(id => by[id]); (M.items || []).forEach(p => { if (ids.indexOf(p.id) < 0) ids.push(p.id); });
     view.innerHTML = rnBar('promos', d) + `<div class="rnshead"><h1>기획전</h1><span class="meta">${ids.length}개 · 사다리타기로 첫 순서 → 본 사람 10명이 넘으면 배너 클릭률 순(30분마다)</span></div>`
       + (ids.length ? `<div class="rnplist two">${ids.map(id => { const p = by[id]; return `<a class="rnpb" href="#/promo/${esc(id)}/tab">${rnImg(p.img.cat, p.name, '')}${rnTitle(p.name, p.sub)}<em class="rntag">${p.kind === 'team' ? '팀 · ' : ''}${esc(RNS[p.team] || '')}</em></a>`; }).join('')}</div>` : rnWaitBox('기획전', '12/24 기획전을 만들면 여기에 모여요')) + rnFoot();
