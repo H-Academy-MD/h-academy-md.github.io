@@ -698,3 +698,20 @@ tr.adtop td{border-top:2px solid var(--line)}
 .notice{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-inline:10px}
 @media (max-width:600px){.rnmain:not(.r4){aspect-ratio:2/1}}
 .rnnew{color:#fff;background:#e5484d;border-radius:4px;padding:0 5px;font-size:11px;margin-right:4px}
+/* 12/25 기획전 순위 · 함께 보면 좋은 기획전 */
+.rnprs{display:flex;flex-direction:column;gap:8px}
+.rnpr{display:grid;grid-template-columns:34px 132px 1fr;gap:10px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);text-decoration:none;color:var(--body)}
+.rnpr.mine{border-color:var(--rn);box-shadow:0 0 0 1px var(--rn) inset}
+.rnprn{font-size:18px;text-align:center;color:var(--fg)}
+.rnpri{width:132px;aspect-ratio:4/1;object-fit:cover;border-radius:6px;display:block;font-size:11px}
+.rnprt{display:flex;flex-direction:column;gap:2px;min-width:0}.rnprt>span>b{color:var(--fg)}
+.rnprm{font-size:12.5px;color:var(--sub)}.rnprm b{color:var(--fg)}
+.rkup{color:#1a7f37;font-weight:700}.rkdn{color:#C0392B;font-weight:700}
+.rnmore{float:right;font-size:13px;font-weight:600}
+.rnprmore{margin-top:8px}.rnprmore summary{cursor:pointer;color:var(--sub);font-size:14px;padding:6px 0}
+.rkmy{padding:8px 0;border-top:1px dashed var(--line)}.rkmy:first-of-type{border-top:0}
+.rnrel{margin-top:22px}
+@media (max-width:480px){.rnpr{grid-template-columns:26px 92px 1fr;gap:8px;padding:8px}.rnpri{width:92px}.rnprn{font-size:15px}}
+
+.rnprtbl th,.rnprtbl td{padding:8px 6px}.rnprtbl td:nth-child(2) .meta{max-width:none}
+@media (max-width:480px){.rnprtbl{font-size:13px}.rnprtbl th,.rnprtbl td{padding:7px 4px}.rnprtbl td:nth-child(2){min-width:96px}}

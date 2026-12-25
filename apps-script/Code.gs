@@ -38,7 +38,7 @@ const SHEETS = {
   // 12/24 리뉴얼(운영MD팀 · 카테고리 매장 · 기획전 · 편성 회의 · 검색)
   rteam: ['운영팀배정', ['교육생(조|이름)', '운영팀(1~8)', '바꾼 시각']],
   rshop: ['매장배정', ['상품 키', '매장(1~9 · 0=미배정)', '바꾼 시각']],
-  rpromo: ['기획전', ['ID', '만든 시각', '종류', '운영팀', '주인', '이름', '문구', '퀵메뉴 이름', '상품(JSON)', '이미지(JSON)', '수정 시각']],
+  rpromo: ['기획전', ['ID', '만든 시각', '종류', '운영팀', '주인', '이름', '문구', '퀵메뉴 이름', '상품(JSON)', '이미지(JSON)', '수정 시각', '함께 볼 기획전(JSON)']],
   rapply: ['구좌신청', ['시각', '구좌', '신청자', '기획전 ID', '상품 키', '검색어', '이유', '취소 시각']],
   rvote: ['편성투표', ['시각', '구좌#회차', '투표자', '고른 것(JSON)']],
   rstate: ['편성상태', ['키', '값(JSON)', '바꾼 시각']],
@@ -50,6 +50,7 @@ const SHEETS = {
   rbuy: ['바로구매', ['시각', '상품 키', '누가', '기기', '채널']],
   rpv: ['기획전방문', ['시각', '기획전 ID', '들어온 구좌', '누가', '기기', '채널']],
   rimp: ['기획전노출', ['시각', '자리', '누가', '기획전 ID들']],
+  rpc: ['기획전상품클릭', ['시각', '기획전 ID', '상품 키', '누가', '기기', '채널']], // 12/25 기획전 순위 — 기획전 페이지에서 상품을 누른 사람
 };
 
 /* ---------- 처음 한 번 실행 ---------- */
@@ -1572,6 +1573,9 @@ function rnRoute_(p) {
   if (a === 'rnHome') return Object.assign({ ok: true }, cjson_('rn:home', 20, rnHomeData_));
   if (a === 'rnProds') return { ok: true, items: rnProdsPub_(), stores: RN_STORES, bundles: rnBundlesPub_() };
   if (a === 'rnPromo') return rnPromoView_(p);
+  if (a === 'rnPromoRel') return rnPromoRel_(p);
+  if (a === 'rnRank') return Object.assign({ ok: true }, rnRankData_());
+  if (a === 'rnPc') { const who = viewerAny_(p.token, p.anon); const id = String(p.id || '').slice(0, 20), k = String(p.k || '').slice(0, 60); if (id && k) add_('rpc', [now_(), id, k, who, dk_(p.dk), ch_(p.ch)]); return { ok: true }; }
   if (a === 'rnPromos') { const S = rnState_(); const sord = {}; [1, 2, 3, 4, 5, 6, 7, 8].forEach(n => { sord[n] = (S['sord' + n] || {}).order || []; }); return { ok: true, items: rnPromosPub_(), order: rnTabOrder_(), sord: sord, vis: rnPromoVisitors_() }; }
   if (a === 'rnPv') { const who = viewerAny_(p.token, p.anon); const id = String(p.id || '').slice(0, 20); const src = String(p.src || '').replace(/[^a-z0-9]/g, '').slice(0, 10) || 'direct'; add_('rpv', [now_(), id, src, who, dk_(p.dk), ch_(p.ch)]); return { ok: true }; }
   if (a === 'rnImp') { const who = viewerAny_(p.token, p.anon); const ids = (Array.isArray(p.ids) ? p.ids : []).map(x => String(x).slice(0, 20)).filter(Boolean).slice(0, 80); if (ids.length) add_('rimp', [now_(), String(p.at || 'tab').slice(0, 10), who, ids.join(',')]); return { ok: true }; }
@@ -1683,9 +1687,9 @@ function rnBuy_(p) {
 // 개인 기획전 — 한 사람 5개까지(12/24) · id = P+pid(첫 번째) · P+pid-2 ~ -5(추가)
 function rnMyIds_(w) { const b = 'P' + pid_(w.oldTeam, w.name); return [b, b + '-2', b + '-3', b + '-4', b + '-5']; }
 function rnMyPid_(w, id) { const L = rnMyIds_(w); id = String(id || ''); if (!id) return L[0]; if (L.indexOf(id) < 0) throw new Error('내 기획전이 아니에요'); return id; }
-function rnPromoRows_() { return sh_('rpromo').getDataRange().getValues().slice(1).map((r, i) => ({ i: i + 2, id: String(r[0]), at: r[1], kind: String(r[2]), team: +r[3] || 0, own: String(r[4]), name: String(r[5] || ''), sub: String(r[6] || ''), qname: String(r[7] || ''), items: parse_(r[8]) || [], img: parse_(r[9]) || {}, upd: r[10] })); }
+function rnPromoRows_() { return sh_('rpromo').getDataRange().getValues().slice(1).map((r, i) => ({ i: i + 2, id: String(r[0]), at: r[1], kind: String(r[2]), team: +r[3] || 0, own: String(r[4]), name: String(r[5] || ''), sub: String(r[6] || ''), qname: String(r[7] || ''), items: parse_(r[8]) || [], img: parse_(r[9]) || {}, upd: r[10], rel: parse_(r[11]) || null })); }
 function rnReady_(x) { const I = x.img || {}; const need = x.kind === 'team' ? ['main', 'cat', 'top'] : ['cat', 'top', 'icon']; return !!x.name && x.items.length >= (x.kind === 'team' ? 3 : 6) && need.every(k => !!I[k]); }
-function rnPromoCard_(x) { return { id: x.id, kind: x.kind, team: x.team, store: x.team, name: x.name, sub: x.sub, qname: x.qname || x.name.slice(0, 6), img: x.img, n: x.items.length, first: x.items[0] || '', items: x.items, ready: rnReady_(x) }; }
+function rnPromoCard_(x) { return { id: x.id, kind: x.kind, team: x.team, store: x.team, name: x.name, sub: x.sub, qname: x.qname || x.name.slice(0, 6), img: x.img, n: x.items.length, first: x.items[0] || '', items: x.items, ready: rnReady_(x), rel: x.rel || null }; }
 function rnPromosPub_() { return cjson_('rn:promos', 30, () => rnPromoRows_().filter(rnReady_).map(rnPromoCard_)); }
 function rnPromoSave_(p) {
   const w = rnWho_(p.token); const kind = p.kind === 'team' ? 'team' : 'me'; const d = p.data || {};
@@ -1714,12 +1718,54 @@ function rnPromoSave_(p) {
 function rnNeed_(x) { const L = []; if (!x.name) L.push('이름'); const min = x.kind === 'team' ? 3 : 6; if (x.items.length < min) L.push('상품 ' + min + '개 이상(지금 ' + x.items.length + '개)'); const lab = { main: '메인 배너 3:1', cat: '기획전 배너 4:1', top: '상단 2:1', icon: '퀵메뉴 아이콘 1:1' }; (x.kind === 'team' ? ['main', 'cat', 'top'] : ['cat', 'top', 'icon']).forEach(k => { if (!(x.img || {})[k]) L.push(lab[k]); }); return L; }
 function rnPromoView_(p) {
   const id = String(p.id || ''); const x = rnPromoRows_().find(o => o.id === id); if (!x) throw new Error('없는 기획전입니다');
-  const P = rnProdsAll_(); const byK = {}; P.forEach(o => { byK[o.k] = o; });
+  const P = rnProdsFast_(); const byK = {}; P.forEach(o => { byK[o.k] = o; }); // 12/25 손님 화면 — 직전 상품 목록으로 바로
   let viewer = ''; try { viewer = p.token ? viewer_(p.token) : ''; } catch (e) {}
   const canSee = rnReady_(x) || viewer === x.own || (x.kind === 'team' && viewer.indexOf('|') > 0 && rnTeamOf_(viewer) === x.team) || viewer === '강사';
   if (!canSee) throw new Error('아직 준비 중인 기획전이에요');
   const items = x.items.map(k => byK[k]).filter(Boolean).map(o => ({ k: o.k, title: o.title, brand: o.brand, price: o.price, list: o.list, thumb: o.thumb, url: o.url, store: o.store, cart: o.cart, like: o.like, buy: o.buy, ev: o.ev }));
-  return { ok: true, promo: Object.assign(rnPromoCard_(x), { owner: x.kind === 'team' ? '운영' + x.team + '팀' : '운영' + x.team + '팀 MD' }), items: items, visitors: rnPromoVisitors_()[id] || 0 };
+  return { ok: true, promo: Object.assign(rnPromoCard_(x), { owner: x.kind === 'team' ? '운영' + x.team + '팀' : '운영' + x.team + '팀 MD' }), items: items, visitors: rnPromoVisitors_()[id] || 0, rel: rnRelFor_(x) };
+}
+// 12/25 함께 보면 좋은 기획전 — 주인이 고른 것(4개까지 · 권하는 문구) · 안 골랐으면 담은 상품이 겹치는 · 같은 매장 기획전을 자동으로
+function rnRelFor_(x) {
+  const pool = rnPromoRows_().filter(o => o.id !== x.id && rnReady_(o)); const R = x.rel || {};
+  let ids = (Array.isArray(R.ids) ? R.ids : []).filter(i => pool.some(o => o.id === i)); const auto = !ids.length;
+  if (auto) { const V = rnPromoVisitors_(); ids = pool.map(o => [o, o.items.filter(k => x.items.indexOf(k) >= 0).length * 2 + (o.team === x.team ? 1 : 0)]).filter(z => z[1] > 0).sort((a, b) => b[1] - a[1] || (V[b[0].id] || 0) - (V[a[0].id] || 0)).slice(0, 4).map(z => z[0].id); }
+  return { auto: auto, msg: auto ? '' : String(R.msg || ''), items: ids.map(i => { const o = pool.find(z => z.id === i); return { id: o.id, kind: o.kind, team: o.team, name: o.name, sub: o.sub, img: { cat: (o.img || {}).cat || '' } }; }) };
+}
+function rnPromoRel_(p) {
+  const w = rnWho_(p.token); const id = String(p.id || '');
+  const mine = id === 'T' + w.team || id === 'T' + w.team + '-2' || rnMyIds_(w).indexOf(id) >= 0; if (!mine || !(w.team >= 1)) throw new Error('우리 팀 · 내 기획전만 고칠 수 있어요');
+  const msg = clip_(String(p.msg || '').trim(), 40);
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const rows = rnPromoRows_(); const R = rows.find(x => x.id === id); if (!R) throw new Error('먼저 기획전을 저장해 주세요');
+    const ids = (Array.isArray(p.ids) ? p.ids : []).map(String).filter((i, k, A) => i !== id && A.indexOf(i) === k && rows.some(x => x.id === i)).slice(0, 4);
+    const sh = sh_('rpromo'); if (!String(sh.getRange(1, 12).getValue())) sh.getRange(1, 12).setValue('함께 볼 기획전(JSON)');
+    sh.getRange(R.i, 12).setValue(ids.length ? JSON.stringify({ ids: ids, msg: msg }) : '');
+  } finally { lock.releaseLock(); }
+  rnClear_(); return { ok: true };
+}
+// 12/25 기획전 순위 — 방문(사람) · 클릭률(노출된 사람 중 들어온 사람) · 상품 클릭률(들어온 사람 중 상품을 누른 사람) · 상품 인기(담은 상품의 구매 + 장바구니 + 찜)
+function rnRankData_() {
+  return cjson_('rn:rank', 120, () => {
+    const promos = rnPromoRows_().filter(rnReady_); const today = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
+    const M = { imp: {}, vis: {}, pc: {} }, Y = { imp: {}, vis: {}, pc: {} }; const put = (T, id, w) => { (T[id] = T[id] || {})[w] = 1; };
+    const eat = (sheet, idCol, whoCol, key, split) => sh_(sheet).getDataRange().getValues().slice(1).forEach(r => { const w = String(r[whoCol] || ''); if (!w || blocked_(w)) return; const old = day_(r[0]) < today; (split ? String(r[idCol]).split(',') : [String(r[idCol])]).forEach(id => { if (!id) return; put(M[key], id, w); if (old) put(Y[key], id, w); }); });
+    eat('rimp', 3, 2, 'imp', true); eat('rpv', 1, 3, 'vis', false); eat('rpc', 1, 3, 'pc', false);
+    const K = {}; rnProdsFast_().forEach(o => { K[o.k] = o; });
+    const cnt = (T, id) => Object.keys(T[id] || {}).length;
+    const calc = S => promos.map(x => { const I = S.imp[x.id] || {}, V = S.vis[x.id] || {}, C = S.pc[x.id] || {}; const ni = Object.keys(I).length, nv = Object.keys(V).length;
+      const both = Object.keys(V).filter(w => I[w]).length, clk = Object.keys(C).filter(w => V[w]).length;
+      return { id: x.id, imp: ni, vis: nv, ctr: ni >= 5 ? Math.round(both / ni * 1000) / 10 : null, pcr: nv >= 3 ? Math.round(clk / nv * 1000) / 10 : null, pop: x.items.reduce((a, k) => a + (K[k] ? (+K[k].buy || 0) + (+K[k].cart || 0) + (+K[k].like || 0) : 0), 0) }; });
+    const KS = ['vis', 'ctr', 'pcr', 'pop'];
+    const rank = L => { const N = L.length; L.forEach(o => { o.rk = {}; let pt = 0; KS.forEach(k => { const v = o[k]; if (v == null || !(v > 0)) return; o.rk[k] = 1 + L.filter(u => u[k] != null && u[k] > v).length; pt += N - o.rk[k] + 1; }); o.pt = pt; });
+      L.forEach(o => { o.r = o.pt > 0 ? 1 + L.filter(u => u.pt > o.pt || (u.pt === o.pt && u.vis > o.vis)).length : 0; }); return L; };
+    const now = rank(calc(M)), prev = rank(calc(Y)); const pm = {}; prev.forEach(o => { pm[o.id] = o.r; });
+    const hasPrev = prev.some(o => o.r > 0);
+    const items = now.map(o => { const x = promos.find(z => z.id === o.id); return { id: o.id, kind: x.kind, team: x.team, name: x.name, sub: x.sub, img: { cat: (x.img || {}).cat || '' }, n: { imp: o.imp, vis: o.vis, ctr: o.ctr, pcr: o.pcr, pop: o.pop }, rk: o.rk, r: o.r, pr: pm[o.id] || 0 }; })
+      .sort((a, b) => (a.r || 1e9) - (b.r || 1e9) || b.n.vis - a.n.vis || a.name.localeCompare(b.name));
+    return { at: now_(), hasPrev: hasPrev, items: items };
+  });
 }
 // 기획전별 · 들어온 구좌별 서로 다른 방문자 + 홈 방문자(홈을 본 서로 다른 사람) → 구좌 클릭률 = 그 구좌로 기획전에 들어온 사람 ÷ 홈을 본 사람
 function rnFlow_() {
@@ -1928,7 +1974,7 @@ function rnExport_(p) {
   const ok = d => /^\d{4}-\d\d-\d\d$/.test(String(d || ''));
   const from = ok(p.from) ? String(p.from) : '2026-12-28', to = ok(p.to) ? String(p.to) : '9999-12-31';
   const inR = v => { const d = day_(v); return d >= from && d <= to; };
-  const SRC = { main: '메인 배너', quick: '퀵메뉴', band: '띠배너', t1: '하단 테마1', t2: '하단 테마2', t3: '하단 테마3', rec: '추천 검색어', search: '검색', shop: '매장', tab: '기획전 탭', best: '베스트', direct: '직접(링크)' };
+  const SRC = { main: '메인 배너', quick: '퀵메뉴', band: '띠배너', t1: '하단 테마1', t2: '하단 테마2', t3: '하단 테마3', rec: '추천 검색어', search: '검색', shop: '매장', tab: '기획전 탭', best: '베스트', rel: '함께 볼 기획전', rank: '기획전 순위', direct: '직접(링크)' };
   const DEV = {}; let dn = 0; const vid = w => { if (!DEV[w]) DEV[w] = '방문자' + ('000' + (++dn)).slice(-3); return DEV[w]; };
   const promos = rnPromoRows_(); const byId = {}; promos.forEach(x => { byId[x.id] = x; });
   const owner = x => x.kind === 'team' ? '운영' + x.team + '팀' : String(x.own).split('|')[1] || '';
@@ -1937,7 +1983,7 @@ function rnExport_(p) {
   sh_('rpv').getDataRange().getValues().slice(1).forEach(r => { if (!inR(r[0])) return; const id = String(r[1]), w = String(r[3]), sc = String(r[2] || 'direct'); if (!w || blocked_(w)) return; const k = id + '#' + sc + '#' + w; if (seen[k]) return; seen[k] = 1; const x = byId[id]; if (!x) return; const t = String(r[0] instanceof Date ? Utilities.formatDate(r[0], 'Asia/Seoul', 'yyyy-MM-dd HH:mm') : r[0]).slice(0, 16); visits.push([t.slice(0, 10), +t.slice(11, 13) || 0, x.name, x.kind === 'team' ? '팀' : '개인', '운영' + x.team + '팀', RN_STORES[x.team] || '', SRC[sc] || sc, vid(w)]); });
   // 기획전 요약
   const pv = {}, ps = {}; visits.forEach(v => { const k = v[2] + '#' + v[4]; (pv[k] = pv[k] || {})[v[7]] = 1; (ps[k + '#' + v[6]] = ps[k + '#' + v[6]] || {})[v[7]] = 1; });
-  const srcL = ['메인 배너', '퀵메뉴', '띠배너', '하단 테마1', '하단 테마2', '하단 테마3', '추천 검색어', '검색', '매장', '기획전 탭', '베스트', '직접(링크)'];
+  const srcL = ['메인 배너', '퀵메뉴', '띠배너', '하단 테마1', '하단 테마2', '하단 테마3', '추천 검색어', '검색', '매장', '기획전 탭', '베스트', '함께 볼 기획전', '기획전 순위', '직접(링크)'];
   const plist = promos.filter(rnReady_).map(x => { const k = x.name + '#운영' + x.team + '팀'; return [x.name, x.kind === 'team' ? '팀' : '개인', '운영' + x.team + '팀', RN_STORES[x.team] || '', owner(x), x.items.length, Object.keys(pv[k] || {}).length].concat(srcL.map(s => Object.keys(ps[k + '#' + s] || {}).length)); }).sort((a, b) => b[6] - a[6]);
   // 구좌 클릭률 — 홈을 본 사람 중 그 구좌로 기획전에 들어온 사람
   const home = {}; sh_('rimp').getDataRange().getValues().slice(1).forEach(r => { if (!inR(r[0]) || String(r[1]) !== 'home') return; const w = String(r[2]); if (w && !blocked_(w)) home[w] = 1; });
