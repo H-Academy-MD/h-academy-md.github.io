@@ -199,7 +199,7 @@ async function admApi(action) {
   const h = location.hash || '#/';
   const g0 = admGen; const get = () => api(action, { token: auth.a }).then(r => { if (g0 !== admGen) return r; try { localStorage.setItem('adm_' + action, JSON.stringify({ t: Date.now(), r })); } catch (e) {} return r; });
   if (c && c.r && Date.now() - c.t < 12 * 3600e3) {
-    if (Date.now() - c.t > 15000) get().then(r => { if (rnSig(r) === rnSig(c.r) || (location.hash || '#/') !== h) return; clearTimeout(admRrT); admRrT = setTimeout(() => { const a = document.activeElement; if ((location.hash || '#/') !== h || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) || document.querySelector('.modal, .ovl')) return; const y = scrollY; Promise.resolve(route()).then(() => setTimeout(() => scrollTo(0, y), 60)); }, 120); }).catch(() => {});
+    if (Date.now() - c.t > 15000) get().then(r => { if (rnSig(r) === rnSig(c.r) || (location.hash || '#/') !== h) return; clearTimeout(admRrT); admRrT = setTimeout(() => { const a = document.activeElement; if ((location.hash || '#/') !== h || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) || document.querySelector('.modal, .ovl')) return; const y = scrollY; Promise.resolve(route()).then(() => setTimeout(() => scrollTo(0, y), 60)); }, 120); }).catch(e => { if (/입장/.test(String(e && e.message))) { sessionStorage.removeItem('tok_a'); admDrop(); route(); } }); // 12/26 강사 입장이 끝났으면 저장본을 버리고 다시 입장 화면으로
     return c.r;
   }
   return get();
