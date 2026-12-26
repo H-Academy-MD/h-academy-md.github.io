@@ -97,7 +97,7 @@ let RO_MEMO = null;
 function vals_(k) { if (!RO_MEMO) return sh_(k).getDataRange().getValues(); if (!RO_MEMO[k]) RO_MEMO[k] = sh_(k).getDataRange().getValues(); return RO_MEMO[k].slice(); }
 function handle_(p) {
   let out; RO_MEMO = RO_ACTIONS[String(p.action || '')] ? {} : null;
-  try { out = route_(p); } catch (err) { out = { ok: false, error: String(err.message || err) }; }
+  try { out = route_(p); if (ADM_WRITES[String(p.action || '')] && out && out.ok !== false) admClear_(); } catch (err) { out = { ok: false, error: String(err.message || err) }; }
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
 }
 
@@ -178,15 +178,15 @@ function route_(p) {
   if (a === 'presState') return presState_(presWho_(p.token));
   if (a === 'presScore') return presScore_(presWho_(p.token), team_(p.team), p.scores, p.memo);
   if (a === 'presOpen') { need_(p.token, 'a'); const t = String(p.team || ''); if (t && MAIN.indexOf(t) < 0) throw new Error('조를 골라 주세요'); setCfg_('PRES_OPEN', t); add_('log', [now_(), t ? '발표 평가 열기' : '발표 평가 닫기', t, '']); return { ok: true, open: t }; }
-  if (a === 'presAdmin') { need_(p.token, 'a'); return presAdmin_(); }
+  if (a === 'presAdmin') { need_(p.token, 'a'); return cbig_('adm:pres', 600, presAdmin_); } // 12/15 발표 · 평가(지난 기간) — 10분 캐시
   if (a === 'prof') { need_(p.token, 'a'); return prof_(); } // 12/26 속도 재기
   if (a === 'rateOpen') { need_(p.token, 'a'); const on = p.on === 'Y'; setCfg_('RATE_OPEN', on ? 'Y' : ''); if (on && !rateFrom_()) setCfg_('RATE_FROM', 't' + Date.now()); add_('log', [now_(), on ? '반 친구 평가 열기' : '반 친구 평가 닫기', '', '']); return { ok: true, open: on }; }
   if (a === 'rankClass') { viewer_(p.token); return rankClass_(p.token); } // 12/8~ 정량 순위(교육생 화면 · 반 안에서만) — 정량 지표 순위만, 발표 평가 점수는 빼고
   // 강사 (강사 비밀번호)
   if (a === 'adminLogin') return login_(p.pw, 'ADMIN_PW', 'a');
-  if (a === 'adminList') { need_(p.token, 'a'); return { ok: true, rows: adminRows_(), stats: stats_(), persons: personsAll_(), ads: adAll_(), brought: (adStatsAll_()._brought || {}), rateOpen: rateOpen_(), hmClosed: hmClosed_(), rateFrom: rateFrom_() ? Utilities.formatDate(new Date(rateFrom_()), 'Asia/Seoul', 'MM/dd HH:mm') : '' }; }
+  if (a === 'adminList') { need_(p.token, 'a'); return cbig_('adm:list', 60, () => ({ ok: true, rows: adminRows_(), stats: stats_(), persons: personsAll_(), ads: adAll_(), brought: (adStatsAll_()._brought || {}), rateOpen: rateOpen_(), hmClosed: hmClosed_(), rateFrom: rateFrom_() ? Utilities.formatDate(new Date(rateFrom_()), 'Asia/Seoul', 'MM/dd HH:mm') : '' })); }
   if (a === 'adminSet') { need_(p.token, 'a'); return adminSet_(ts_(p.team, p.site), site_(p.site), p.status, p.note); }
-  if (a === 'salesDaily') { need_(p.token, 'a'); return Object.assign({ ok: true }, salesDaily_()); } // 12/16 — H-마켓 일별 추정 매출 · 마켓 입장 기준 구매 전환율(강사만)
+  if (a === 'salesDaily') { need_(p.token, 'a'); return cbig_('adm:sales', 300, () => Object.assign({ ok: true }, salesDaily_())); } // 12/16 — H-마켓 일별 추정 매출 · 마켓 입장 기준 구매 전환율(강사만)
   if (a === 'ping') return { ok: true, time: now_() };
   if (/^rn[A-Z]/.test(String(a || ''))) return rnRoute_(p); // 12/24 리뉴얼 — 아래 '리뉴얼' 묶음
   throw new Error('알 수 없는 요청');
@@ -290,7 +290,7 @@ function peers_(team, site) {
   }
   return out;
 }
-function personsAll_() { const v = vals_('person'); const st = personStatsAll_(); const qa = qAsked_(); const pq = personQuant_(); const ex = {}; vals_('pextra').slice(1).forEach(r => { const k = String(r[0]) + '|' + String(r[1]); (ex[k] = ex[k] || []).push({ n: +r[2], title: (parse_(r[3]) || {}).name || '', on: !!r[4] }); }); const rated = {}, ratedS = {}; const rok = rateOkFn_(); vals_('pscore').slice(1).forEach(r => { if (!rok(r)) return; const k = String(r[4]); rated[k] = (rated[k] || 0) + 1; if (String(r[3]) !== 'fund') ratedS[k] = (ratedS[k] || 0) + 1; }); return v.slice(1).map(r => { const k = String(r[0]) + '|' + String(r[1]); return { pq: pq[k] || null, rated: rated[k] || 0, ratedS: ratedS[k] || 0, extras: (ex[k] || []).sort((a, b) => a.n - b.n), asked: qa[k] || { n: 0, pages: 0 }, team: String(r[0]), name: String(r[1]), store: !!r[3], fund: !!r[4], updated: r[5] ? fmtT_(r[5]) : '', gStore: !!r[7], gFund: !!r[8], stats: st[k] || { store: { lv: st._glv.store }, fund: { lv: st._glv.fund } } }; }); }
+function personsAll_() { const v = vals_('person'); const st = personStatsFast_(); const qa = qAsked_(); const pq = personQuant_(); const ex = {}; vals_('pextra').slice(1).forEach(r => { const k = String(r[0]) + '|' + String(r[1]); (ex[k] = ex[k] || []).push({ n: +r[2], title: (parse_(r[3]) || {}).name || '', on: !!r[4] }); }); const rated = {}, ratedS = {}; const rok = rateOkFn_(); vals_('pscore').slice(1).forEach(r => { if (!rok(r)) return; const k = String(r[4]); rated[k] = (rated[k] || 0) + 1; if (String(r[3]) !== 'fund') ratedS[k] = (ratedS[k] || 0) + 1; }); return v.slice(1).map(r => { const k = String(r[0]) + '|' + String(r[1]); return { pq: pq[k] || null, rated: rated[k] || 0, ratedS: ratedS[k] || 0, extras: (ex[k] || []).sort((a, b) => a.n - b.n), asked: qa[k] || { n: 0, pages: 0 }, team: String(r[0]), name: String(r[1]), store: !!r[3], fund: !!r[4], updated: r[5] ? fmtT_(r[5]) : '', gStore: !!r[7], gFund: !!r[8], stats: st[k] || { store: { lv: st._glv.store }, fund: { lv: st._glv.fund } } }; }); }
 /* ---------- 개인 추가 상품 ---------- */
 const EX_MAX = 10;
 function exRow_(team, name, n) { const v = vals_('pextra'); for (let i = 1; i < v.length; i++) if (String(v[i][0]) === team && String(v[i][1]) === name && +v[i][2] === n) return { i: i + 1, v: v[i] }; return null; }
@@ -453,6 +453,18 @@ function cjson_(key, ttl, fn) {
   const c = CacheService.getScriptCache(); try { const v = c.get(key); if (v) return JSON.parse(v); } catch (e) {}
   const o = fn(); try { const s = JSON.stringify(o); if (s.length < 95000) c.put(key, s, ttl); } catch (e) {} return o;
 }
+// 12/26 큰 값 캐시(100KB 넘는 값은 나눠 저장) — 강사 화면 응답 · 지난 기간 집계
+function cbig_(key, ttl, fn) {
+  const c = CacheService.getScriptCache();
+  try { const m = c.get(key); if (m) { const ks = []; for (let i = 0; i < +m; i++) ks.push(key + '#' + i); const got = c.getAll(ks); if (ks.every(k => got[k] != null)) return JSON.parse(ks.map(k => got[k]).join('')); } } catch (e) {}
+  const o = fn();
+  try { const s = JSON.stringify(o); const parts = {}; let n = 0; for (let i = 0; i < s.length; i += 30000) parts[key + '#' + (n++)] = s.slice(i, i + 30000); if (n <= 30) { c.putAll(parts, ttl); c.put(key, String(n), ttl); } } catch (e) {}
+  return o;
+}
+// 강사가 바꾸는 요청을 하면 강사 화면 캐시를 버림(바뀐 게 바로 보이게) · 교육생 · 손님 기록은 캐시 시간(1~30분) 안에서 늦게 보일 수 있음
+const ADM_KEYS = ['adm:list', 'adm:pres', 'adm:sales', 'adm:pq'];
+const ADM_WRITES = { adminPersonOff: 1, qnaDel: 1, adminExOff: 1, holdOk: 1, hmClose: 1, presOpen: 1, rateOpen: 1, adminSet: 1, rnSetTeam: 1, rnSetShop: 1, rnOn: 1, rnRound: 1, rnLadder: 1, rnAuto: 1, rnHideQ: 1 };
+function admClear_() { try { CacheService.getScriptCache().removeAll(ADM_KEYS); } catch (e) {} }
 function adStatsFast_() { return cjson_('fast:adst', 60, adStatsAll_); }
 function personStatsFast_() { return cjson_('fast:pst', 60, personStatsAll_); }
 // 5분마다 깨워 두기 — 한동안 아무도 안 들어오면 첫 손님이 느림(서버가 잠듦) · 강사가 setupWarm ▶ 한 번 실행하면 됨
@@ -860,7 +872,8 @@ function presScore_(w, team, scores, memo) {
 }
 // 개별 심사 정량 50점 — 대표 상품(H-스토어 1 · H-펀딩랩 1)만 · 12/8~12/15 · 조별 6개 지표 + Q&A 질문 수 = 7개를 사람끼리 순위 → 가중치 점수(PW_P · 값이 0이면 0점)
 const PQ_TO = '2026-12-15';
-function personQuant_() {
+function personQuant_() { return cbig_('adm:pq', 1800, personQuantCalc_); } // 12/26 평가 기간(12/15까지) 집계 — 30분 캐시 · 강사가 보류 · 평가 설정을 바꾸면 버림
+function personQuantCalc_() {
   const inR = t => { const d = day_(t); return d >= PRES_FROM && d <= PQ_TO; };
   const ppl = vals_('person').slice(1).map(r => String(r[0]) + '|' + String(r[1]));
   const q = {}; ppl.forEach(k => { q[k] = { sv: 0, fv: 0, rv: 0, sc: 0, fc: 0, cart: 0, alarm: 0, imp: 0, click: 0, qn: 0, qa: 0 }; }); const lv = { store: 0, fund: 0 };
@@ -1662,7 +1675,7 @@ function prof_() {
   const out = { sheets: {}, fn: {} }; const t = f => { const a = Date.now(); try { f(); } catch (e) { return 'err ' + e.message; } return Date.now() - a; };
   Object.keys(SHEETS).forEach(k => { let n = 0, c = 0; out.sheets[k] = { ms: t(() => { const v = sh_(k).getDataRange().getValues(); n = v.length; c = (v[0] || []).length; }), rows: n, cols: c }; });
   RO_MEMO = null; const C = CacheService.getScriptCache();
-  out.fn.catalog = t(() => { C.remove('rn:cat'); rnCatalog_(); }); out.fn.prodsBuild = t(() => rnProdsBuild_()); out.fn.stats = t(() => stats_()); out.fn.personsAll = t(() => personsAll_()); out.fn.adAll = t(() => adAll_()); out.fn.salesDaily = t(() => salesDaily_()); out.fn.presAdmin = t(() => presAdmin_());
+  out.fn.catalog = t(() => { C.remove('rn:cat'); rnCatalog_(); }); out.fn.prodsBuild = t(() => rnProdsBuild_()); out.fn.stats = t(() => stats_()); out.fn.personsAll = t(() => personsAll_()); out.fn.adAll = t(() => adAll_()); out.fn.salesDaily = t(() => salesDaily_()); out.fn.presAdmin = t(() => presAdmin_()); out.fn.personQuant = t(() => personQuantCalc_()); out.fn.personStats = t(() => personStatsAll_()); out.fn.qAsked = t(() => qAsked_()); out.fn.adStats = t(() => adStatsAll_()); out.fn.teamMap = t(() => rnTeamMap_()); out.fn.rnPop = t(() => rnPop_(Date.now() - 864e5, Date.now())); out.fn.rnAdmin = t(() => rnAdminData_()); out.fn.rnState = t(() => rnState_()); out.fn.cands = t(() => Object.keys(RN_SLOTS).forEach(k => rnCands_(k))); out.fn.rankFull = t(() => rankFull_()); out.fn.hm = t(() => hmResult_({ token: '' }));
   return Object.assign({ ok: true }, out);
 }
 function rnProdsStale_() { try { CacheService.getScriptCache().removeAll(['rn:prods:s', 'rn:prods:t', 'rn:cat']); } catch (e) {} }

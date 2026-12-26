@@ -190,7 +190,22 @@ function demoApi(a, p) {
   demoDB.save(d);
   return { ok: true, ...out };
 }
+// 12/26 강사 화면은 이 탭에 저장해 둔 직전 응답(30분 이내)을 먼저 보여 주고, 뒤에서 새로 받아 바뀌었으면 다시 그림 · 강사가 무언가 바꾸면 저장본을 바로 버림
+const ADM_W = { adminPersonOff: 1, qnaDel: 1, adminExOff: 1, holdOk: 1, hmClose: 1, presOpen: 1, rateOpen: 1, adminSet: 1, rnSetTeam: 1, rnSetShop: 1, rnOn: 1, rnRound: 1, rnLadder: 1, rnAuto: 1, rnHideQ: 1 };
+let admGen = 0; const admDrop = () => { admGen++; try { Object.keys(sessionStorage).filter(k => k.indexOf('adm_') === 0).forEach(k => sessionStorage.removeItem(k)); } catch (e) {} };
+let admRrT = null;
+async function admApi(action) {
+  let c = null; try { c = JSON.parse(sessionStorage.getItem('adm_' + action) || 'null'); } catch (e) {}
+  const h = location.hash || '#/';
+  const g0 = admGen; const get = () => api(action, { token: auth.a }).then(r => { if (g0 !== admGen) return r; try { sessionStorage.setItem('adm_' + action, JSON.stringify({ t: Date.now(), r })); } catch (e) {} return r; });
+  if (c && c.r && Date.now() - c.t < 30 * 60e3) {
+    if (Date.now() - c.t > 15000) get().then(r => { if (rnSig(r) === rnSig(c.r) || (location.hash || '#/') !== h) return; clearTimeout(admRrT); admRrT = setTimeout(() => { const a = document.activeElement; if ((location.hash || '#/') !== h || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) || document.querySelector('.modal, .ovl')) return; const y = scrollY; Promise.resolve(route()).then(() => setTimeout(() => scrollTo(0, y), 60)); }, 120); }).catch(() => {});
+    return c.r;
+  }
+  return get();
+}
 async function api(action, params = {}) {
+  if (ADM_W[action]) admDrop();
   if (DEMO) { await new Promise(r => setTimeout(r, 120)); return demoApi(action, params); }
   const body = JSON.stringify({ action, ...params });
   // 자동 재시도 — 여럿이 한꺼번에 눌러 구글 동시 실행 한도(30)에 걸리거나 잠깐 끊기면 1.5초 · 3초 뒤 다시(교육생에게는 오류가 안 보이게)
@@ -727,7 +742,7 @@ const RN_DAY = ['tab', 'main', 'quick', 'rec', 'band', 'theme1', 'theme2', 'them
 async function vAdminRn() {
   if (!auth.a) return gate('a', vAdminRn); loading();
   try {
-    const r = await api('rnAdmin', { token: auth.a }); const pv = {}; r.promos.forEach(p => { pv[p.id] = p; });
+    const r = await admApi('rnAdmin'); const pv = {}; r.promos.forEach(p => { pv[p.id] = p; });
     const cname = (s, c) => !c ? '' : s === 'tab' ? c.name : s === 'rec' ? '🔍 ' + c.q + ' → ' + c.name : s.indexOf('theme') === 0 ? (c.ptitle || '') + ' → ' + c.name : c.name + (c.team ? ' · 운영' + c.team + '팀' : '');
     const phB = p => ({ idle: '<span class="pill p-gray">대기</span>', open: '<span class="pill p-ok">투표 중</span>', closed: '<span class="pill p-warn">마감 · 확정 전</span>', done: '<span class="pill p-fund">편성 완료</span>' })[p] || p;
     const slotRow = s => { const x = r.slots[s]; const T = x.tally || { voters: 0, rank: [] }; return `<div class="card rnadm"><div class="rnah"><b>${esc(x.label)}</b> ${phB(x.phase)} <small class="meta">${x.r}회차 · 후보 ${x.cands.length}${RN_APPLY_S.indexOf(s) >= 0 ? ' (신청 ' + x.apps + ')' : ''} · 1인 ${x.votes}표 · 상위 ${x.n}개 · 투표 ${T.voters}명</small></div>
@@ -1755,7 +1770,7 @@ async function vAdmin(tab = 'review') {
   if (!auth.a) return gate('a', () => vAdmin(tab));
   loading();
   try {
-    const { rows, stats, persons = [], ads = [], brought = {}, rateOpen = false, rateFrom = '', hmClosed = false } = await api('adminList', { token: auth.a });
+    const { rows, stats, persons = [], ads = [], brought = {}, rateOpen = false, rateFrom = '', hmClosed = false } = await admApi('adminList');
     const gst = (x, si) => { const v = (x.stats || {})[si] || {}; return `${v.lv ? (((v.click || 0) / v.lv * 100).toFixed(1) + '%') : '—'} · ${v.visit || 0} · ♥${v.like || 0} · ${si === 'store' ? v.cart || 0 : v.alarm || 0}${v.out ? `<small class="meta">(외부 ${v.out})</small>` : ''} · ${v.n ? v.avg + '(' + v.n + ')' : '—'}`; };
     const pc = (a, b) => b ? (a / b * 100).toFixed(1) + '%' : '—';
     const xs = [...new Set(rows.map(r => r.team).filter(isExtra))];
@@ -2451,7 +2466,7 @@ async function vPresAdmin() {
   if (!auth.a) return gate('a', vPresAdmin);
   loading();
   let R;
-  try { R = await api('presAdmin', { token: auth.a }); } catch (e) { view.innerHTML = adminBar('pres') + errBox(e); return; }
+  try { R = await admApi('presAdmin'); } catch (e) { view.innerHTML = adminBar('pres') + errBox(e); return; }
   const pc = x => (x * 100).toFixed(1) + '%';
   const rows = R.rows.slice();
   const BR = R.brought || {}; const br = t => BR[t] || 0; // 동점이면 지인 링크로 데려온 지인이 많은 조가 앞(12/9)
