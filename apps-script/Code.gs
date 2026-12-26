@@ -162,7 +162,7 @@ function route_(p) {
   if (a === 'aiCheck') return aiCheck_(p);
   if (a === 'shopAsk') return shopAsk_(p); // 쇼미(AI 쇼핑 도우미 · 12/11)
   if (a === 'shopBuild') return shopBuild_(p);
-  if (a === 'holdOk') { need_(p.token, 'a'); const id = String(p.id || '').slice(0, 80); const L = String(cfg_('HOLD_OK') || '').split(',').map(x => x.trim()).filter(Boolean).filter(x => x !== id); if (p.on === 'Y') L.push(id); setCfg_('HOLD_OK', L.join(',')); try { CacheService.getScriptCache().removeAll(['hold1', 'rankFull2', 'fast:adst', 'fast:pst']); } catch (e) {} add_('log', [now_(), p.on === 'Y' ? '자동 보류 풀기' : '자동 보류 다시', id, '']); return { ok: true }; } // 자동 보류(12/12)
+  if (a === 'holdOk') { need_(p.token, 'a'); const id = String(p.id || '').slice(0, 80); const L = String(cfg_('HOLD_OK') || '').split(',').map(x => x.trim()).filter(Boolean).filter(x => x !== id); if (p.on === 'Y') L.push(id); setCfg_('HOLD_OK', L.join(',')); try { CacheService.getScriptCache().removeAll(['hold1', 'rankFull2', 'fast:adst', 'fast:pst2']); } catch (e) {} add_('log', [now_(), p.on === 'Y' ? '자동 보류 풀기' : '자동 보류 다시', id, '']); return { ok: true }; } // 자동 보류(12/12)
   if (a === 'hmAct') return hmAct_(p); // H-머니 구매 체험(12/11)
   if (a === 'hmMine') { const w = hmPersonViewer_(p.token); return { ok: true, open: rateOpen_() && !hmClosed_(), closed: hmClosed_(), mine: hmMine_(w) }; }
   if (a === 'hmResult') return hmResult_(p);
@@ -184,7 +184,7 @@ function route_(p) {
   if (a === 'rankClass') { viewer_(p.token); return rankClass_(p.token); } // 12/8~ 정량 순위(교육생 화면 · 반 안에서만) — 정량 지표 순위만, 발표 평가 점수는 빼고
   // 강사 (강사 비밀번호)
   if (a === 'adminLogin') return login_(p.pw, 'ADMIN_PW', 'a');
-  if (a === 'adminList') { need_(p.token, 'a'); return cbig_('adm:list', 60, () => ({ ok: true, rows: adminRows_(), stats: stats_(), persons: personsAll_(), ads: adAll_(), brought: (adStatsAll_()._brought || {}), rateOpen: rateOpen_(), hmClosed: hmClosed_(), rateFrom: rateFrom_() ? Utilities.formatDate(new Date(rateFrom_()), 'Asia/Seoul', 'MM/dd HH:mm') : '' })); }
+  if (a === 'adminList') { need_(p.token, 'a'); return cbig_('adm:list', 180, () => ({ ok: true, rows: adminRows_(), stats: cbig_('adm:stats', 300, stats_), persons: personsAll_(), ads: adAll_(), brought: (adStatsAll_()._brought || {}), rateOpen: rateOpen_(), hmClosed: hmClosed_(), rateFrom: rateFrom_() ? Utilities.formatDate(new Date(rateFrom_()), 'Asia/Seoul', 'MM/dd HH:mm') : '' })); }
   if (a === 'adminSet') { need_(p.token, 'a'); return adminSet_(ts_(p.team, p.site), site_(p.site), p.status, p.note); }
   if (a === 'salesDaily') { need_(p.token, 'a'); return cbig_('adm:sales', 300, () => Object.assign({ ok: true }, salesDaily_())); } // 12/16 — H-마켓 일별 추정 매출 · 마켓 입장 기준 구매 전환율(강사만)
   if (a === 'ping') return { ok: true, time: now_() };
@@ -462,13 +462,13 @@ function cbig_(key, ttl, fn) {
   return o;
 }
 // 강사가 바꾸는 요청을 하면 강사 화면 캐시를 버림(바뀐 게 바로 보이게) · 교육생 · 손님 기록은 캐시 시간(1~30분) 안에서 늦게 보일 수 있음
-const ADM_KEYS = ['adm:list', 'adm:pres', 'adm:sales', 'adm:pq'];
+const ADM_KEYS = ['adm:list', 'adm:pres', 'adm:sales', 'adm:pq', 'adm:stats', 'fast:pst2'];
 const ADM_WRITES = { adminPersonOff: 1, qnaDel: 1, adminExOff: 1, holdOk: 1, hmClose: 1, presOpen: 1, rateOpen: 1, adminSet: 1, rnSetTeam: 1, rnSetShop: 1, rnOn: 1, rnRound: 1, rnLadder: 1, rnAuto: 1, rnHideQ: 1 };
 function admClear_() { try { CacheService.getScriptCache().removeAll(ADM_KEYS); } catch (e) {} }
 function adStatsFast_() { return cjson_('fast:adst', 60, adStatsAll_); }
-function personStatsFast_() { return cjson_('fast:pst', 60, personStatsAll_); }
+function personStatsFast_() { return cbig_('fast:pst2', 300, personStatsAll_); } // 12/26 1분 → 5분(100KB 넘어도 저장)
 // 5분마다 깨워 두기 — 한동안 아무도 안 들어오면 첫 손님이 느림(서버가 잠듦) · 강사가 setupWarm ▶ 한 번 실행하면 됨
-function warmUp() { try { const c = CacheService.getScriptCache(); try { HOLD_MEMO = null; const r = holdCalc_(); c.put('hold1', JSON.stringify(r), 900); HOLD_MEMO = r; } catch (e) {} c.remove('fast:adst'); c.remove('fast:pst'); adStatsFast_(); personStatsFast_(); try { c.remove('rankFull2'); rankFull_(); } catch (e) {} } catch (e) {} } // 자동 보류도 5분마다 미리 계산(12/12) · 정량 순위도 미리 계산(12/14)
+function warmUp() { try { const c = CacheService.getScriptCache(); try { HOLD_MEMO = null; const r = holdCalc_(); c.put('hold1', JSON.stringify(r), 900); HOLD_MEMO = r; } catch (e) {} c.remove('fast:adst'); c.remove('fast:pst2'); adStatsFast_(); personStatsFast_(); try { c.remove('rankFull2'); rankFull_(); } catch (e) {} } catch (e) {} } // 자동 보류도 5분마다 미리 계산(12/12) · 정량 순위도 미리 계산(12/14)
 function setupWarm() { ScriptApp.getProjectTriggers().forEach(t => { if (t.getHandlerFunction() === 'warmUp') ScriptApp.deleteTrigger(t); }); ScriptApp.newTrigger('warmUp').timeBased().everyMinutes(5).create(); warmUp(); Logger.log('✅ 5분마다 깨워 두기 켬'); }
 function adStatsAll_() {
   const m = {}; const day = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd'); const brought = {};
@@ -1667,9 +1667,11 @@ function rnWho_(token) {
 }
 /* ---------- 상품(H-스토어 전체) ---------- */
 function rnRuleStore_(title) { const t = String(title || ''); for (const r of RN_RULES) if (r[1].test(t)) return r[0]; return 0; }
-function rnProdsAll_() { const c = CacheService.getScriptCache(); try { const v = c.get('rn:prods'); if (v) return JSON.parse(v); } catch (e) {} const o = rnProdsBuild_(); try { const s = JSON.stringify(o); if (s.length < 95000) { c.put('rn:prods', s, 60); c.put('rn:prods:s', s, 21600); c.put('rn:prods:t', String(Date.now()), 21600); } } catch (e) {} return o; }
+function rnProdsAll_() { if (RO_MEMO && RO_MEMO.__pa) return RO_MEMO.__pa; const r = rnProdsAll0_(); if (RO_MEMO) RO_MEMO.__pa = r; return r; } // 12/26 한 요청 안에서는 한 번만
+function rnProdsAll0_() { const c = CacheService.getScriptCache(); try { const v = c.get('rn:prods'); if (v) return JSON.parse(v); } catch (e) {} const o = rnProdsBuild_(); try { const s = JSON.stringify(o); if (s.length < 95000) { c.put('rn:prods', s, 60); c.put('rn:prods:s', s, 21600); c.put('rn:prods:t', String(Date.now()), 21600); } } catch (e) {} return o; }
 // 12/25 손님 화면(홈 · 상품 목록 · 묶음)은 기다리지 않게 — 1분 캐시가 지났으면 직전 값을 바로 씀(판매 · 찜 숫자는 몇 분 늦을 수 있음)
-function rnProdsFast_() { const c = CacheService.getScriptCache(); try { const v = c.get('rn:prods'); if (v) return JSON.parse(v); const t = +c.get('rn:prods:t') || 0; const sv = Date.now() - t < 21600000 ? c.get('rn:prods:s') : null; if (sv) return JSON.parse(sv); } catch (e) {} return rnProdsAll_(); } // 12/26 직전 값은 6시간까지(밤새 비어 아침 첫 손님이 15초 기다리던 것 없앰) · 상품을 올리고 내리거나 매장을 옮기면 바로 버림 · 교육생 화면 · 구매는 1분마다 새로 만들어 채워 둠
+function rnProdsFast_() { if (RO_MEMO && (RO_MEMO.__pf || RO_MEMO.__pa)) return RO_MEMO.__pf || RO_MEMO.__pa; const r = rnProdsFast0_(); if (RO_MEMO) RO_MEMO.__pf = r; return r; }
+function rnProdsFast0_() { const c = CacheService.getScriptCache(); try { const v = c.get('rn:prods'); if (v) return JSON.parse(v); const t = +c.get('rn:prods:t') || 0; const sv = Date.now() - t < 21600000 ? c.get('rn:prods:s') : null; if (sv) return JSON.parse(sv); } catch (e) {} return rnProdsAll_(); } // 12/26 직전 값은 6시간까지(밤새 비어 아침 첫 손님이 15초 기다리던 것 없앰) · 상품을 올리고 내리거나 매장을 옮기면 바로 버림 · 교육생 화면 · 구매는 1분마다 새로 만들어 채워 둠
 // 12/26 속도 재기(강사만) — 시트마다 읽는 시간 · 줄 수 · 무거운 계산 시간
 function prof_() {
   const out = { sheets: {}, fn: {} }; const t = f => { const a = Date.now(); try { f(); } catch (e) { return 'err ' + e.message; } return Date.now() - a; };
@@ -1722,7 +1724,8 @@ function rnBuy_(p) {
 // 개인 기획전 — 한 사람 5개까지(12/24) · id = P+pid(첫 번째) · P+pid-2 ~ -5(추가)
 function rnMyIds_(w) { const b = 'P' + pid_(w.oldTeam, w.name); return [b, b + '-2', b + '-3', b + '-4', b + '-5']; }
 function rnMyPid_(w, id) { const L = rnMyIds_(w); id = String(id || ''); if (!id) return L[0]; if (L.indexOf(id) < 0) throw new Error('내 기획전이 아니에요'); return id; }
-function rnPromoRows_() { return vals_('rpromo').slice(1).map((r, i) => ({ i: i + 2, id: String(r[0]), at: r[1], kind: String(r[2]), team: +r[3] || 0, own: String(r[4]), name: String(r[5] || ''), sub: String(r[6] || ''), qname: String(r[7] || ''), items: parse_(r[8]) || [], img: parse_(r[9]) || {}, upd: r[10], rel: parse_(r[11]) || null })); }
+function rnPromoRows_() { if (RO_MEMO && RO_MEMO.__pr) return RO_MEMO.__pr; const r = rnPromoRows0_(); if (RO_MEMO) RO_MEMO.__pr = r; return r; }
+function rnPromoRows0_() { return vals_('rpromo').slice(1).map((r, i) => ({ i: i + 2, id: String(r[0]), at: r[1], kind: String(r[2]), team: +r[3] || 0, own: String(r[4]), name: String(r[5] || ''), sub: String(r[6] || ''), qname: String(r[7] || ''), items: parse_(r[8]) || [], img: parse_(r[9]) || {}, upd: r[10], rel: parse_(r[11]) || null })); }
 function rnReady_(x) { const I = x.img || {}; const need = x.kind === 'team' ? ['main', 'cat', 'top'] : ['cat', 'top', 'icon']; return !!x.name && x.items.length >= (x.kind === 'team' ? 3 : 6) && need.every(k => !!I[k]); }
 function rnPromoCard_(x) { return { id: x.id, kind: x.kind, team: x.team, store: x.team, name: x.name, sub: x.sub, qname: x.qname || x.name.slice(0, 6), img: x.img, n: x.items.length, first: x.items[0] || '', items: x.items, ready: rnReady_(x), rel: x.rel || null, made: x.at instanceof Date ? Utilities.formatDate(x.at, 'Asia/Seoul', 'yyyy-MM-dd HH:mm:ss') : String(x.at || '') }; } // 12/25 made = 처음 만든 시각(NEW 탭)
 function rnPromosPub_() { return cjson_('rn:promos', 30, () => rnPromoRows_().filter(rnReady_).map(rnPromoCard_)); }
