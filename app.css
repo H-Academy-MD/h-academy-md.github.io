@@ -722,3 +722,5 @@ tr.adtop td{border-top:2px solid var(--line)}
 .rntbl td.r,.rntbl th.r{text-align:right}.rntbl td{vertical-align:middle}
 .rntbl tr.mine td{background:#EAF0F8}.rntbl tr.sum td{color:var(--sub);border-top:2px solid var(--line)}
 .qfail{color:#C0392B}
+.qchips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}.qchips a{padding:4px 10px;border:1px solid var(--line);border-radius:999px;font-size:13px;text-decoration:none;color:var(--body);background:var(--surface)}.qchips a b{color:var(--sub);font-weight:600;margin-left:2px}.qchips a.on{background:var(--rn);border-color:var(--rn);color:#fff}.qchips a.on b{color:#fff}.qchips a.my{border-color:var(--rn)}
+.qcat td a{text-decoration:none;color:inherit}.qcat td a b{border-bottom:1px dashed var(--sub)}

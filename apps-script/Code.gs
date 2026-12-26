@@ -1958,7 +1958,7 @@ function rnQStat_(rg) {
     const k = K[c]; k.times++; k.who[w] = 1; (k.top[nq] = k.top[nq] || {})[w] = 1; if (n <= 0) { k.fail++; k.fwho[w] = 1; }
   });
   const nm = nq => (T[nq] || {}).q || nq, cnt = o => Object.keys(o).length, topOf = M => Object.keys(M).sort((a, b) => cnt(M[b]) - cnt(M[a]))[0];
-  const terms = Object.keys(T).map(k => { const x = T[k]; return { q: x.q, c: x.c, n: cnt(x.who), times: x.times, res: x.n, fail: x.n === 0 }; }).sort((a, b) => b.n - a.n || b.times - a.times).slice(0, 100);
+  const terms = Object.keys(T).map(k => { const x = T[k]; return { q: x.q, c: x.c, n: cnt(x.who), times: x.times, res: x.n, fail: x.n === 0 }; }).sort((a, b) => b.n - a.n || b.times - a.times).slice(0, 600); // 12/26 카테고리별 목록용으로 넉넉히
   const cats = Object.keys(K).map(c => { const k = K[c]; return { c: +c, name: +c ? RN_STORES[c] : '미분류', times: k.times, n: cnt(k.who), fail: k.fail, fn: cnt(k.fwho), top: Object.keys(k.top).sort((a, b) => cnt(k.top[b]) - cnt(k.top[a])).slice(0, 3).map(nm) }; });
   const days = Object.keys(D).sort().reverse().map(dy => { const d = D[dy]; const tq = topOf(d.q), fq = topOf(d.fq); return { d: dy, times: d.times, n: cnt(d.who), fail: d.fail, top: tq ? nm(tq) : '', topN: tq ? cnt(d.q[tq]) : 0, ftop: fq ? nm(fq) : '', ftopN: fq ? cnt(d.fq[fq]) : 0 }; });
   return { range: rg, from: from, at: now_(), cats: cats, terms: terms, days: days, stores: RN_STORES };
