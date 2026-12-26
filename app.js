@@ -305,7 +305,7 @@ const rnPcard = (o, href, extra) => { const ev = rnEv(o), off = rnOffTxt(o); con
 function rnShortcuts(L, cur, attr) { const M = {}; L.forEach(o => { const e = rnEv(o); if (e) M[e.n] = (M[e.n] || 0) + 1; }); const dn = L.filter(o => o.list > o.price).length; const ks = Object.keys(M); if (!ks.length && !dn) return ''; return `<div class="rnchips rnscs">${ks.map(n => `<button class="${cur === 'e:' + n ? 'on' : ''}" ${attr}="e:${esc(n)}">${esc(n)} <small>${M[n]}</small></button>`).join('')}${dn ? `<button class="${cur === 'd' ? 'on' : ''}" ${attr}="d">할인 상품 <small>${dn}</small></button>` : ''}${cur ? `<button ${attr}="">✕ 풀기</button>` : ''}</div>`; }
 const rnScF = cur => !cur ? () => true : cur === 'd' ? o => o.list > o.price : o => { const e = rnEv(o); return !!e && 'e:' + e.n === cur; };
 // 12/25 기획전 순위 — 들어온 사람 수 하나로(같은 사람은 하루에 한 번 · DAU 합) · ▲▼ = 지난 수업일 대비
-const rkMv = (pr, r) => !r ? '' : !pr ? '<small class="rkup">NEW</small>' : pr > r ? `<small class="rkup">▲${pr - r}</small>` : pr < r ? `<small class="rkdn">▼${r - pr}</small>` : '<small class="meta">–</small>';
+const rkMv = (pr, r) => !r ? '' : !pr ? '<small class="rkup">새로 진입</small>' : pr > r ? `<small class="rkup">▲${pr - r}</small>` : pr < r ? `<small class="rkdn">▼${r - pr}</small>` : '<small class="meta">–</small>';
 const rkRow = (x, src, mine, base) => `<a class="rnpr${mine ? ' mine' : ''}" href="#/promo/${esc(x.id)}/${src}"><div class="rnprb">${rnImg(x.img.cat, x.name, 'rnpri')}<b class="rnprn${x.r === 1 ? ' top' : ''}">${x.r ? (x.r === 1 ? '👑 1위' : x.r + '위') : '—'}</b></div><span class="rnprt"><span><b>${esc(x.name)}</b> ${base ? rkMv(x.pr, x.r) : ''}</span><small class="meta">${x.kind === 'team' ? '팀 기획전' : '개인 기획전'} · ${esc(RNS[x.team] || '')}</small><small class="rnprm">들어온 사람 <b>${x.n.vis}명</b></small></span></a>`;
 const RN_DAYS = ['2026-12-24', '2026-12-28', '2026-12-30', '2026-12-31']; // 수업일(서버 RN_CLASS_DAYS와 같게)
 const rkBase = b => b ? `${+b.slice(5, 7)}/${+b.slice(8, 10)} 수업 끝` : '';
@@ -405,7 +405,7 @@ async function rnRankView() {
     const table = `<div class="tblw"><table class="rank rnprtbl"><thead><tr><th>순위${B ? ` <small class="meta">(${rkBase(B)} 대비)</small>` : ''}</th><th>기획전</th><th class="r">들어온 사람</th></tr></thead><tbody>${L.map(x => `<tr class="${myIds.indexOf(x.id) >= 0 ? 'mine' : ''}"><td>${x.r ? `<b>${x.r === 1 ? '👑 ' : ''}${x.r}</b> ${B ? rkMv(x.pr, x.r) : ''}` : '<span class="meta">—</span>'}</td><td><a href="#/promo/${esc(x.id)}/rank"><b>${esc(x.name)}</b></a><br><small class="meta">${x.kind === 'team' ? '팀' : '개인'} · ${esc(RNS[x.team] || '')}</small></td><td class="r"><b>${x.n.vis}명</b></td></tr>`).join('')}</tbody></table></div>`;
     view.innerHTML = (d ? rnBar('best', d) : '') + `<div class="rnshead"><h1>🏆 기획전 순위</h1><span class="meta">완성된 기획전 ${L.length}개 · 2분마다 갱신${K.at ? ' · ' + esc(String(K.at).slice(5, 16)) + ' 기준' : ''}</span></div>`
       + myBox + riseBox + (L.length ? table : rnWaitBox('기획전 순위', '기획전을 완성하면 여기에 들어와요'))
-      + `<p class="cap">※ 순위 = 기획전 페이지에 들어온 사람 수 · 같은 사람은 하루에 여러 번 들어와도 한 번(다른 날 또 오면 또 셈 · 교육생 · 강사 · 손님 모두 같은 기준) · 사람 수가 같으면 같은 순위 · 처음부터 지금까지 모든 기록${B ? ` · ▲▼ = ${rkBase(B)} 순위와 비교(휴일에 들어온 사람도 바로 반영)` : ''}</p>` + rnFoot();
+      + `<p class="cap">※ 순위 = 기획전 페이지에 들어온 사람 수 · 같은 사람은 하루에 여러 번 들어와도 한 번(다른 날 또 오면 또 셈 · 교육생 · 강사 · 손님 모두 같은 기준) · 사람 수가 같으면 같은 순위 · 처음부터 지금까지 모든 기록${B ? ` · ▲▼ = ${rkBase(B)} 순위와 비교(휴일에 들어온 사람도 바로 반영) · 새로 진입 = ${rkBase(B)}엔 들어온 사람이 없었는데 지금 생긴 기획전` : ''}</p>` + rnFoot();
     if (d) rnBindBar(d);
   } catch (e) { view.innerHTML = errBox(e) + rnFoot(); }
 }
@@ -641,13 +641,13 @@ async function rnNew() {
     const NP = base ? (M.items || []).filter(x => x.made && x.made.slice(0, 10) > base).sort((a, b) => b.made.localeCompare(a.made)) : [];
     const npCard = x => `<a class="rnpb" href="#/promo/${esc(x.id)}/new">${rnImg(x.img.cat, x.name, '')}${rnTitle(x.name, x.sub)}<em class="rntag">NEW ${rnMd(x.made.slice(0, 10))} · ${x.kind === 'team' ? '팀 · ' : ''}${esc(RNS[x.team] || '')}</em></a>`;
     view.innerHTML = (d ? rnBar('new', d) : '') + `<div class="rnshead"><h1>NEW</h1><span class="meta">새 기획전 · 신상품</span></div>`
-      + `<section class="rnsec"><h2>새 기획전 <small class="meta">${base ? rkBase(base) + ' 뒤 새로 만든 기획전 · 최근 순 · ' + NP.length + '개' : ''}</small></h2>`
+      + `<section class="rnsec"><h2>새 기획전 <small class="meta">${base ? rkBase(base) + ' 뒤 · ' + NP.length + '개' : ''}</small></h2>`
       + (NP.length ? `<div class="rnplist two">${NP.slice(0, 6).map(npCard).join('')}</div>${NP.length > 6 ? `<details class="rnprmore"><summary>나머지 ${NP.length - 6}개 더 보기</summary><div class="rnplist two">${NP.slice(6).map(npCard).join('')}</div></details>` : ''}`
         : `<div class="rnzero"><b>아직 새로 만든 기획전이 없어요</b><p>기획전을 완성하면 여기 맨 앞에 나와요</p></div>`) + '</section>'
-      + `<section class="rnsec"><h2>신상품 <small class="meta">H-마켓에 새로 들어온 상품 · 최근 순 · 오늘 ${nToday}개 · 전체 ${L.length}개</small></h2>`
+      + `<section class="rnsec"><h2>신상품 <small class="meta">오늘 ${nToday}개 · 전체 ${L.length}개</small></h2>`
       + (L.length ? `<div class="rnchips">${Object.keys(byS).sort((a, b) => byS[b] - byS[a]).map(n => `<span class="pill p-gray">${esc(RNS[n] || '')} ${byS[n]}</span>`).join(' ')}</div><section class="rnsec"><div class="rngrid">${L.slice(0, 60).map(o => rnPcard(o, o.url, `<div class="rnps"><b class="rnnew">NEW</b> ${rnMd(o.nt.slice(0, 10))} 입점</div>`)).join('')}</div></section>`
         : '<div class="rnzero"><b>아직 새로 들어온 상품이 없어요</b><p>추가 상품을 등록하면 여기 맨 앞에 나와요</p></div>') + '</section>'
-      + `<p class="cap">※ 새 기획전 = 지난 수업일(${base ? rkBase(base) : '—'}) 뒤 처음 만든 완성 기획전 · 신상품 = H-마켓에 처음 보인 날 기준 · 12/24 리뉴얼 전 상품은 빠짐</p>` + rnFoot();
+      + `<p class="cap">※ 새 기획전 = 지난 수업일(${base ? rkBase(base) : '—'}) 뒤 처음 만든 완성 기획전 · 최근 순 · 신상품 = H-마켓에 처음 보인 날 기준 · 최근 순 · 12/24 리뉴얼 전 상품은 빠짐</p>` + rnFoot();
     if (d) rnBindBar(d);
   } catch (e) { view.innerHTML = errBox(e) + rnFoot(); }
 }
