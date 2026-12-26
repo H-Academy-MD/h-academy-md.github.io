@@ -446,7 +446,7 @@ async function rnPromosView() {
     const [d, M] = await Promise.all([rnData(), rnPromosGet()]); const by = {}; (M.items || []).forEach(p => { by[p.id] = p; });
     const ids = ((M.order || {}).order || []).filter(id => by[id]); (M.items || []).forEach(p => { if (ids.indexOf(p.id) < 0) ids.push(p.id); });
     view.innerHTML = rnBar('promos', d) + `<div class="rnshead"><h1>기획전</h1><span class="meta">${ids.length}개 · 사다리타기로 첫 순서 → 본 사람 10명이 넘으면 배너 클릭률 순(30분마다)</span></div>`
-      + (ids.length ? `<div class="rnplist two">${ids.map(id => { const p = by[id]; return `<a class="rnpb" href="#/promo/${esc(id)}/tab">${rnImg(p.img.cat, p.name, '')}${rnTitle(p.name, p.sub)}<em class="rntag">${p.kind === 'team' ? '팀 · ' : ''}${esc(RNS[p.team] || '')}</em></a>`; }).join('')}</div>` : rnWaitBox('기획전', '12/24 기획전을 만들면 여기에 모여요')) + rnFoot();
+      + (ids.length ? `<div class="rnplist two big">${ids.map(id => { const p = by[id]; return `<a class="rnpb" href="#/promo/${esc(id)}/tab">${rnImg(safeUrl(p.img.top) ? p.img.top : p.img.cat, p.name, '')}${rnTitle(p.name, p.sub)}<em class="rntag">${p.kind === 'team' ? '팀 · ' : ''}${esc(RNS[p.team] || '')}</em></a>`; }).join('')}</div>` : rnWaitBox('기획전', '12/24 기획전을 만들면 여기에 모여요')) + rnFoot();
     rnBindBar(d);
     const k = 'rnimp_' + ids.length; if (ids.length && !ss.get(k)) { ss.set(k, 1); api('rnImp', { ...feedArgs(), at: 'tab', ids }).catch(() => {}); }
   } catch (e) { view.innerHTML = errBox(e) + rnFoot(); }

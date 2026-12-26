@@ -715,3 +715,5 @@ tr.adtop td{border-top:2px solid var(--line)}
 
 .rnprtbl th,.rnprtbl td{padding:8px 6px}.rnprtbl td:nth-child(2) .meta{max-width:none}
 @media (max-width:480px){.rnprtbl{font-size:13px}.rnprtbl th,.rnprtbl td{padding:7px 4px}.rnprtbl td:nth-child(2){min-width:96px}}
+/* 12/26 기획전 탭 배너 키움 — 2:1(기획전 상단 이미지 그대로) · 간격 넓힘 · 다른 화면의 4:1 배너는 그대로 */
+.rnplist.big{gap:18px}.rnplist.big .rnpb{aspect-ratio:2/1;border-radius:14px}.rnplist.big .rnpb .rnov{padding:36px 16px 14px;gap:4px}.rnplist.big .rnpb .rnov b{font-size:20px}.rnplist.big .rnpb .rnov span{font-size:14px}.rnplist.big .rnpb .rntag{top:10px;right:10px;font-size:12px;padding:2px 9px}
