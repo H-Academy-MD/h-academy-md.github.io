@@ -1853,7 +1853,7 @@ function rnCands_(slot) {
   if (slot === 'tab') return [1, 2, 3, 4, 5, 6, 7, 8].map(n => ({ id: String(n), team: n, name: RN_STORES[n] }));
   const promos = rnPromoRows_(); const byId = {}; promos.forEach(x => { byId[x.id] = x; });
   if (slot === 'main') { const S = rnState_(); return [1, 2, 3, 4, 5, 6, 7, 8].map(n => { const pk = ((S['mainpick' + n] || {}).id) || ('T' + n); const L = [pk, 'T' + n, 'T' + n + '-2'].map(id => byId[id]).filter(x => x && x.kind === 'team' && x.team === n && rnReady_(x)); return L[0]; }).filter(Boolean).map(x => ({ id: x.id, team: x.team, pid: x.id, name: x.name, sub: x.sub })); } // 팀당 1개 — 팀이 고른 후보(없거나 미완성이면 완성된 다른 하나)
-  const P = rnProdsAll_(); const byK = {}; P.forEach(o => { byK[o.k] = o; });
+  const P = rnProdsFast_(); const byK = {}; P.forEach(o => { byK[o.k] = o; });
   return rnApplyRows_().filter(x => x.slot === slot && byId[x.pid] && rnReady_(byId[x.pid])).sort((a, b) => tms_(a.at) - tms_(b.at)).map(x => ({ id: x.pid, who: x.who, pid: x.pid, name: byId[x.pid].name, sub: byId[x.pid].sub, team: byId[x.pid].team, k: x.k, ptitle: x.k && byK[x.k] ? byK[x.k].title : '', q: x.q, why: x.why }));
 }
 function rnExcluded_(slot, c, w) { if (slot === 'tab' || slot === 'main') return +c.team === w.team; return c.who === w.key; }
@@ -2058,7 +2058,7 @@ function rnMemoDone_(p) {
 function rnAdminData_() {
   const S = rnState_(); const tm = rnTeamMap_(); const promos = rnPromoRows_(); const ap = rnApplyRows_();
   const people = Object.keys(tm).map(k => ({ key: k, team: tm[k].team, how: tm[k].how, guess: tm[k].guess || '' }));
-  const prods = rnProdsAll_().map(o => ({ k: o.k, title: o.title, store: o.store, auto: o.auto, own: o.own, old: o.old, url: o.url, cart: o.cart, like: o.like, buy: o.buy, disp: o.disp }));
+  const prods = rnProdsFast_().map(o => ({ k: o.k, title: o.title, store: o.store, auto: o.auto, own: o.own, old: o.old, url: o.url, cart: o.cart, like: o.like, buy: o.buy, disp: o.disp })); // 12/26 직전 목록(매장 옮기면 바로 새로)
   const slots = {}; Object.keys(RN_SLOTS).forEach(s => { const st = rnSlot_(S, s); slots[s] = { phase: st.phase, r: st.r, label: RN_SLOTS[s].label, n: RN_SLOTS[s].n, votes: RN_SLOTS[s].votes, live: st.live || [], reason: st.reason || '', cands: st.phase === 'idle' ? rnCands_(s) : (st.cands || []), apps: ap.filter(x => x.slot === s).length, hist: st.hist || {} }; if (st.phase !== 'idle') slots[s].tally = rnTally_(s, st); });
   const now = Date.now();
   return { ok: true, on: rnOn_(), stores: RN_STORES, people: people, prods: prods, promos: promos.map(x => Object.assign(rnPromoCard_(x), { own: x.own, need: rnNeed_(x), upd: fmtT_(x.upd) })), slots: slots, ladder: S.ladder || null, auto: S.auto || {}, pop: rnPop_(now - 864e5, now), hide: String(cfg_('RN_HIDE_Q') || ''), tabOrder: rnTabOrder_(), visitors: rnPromoVisitors_(), flow: rnFlow_() };

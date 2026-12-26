@@ -190,15 +190,15 @@ function demoApi(a, p) {
   demoDB.save(d);
   return { ok: true, ...out };
 }
-// 12/26 강사 화면은 이 탭에 저장해 둔 직전 응답(30분 이내)을 먼저 보여 주고, 뒤에서 새로 받아 바뀌었으면 다시 그림 · 강사가 무언가 바꾸면 저장본을 바로 버림
+// 12/26 강사 화면은 이 브라우저에 저장해 둔 직전 응답(12시간 이내 · 강사 로그인했을 때만)을 먼저 보여 주고, 뒤에서 새로 받아 바뀌었으면 다시 그림 · 강사가 무언가 바꾸면 저장본을 바로 버림
 const ADM_W = { adminPersonOff: 1, qnaDel: 1, adminExOff: 1, holdOk: 1, hmClose: 1, presOpen: 1, rateOpen: 1, adminSet: 1, rnSetTeam: 1, rnSetShop: 1, rnOn: 1, rnRound: 1, rnLadder: 1, rnAuto: 1, rnHideQ: 1 };
-let admGen = 0; const admDrop = () => { admGen++; try { Object.keys(sessionStorage).filter(k => k.indexOf('adm_') === 0).forEach(k => sessionStorage.removeItem(k)); } catch (e) {} };
+let admGen = 0; const admDrop = () => { admGen++; try { Object.keys(localStorage).filter(k => k.indexOf('adm_') === 0).forEach(k => localStorage.removeItem(k)); } catch (e) {} };
 let admRrT = null;
 async function admApi(action) {
-  let c = null; try { c = JSON.parse(sessionStorage.getItem('adm_' + action) || 'null'); } catch (e) {}
+  let c = null; try { c = JSON.parse(localStorage.getItem('adm_' + action) || 'null'); } catch (e) {}
   const h = location.hash || '#/';
-  const g0 = admGen; const get = () => api(action, { token: auth.a }).then(r => { if (g0 !== admGen) return r; try { sessionStorage.setItem('adm_' + action, JSON.stringify({ t: Date.now(), r })); } catch (e) {} return r; });
-  if (c && c.r && Date.now() - c.t < 30 * 60e3) {
+  const g0 = admGen; const get = () => api(action, { token: auth.a }).then(r => { if (g0 !== admGen) return r; try { localStorage.setItem('adm_' + action, JSON.stringify({ t: Date.now(), r })); } catch (e) {} return r; });
+  if (c && c.r && Date.now() - c.t < 12 * 3600e3) {
     if (Date.now() - c.t > 15000) get().then(r => { if (rnSig(r) === rnSig(c.r) || (location.hash || '#/') !== h) return; clearTimeout(admRrT); admRrT = setTimeout(() => { const a = document.activeElement; if ((location.hash || '#/') !== h || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) || document.querySelector('.modal, .ovl')) return; const y = scrollY; Promise.resolve(route()).then(() => setTimeout(() => scrollTo(0, y), 60)); }, 120); }).catch(() => {});
     return c.r;
   }
