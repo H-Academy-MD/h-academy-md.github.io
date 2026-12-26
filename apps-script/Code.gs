@@ -92,7 +92,7 @@ function doPost(e) {
   return handle_(p);
 }
 // 12/26 읽기만 하는 요청은 한 번 읽은 시트를 다시 읽지 않음(같은 요청 안에서만) — 관리 화면 · 손님 화면 속도
-const RO_ACTIONS = { adminList: 1, presAdmin: 1, salesDaily: 1, hmResult: 1, rnAdmin: 1, rnMe: 1, rnShopAdmin: 1, rnHome: 1, rnProds: 1, rnPromos: 1, rnPromo: 1, rnRank: 1, rnExport: 1, rnVoteInfo: 1, peers: 1, prof: 1 };
+const RO_ACTIONS = { rnQStat: 1, adminList: 1, presAdmin: 1, salesDaily: 1, hmResult: 1, rnAdmin: 1, rnMe: 1, rnShopAdmin: 1, rnHome: 1, rnProds: 1, rnPromos: 1, rnPromo: 1, rnRank: 1, rnExport: 1, rnVoteInfo: 1, peers: 1, prof: 1 };
 let RO_MEMO = null;
 function vals_(k) { if (!RO_MEMO) return sh_(k).getDataRange().getValues(); if (!RO_MEMO[k]) RO_MEMO[k] = sh_(k).getDataRange().getValues(); return RO_MEMO[k].slice(); }
 function handle_(p) {
@@ -1611,6 +1611,7 @@ function rnRoute_(p) {
   if (a === 'rnMemo') return rnMemo_(p);
   if (a === 'rnMemoDone') return rnMemoDone_(p);
   if (a === 'rnShopAdmin') return rnShopAdmin_(p);
+  if (a === 'rnQStat') { try { viewer_(p.token); } catch (e) { throw new Error('교육생 · 강사만 볼 수 있어요 — 입장해 주세요'); } const rg = ['today', '7d', 'all'].indexOf(p.range) >= 0 ? p.range : '7d'; return Object.assign({ ok: true }, cbig_('rn:qs:' + rg, 120, () => rnQStat_(rg))); }
   if (a === 'rnShopOrder') return rnShopOrder_(p);
   if (a === 'rnMainPick') { const w = rnWho_(p.token); const id = String(p.id || ''); if (id !== 'T' + w.team && id !== 'T' + w.team + '-2') throw new Error('우리 팀 기획전만 고를 수 있어요'); rnPut_('mainpick' + w.team, { id: id, by: w.key, at: now_() }); rnClear_(); return { ok: true, id: id }; }
   if (a === 'rnBundleSave') return rnBundleSave_(p);
@@ -1925,6 +1926,43 @@ function rnTabOrder_() {
   });
 }
 /* ---------- 홈 ---------- */
+// 12/26 검색어 분석 — 8개 카테고리(매장)로 분류 · 기간(오늘 · 최근 7일 · 전체) · 일별
+// 분류: ① 그 검색어로 찾히는 상품(상품명 · 태그 · 브랜드)이 가장 많은 매장 → ② 없으면(실패 검색어 등) 상품 규칙 · 검색어 사전 → ③ 미분류
+const RN_QRULES = [
+  [1, /스킨|선크림|썬크림|선케어|자외선|보습|수분|마스크팩|시트팩|클렌저|클렌징|여드름|피부|각질|미스트|에센스|아이크림|바디로션|바디워시|샴푸|린스|헤어/],
+  [2, /메이크업|화장품|립|네일|블러셔|컨실러|프라이머|섀도|아이라이너|브로우|하이라이터|향수|향|코롱|바디미스트/],
+  [3, /음식|먹|간식|라면|빵|케이크|과일|고기|떡|음료|차$|커피|초콜릿|초코|견과|반찬|밥|국|찌개|소스|과자|쿠키|치즈|와인|맥주|술|딸기|귤|사과|김|햄|만두|피자|치킨/],
+  [4, /주방|욕실|침구|이불|베개|담요|컵|텀블러|그릇|식기|수저|칫솔|치약|수건|도마|칼|주전자|밀폐|조리|매트리스|슬리퍼|욕실화|목욕|입욕/],
+  [5, /인테리어|수납|정리|캠핑|여행|책|도서|문구|다이어리|캘린더|달력|꽃|식물|화분|반려|강아지|고양이|장난감|퍼즐|향초|캔들|공연|전시|굿즈|포스터|러그|커튼|쿠션커버/],
+  [6, /가방|백팩|에코백|지갑|모자|비니|양말|목도리|장갑|액세서리|귀걸이|이어링|시계|안경|선글라스|신발|운동화|슬리퍼|부츠|키링|벨트|헤어핀|머리띠|우산/],
+  [7, /옷|티셔츠|맨투맨|후드|후디|패딩|코트|자켓|재킷|바지|청바지|원피스|치마|스커트|잠옷|파자마|속옷|운동복|레깅스|니트|가디건|셔츠|조끼/],
+  [8, /전자|가전|이어폰|헤드폰|헤드셋|충전|노트북|키보드|마우스|스피커|태블릿|아이패드|폰|휴대폰|청소기|드라이기|고데기|선풍기|히터|가습기|전기|카메라|게임|닌텐도|모니터|보조배터리/]
+];
+function rnQCat_(q, P) {
+  const toks = String(q || '').toLowerCase().split(/\s+/).filter(Boolean); if (!toks.length) return 0;
+  const C = {}; P.forEach(o => { if (!(o.store >= 1 && o.store <= 8)) return; const t = String(o.title || '').toLowerCase(), g = String(o.tags || '').toLowerCase(), b = String(o.brand || '').toLowerCase(); let sc = 0; toks.forEach(k => { if (t.includes(k)) sc += 3; if (g.includes(k)) sc += 2; if (b.includes(k)) sc += 2; }); if (sc > 0) C[o.store] = (C[o.store] || 0) + sc; });
+  const best = Object.keys(C).sort((a, b) => C[b] - C[a])[0]; if (best) return +best;
+  const r = rnRuleStore_(q); if (r) return r;
+  for (const x of RN_QRULES) if (x[1].test(String(q))) return x[0];
+  return 0;
+}
+function rnQStat_(rg) {
+  const now = Date.now(), today = day_(new Date()), from = rg === 'today' ? today : rg === '7d' ? day_(new Date(now - 6 * 864e5)) : '';
+  const hide = String(cfg_('RN_HIDE_Q') || '').split(','); const P = rnProdsFast_(); const cat = {}; const catOf = q => (cat[q] != null ? cat[q] : (cat[q] = rnQCat_(q, P)));
+  const T = {}, D = {}, K = {}; for (let c = 0; c <= 8; c++) K[c] = { c: c, times: 0, who: {}, fail: 0, fwho: {}, top: {} };
+  vals_('rsearch').slice(1).forEach(r => {
+    const dy = day_(r[0]); if (from && dy < from) return; const w = String(r[3] || ''); if (!w || blocked_(w)) return; const q = String(r[1] || '').trim(); if (!q) return; const nq = rnNorm_(q); if (hide.indexOf(nq) >= 0) return;
+    const n = +r[2] || 0, c = catOf(q), x = T[nq] = T[nq] || { q: q, c: c, times: 0, who: {}, n: 0, fail: 0 };
+    x.times++; x.who[w] = 1; if (n > 0) x.n = Math.max(x.n, n); else x.fail++;
+    const d = D[dy] = D[dy] || { d: dy, times: 0, who: {}, fail: 0, q: {}, fq: {} }; d.times++; d.who[w] = 1; (d.q[nq] = d.q[nq] || {})[w] = 1; if (n <= 0) { d.fail++; (d.fq[nq] = d.fq[nq] || {})[w] = 1; }
+    const k = K[c]; k.times++; k.who[w] = 1; (k.top[nq] = k.top[nq] || {})[w] = 1; if (n <= 0) { k.fail++; k.fwho[w] = 1; }
+  });
+  const nm = nq => (T[nq] || {}).q || nq, cnt = o => Object.keys(o).length, topOf = M => Object.keys(M).sort((a, b) => cnt(M[b]) - cnt(M[a]))[0];
+  const terms = Object.keys(T).map(k => { const x = T[k]; return { q: x.q, c: x.c, n: cnt(x.who), times: x.times, res: x.n, fail: x.n === 0 }; }).sort((a, b) => b.n - a.n || b.times - a.times).slice(0, 100);
+  const cats = Object.keys(K).map(c => { const k = K[c]; return { c: +c, name: +c ? RN_STORES[c] : '미분류', times: k.times, n: cnt(k.who), fail: k.fail, fn: cnt(k.fwho), top: Object.keys(k.top).sort((a, b) => cnt(k.top[b]) - cnt(k.top[a])).slice(0, 3).map(nm) }; });
+  const days = Object.keys(D).sort().reverse().map(dy => { const d = D[dy]; const tq = topOf(d.q), fq = topOf(d.fq); return { d: dy, times: d.times, n: cnt(d.who), fail: d.fail, top: tq ? nm(tq) : '', topN: tq ? cnt(d.q[tq]) : 0, ftop: fq ? nm(fq) : '', ftopN: fq ? cnt(d.fq[fq]) : 0 }; });
+  return { range: rg, from: from, at: now_(), cats: cats, terms: terms, days: days, stores: RN_STORES };
+}
 function rnPop_(from, to) {
   const hide = String(cfg_('RN_HIDE_Q') || '').split(','); const W = {}, has = {};
   vals_('rsearch').slice(1).forEach(r => { const t = tms_(r[0]); if (t < from || t > to) return; const q = rnNorm_(r[1]); if (!q || hide.indexOf(q) >= 0) return; const w = String(r[3]); if (blocked_(w)) return; (W[q] = W[q] || {})[w] = 1; if (+r[2] > 0) has[q] = String(r[1]).trim(); });
@@ -2023,8 +2061,10 @@ function rnExport_(p) {
   const H = Object.keys(home).length; const bySrc = {}; visits.forEach(v => { (bySrc[v[6]] = bySrc[v[6]] || {})[v[0] + '#' + v[7]] = 1; }); // 하루 기준
   const slots = ['메인 배너', '퀵메뉴', '띠배너', '하단 테마1', '하단 테마2', '하단 테마3'].map(s => { const c = Object.keys(bySrc[s] || {}).length; return [s, H, c, H ? Math.round(c / H * 1000) / 10 : 0]; });
   // 검색어
-  const Q = {}; vals_('rsearch').slice(1).forEach(r => { if (!inR(r[0])) return; const w = String(r[3]); if (!w || blocked_(w)) return; const q = String(r[1] || '').trim(); if (!q) return; const nq = rnNorm_(q); const o = Q[nq] = Q[nq] || { q: q, who: {}, n: 0, zero: 0, times: 0 }; o.who[w] = 1; o.times++; if (+r[2] > 0) o.n = Math.max(o.n, +r[2]); else o.zero++; });
-  const qs = Object.keys(Q).map(k => { const o = Q[k]; return [o.q, Object.keys(o.who).length, o.times, o.n, o.n ? '' : '실패(결과 0)']; }).sort((a, b) => b[1] - a[1] || b[2] - a[2]);
+  const PQ = rnProdsFast_(), QC = {}, qcat = q => (QC[q] != null ? QC[q] : (QC[q] = rnQCat_(q, PQ))); const QD = {};
+  const Q = {}; vals_('rsearch').slice(1).forEach(r => { if (!inR(r[0])) return; const w = String(r[3]); if (!w || blocked_(w)) return; const q = String(r[1] || '').trim(); if (!q) return; const nq = rnNorm_(q); const o = Q[nq] = Q[nq] || { q: q, who: {}, n: 0, zero: 0, times: 0 }; o.who[w] = 1; o.times++; if (+r[2] > 0) o.n = Math.max(o.n, +r[2]); else o.zero++; const dk = day_(r[0]) + '#' + nq; const od = QD[dk] = QD[dk] || { d: day_(r[0]), q: q, who: {}, times: 0, n: 0 }; od.who[w] = 1; od.times++; if (+r[2] > 0) od.n = Math.max(od.n, +r[2]); });
+  const qs = Object.keys(Q).map(k => { const o = Q[k]; const c = qcat(o.q); return [o.q, c ? RN_STORES[c] : '미분류', Object.keys(o.who).length, o.times, o.n, o.n ? '' : '실패(결과 0)']; }).sort((a, b) => b[2] - a[2] || b[3] - a[3]);
+  const qd = Object.keys(QD).map(k => { const o = QD[k]; const c = qcat(o.q); return [o.d, o.q, c ? RN_STORES[c] : '미분류', Object.keys(o.who).length, o.times, o.n, o.n ? '' : '실패(결과 0)']; }).sort((a, b) => a[0].localeCompare(b[0]) || b[3] - a[3]); // 12/26 일별
   // 상품(누적 숫자 · 상품 페이지 방문은 12/24 리뉴얼부터)
   const B = rnBundleRows_(); const bm = {}; B.forEach(b => b.items.forEach(k => { bm[k] = b.name; }));
   const prods = rnProdsAll_().filter(o => o.store >= 1).map(o => [o.title, RN_STORES[o.store] || '', '운영' + o.store + '팀', o.brand || '', o.list || o.price, o.price, o.list > o.price ? Math.round((1 - o.price / o.list) * 100) : 0, o.ev ? o.ev.n : '', o.pv || 0, o.cart || 0, o.like || 0, o.buy || 0, bm[o.k] || '']).sort((a, b) => a[2].localeCompare(b[2]) || b[9] - a[9]);
@@ -2036,7 +2076,8 @@ function rnExport_(p) {
     { name: '기획전 성과', head: ['기획전', '종류', '운영팀', '매장', '만든 사람', '상품 수', '유입(일 단위 순방문)'].concat(srcL), rows: plist },
     { name: '구좌 클릭률', head: ['구좌', '홈을 본 사람', '이 구좌로 들어온 사람', '클릭률(%)'], rows: slots },
     { name: '기획전 유입 기록', head: ['날짜', '시', '기획전', '종류', '운영팀', '매장', '유입 구좌', '방문자 번호'], rows: visits },
-    { name: '검색어', head: ['검색어', '찾은 사람', '검색 횟수', '결과 수', '실패'], rows: qs },
+    { name: '검색어', head: ['검색어', '카테고리', '찾은 사람', '검색 횟수', '결과 수', '실패'], rows: qs },
+    { name: '검색어(일별)', head: ['날짜', '검색어', '카테고리', '찾은 사람', '검색 횟수', '결과 수', '실패'], rows: qd },
     { name: '상품', head: ['상품', '매장', '운영팀', '브랜드', '정가', '판매가', '할인율(%)', '행사명', '상품 페이지 방문(12/24~)', '장바구니(누적)', '찜(누적)', 'H-머니 구매(누적)', '묶음'], rows: prods },
     { name: '묶음', head: ['묶음', '운영팀', '매장', '대표 상품', '상품 수', '방문(사람)'], rows: bund }
   ] };

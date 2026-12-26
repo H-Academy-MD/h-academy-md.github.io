@@ -717,3 +717,8 @@ tr.adtop td{border-top:2px solid var(--line)}
 @media (max-width:480px){.rnprtbl{font-size:13px}.rnprtbl th,.rnprtbl td{padding:7px 4px}.rnprtbl td:nth-child(2){min-width:96px}}
 /* 12/26 기획전 탭 배너 키움 — 2:1(기획전 상단 이미지 그대로) · 간격 넓힘 · 다른 화면의 4:1 배너는 그대로 */
 .rnplist.big{gap:18px}.rnplist.big .rnpb{aspect-ratio:2/1;border-radius:14px}.rnplist.big .rnpb .rnov{padding:36px 16px 14px;gap:4px}.rnplist.big .rnpb .rnov b{font-size:20px}.rnplist.big .rnpb .rnov span{font-size:14px}.rnplist.big .rnpb .rntag{top:10px;right:10px;font-size:12px;padding:2px 9px}
+/* 12/26 검색어 분석 */
+.rnh3{font-size:15px;margin:14px 0 6px;color:var(--fg)}
+.rntbl td.r,.rntbl th.r{text-align:right}.rntbl td{vertical-align:middle}
+.rntbl tr.mine td{background:#EAF0F8}.rntbl tr.sum td{color:var(--sub);border-top:2px solid var(--line)}
+.qfail{color:#C0392B}
