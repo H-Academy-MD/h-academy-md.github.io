@@ -632,7 +632,7 @@ function qSelf_(viewer, target) { // 우리 조 · 내 페이지에는 질문 �
   if (target.indexOf('p:') === 0) return viewer === target.slice(2).split('#')[0];
   const t = baseTeamS_(target); return viewer === t + '조' || viewer.split('|')[0] === t;
 }
-function fmtT_(v) { return v instanceof Date ? Utilities.formatDate(v, 'Asia/Seoul', 'M/d HH:mm') : String(v || '').slice(5, 16); }
+function fmtT_(v) { if (v instanceof Date) { const s = kst_(v); return s ? (+s.slice(5, 7)) + '/' + (+s.slice(8, 10)) + ' ' + s.slice(11, 16) : ''; } return String(v || '').slice(5, 16); }
 function qnaList_(token, target, site) {
   const viewer = viewer_(token); const own = qOwner_(token, target);
   const L = qRows_().filter(r => r.target === target && r.site === site && !r.del).map(r => { const can = !r.secret || own || r.who === viewer; return { id: r.id, at: fmtT_(r.at), who: r.who, secret: r.secret, q: can ? r.q : '', answer: can ? r.answer : (r.answer ? '·' : ''), aat: fmtT_(r.aat), mine: r.who === viewer, hidden: !can }; }).reverse();
@@ -685,7 +685,7 @@ function testDiscord() {
 function qAsked_() { const m = {}; qRows_().forEach(r => { if (r.del || r.who.indexOf('|') < 0) return; const o = m[r.who] = m[r.who] || { n: 0, set: {} }; o.n++; o.set[r.target + '/' + r.site] = 1; }); Object.keys(m).forEach(k => { m[k] = { n: m[k].n, pages: Object.keys(m[k].set).length }; }); return m; }
 function qnaSet_(id, col, v) { const r = qRows_().find(x => x.id === id); if (!r) throw new Error('없는 질문입니다'); sh_('qna').getRange(r.row, col).setValue(v); return { ok: true }; }
 function peekList_() {
-  return rows_().slice(1).filter(r => r[2] === '심사 요청' && r[3]).map(r => { const d = parse_(r[3]) || {}; return { team: String(r[0]), site: r[1], title: d.name || d.title || '', thumb: d.thumb || '', updated: r[6] instanceof Date ? Utilities.formatDate(r[6], 'Asia/Seoul', 'M/d HH:mm') : String(r[6] || '').slice(5, 16) }; });
+  return rows_().slice(1).filter(r => r[2] === '심사 요청' && r[3]).map(r => { const d = parse_(r[3]) || {}; return { team: String(r[0]), site: r[1], title: d.name || d.title || '', thumb: d.thumb || '', updated: r[6] instanceof Date ? fmtT_(r[6]) : String(r[6] || '').slice(5, 16) }; });
 }
 function peekItem_(team, site) {
   const r = rows_().slice(1).find(x => String(x[0]) === team && x[1] === site);
@@ -1032,7 +1032,7 @@ function rankShape_(F, myTeam, myKey, prev, today, prev2, admin) { // prev = 어
 }
 function presAdmin_() {
   // 시트가 시각 글자를 날짜 값으로 바꿔 저장하므로 날짜면 한국 시간 yyyy-MM-dd로 맞춰 비교
-  const inRange = t => { const d = t instanceof Date ? Utilities.formatDate(t, 'Asia/Seoul', 'yyyy-MM-dd') : String(t).slice(0, 10); return d >= PRES_FROM && d <= PRES_TO; };
+  const inRange = t => { const d = day_(t); return d >= PRES_FROM && d <= PRES_TO; };
   const base = t => String(t).replace(/[ab]$/, '');
   const q = {}; MAIN.forEach(t => { q[t] = { visit: 0, sv: 0, fv: 0, cart: 0, alarm: 0, imp: 0, click: 0, lc: 0 }; }); let lv = 0;
   const bump = (t, k) => { t = base(t); if (q[t]) q[t][k]++; };
@@ -1482,7 +1482,9 @@ function add_(k, row) { sh_(k).appendRow(row); if (RO_MEMO) delete RO_MEMO[k]; }
 function count_(k, team) { return sh_(k).getDataRange().getValues().slice(1).filter(r => String(r[1]) === team).length; }
 function parse_(s) { if (!s) return null; try { return JSON.parse(s); } catch (e) { return null; } }
 // 시트 시각 → 'yyyy-MM-dd'(시트가 글자를 날짜 값으로 바꿔도 맞게)
-function day_(v) { return v instanceof Date ? Utilities.formatDate(v, 'Asia/Seoul', 'yyyy-MM-dd') : String(v || '').slice(0, 10); }
+// 12/26 시트 시각(날짜 값) → 한국 시각 글자 — Utilities.formatDate는 한 번에 느려서(줄마다 부르면 수 초) 계산으로 바꿈 · 한국은 서머타임 없음(+9시간)
+function kst_(v) { const t = v.getTime(); return isNaN(t) ? '' : new Date(t + 32400000).toISOString().slice(0, 19).replace('T', ' '); }
+function day_(v) { return v instanceof Date ? kst_(v).slice(0, 10) : String(v || '').slice(0, 10); }
 function now_() { return Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm:ss'); }
 function clip_(s, n) { return String(s || '').replace(/[\r\n\t]/g, ' ').slice(0, n); }
 function team_(t) { t = String(t || ''); if (TEAMS.indexOf(t) < 0) throw new Error('조 번호가 맞지 않습니다'); return t; }
@@ -1689,7 +1691,7 @@ function rnProdsBuild_() {
   hmRows_().forEach(x => { if (!x.off && x.kind === 'buy') g('p:' + x.team + '|' + x.name).buy++; });
   const seen = {}; vals_('rbuy').slice(1).forEach(r => { const k = String(r[1]), w = String(r[2]); if (blocked_(w) || seen[k + '#' + w]) return; seen[k + '#' + w] = 1; g(k).buy++; });
   out.forEach(o => { Object.assign(o, S[o.k] || { cart: 0, like: 0, buy: 0, disp: 0, pv: 0 }); });
-  try { const NW = {}; vals_('rnew').slice(1).forEach(r => { const v = r[1] instanceof Date ? Utilities.formatDate(r[1], 'Asia/Seoul', 'yyyy-MM-dd HH:mm:ss') : String(r[1]); if (v !== '') NW[String(r[0])] = v; }); const first = !Object.keys(NW).length; const add = []; out.forEach(o => { if (!NW[o.k]) { NW[o.k] = first ? '2026-12-23 00:00:00' : now_(); add.push([o.k, NW[o.k]]); } o.nt = NW[o.k]; }); if (add.length) { const sh = sh_('rnew'); sh.getRange(sh.getLastRow() + 1, 1, add.length, 2).setNumberFormat('@').setValues(add); /* 12/25 시각을 글자 그대로 저장 */ } } catch (e) { out.forEach(o => { o.nt = o.nt || ''; }); } // 12/28 신상품 — 처음 보인 시각
+  try { const NW = {}; vals_('rnew').slice(1).forEach(r => { const v = r[1] instanceof Date ? kst_(r[1]) : String(r[1]); if (v !== '') NW[String(r[0])] = v; }); const first = !Object.keys(NW).length; const add = []; out.forEach(o => { if (!NW[o.k]) { NW[o.k] = first ? '2026-12-23 00:00:00' : now_(); add.push([o.k, NW[o.k]]); } o.nt = NW[o.k]; }); if (add.length) { const sh = sh_('rnew'); sh.getRange(sh.getLastRow() + 1, 1, add.length, 2).setNumberFormat('@').setValues(add); /* 12/25 시각을 글자 그대로 저장 */ } } catch (e) { out.forEach(o => { o.nt = o.nt || ''; }); } // 12/28 신상품 — 처음 보인 시각
   return out;
 }
 function rnProdsPub_() { return rnProdsFast_().map(o => ({ k: o.k, title: o.title, brand: o.brand, price: o.price, list: o.list, thumb: o.thumb, tags: o.tags, url: o.url, store: o.store, cart: o.cart, like: o.like, buy: o.buy, disp: o.disp, old: o.old, ev: o.ev, nt: o.nt || '', mine: '' })); }
@@ -1995,7 +1997,7 @@ function rnExport_(p) {
   const owner = x => x.kind === 'team' ? '운영' + x.team + '팀' : String(x.own).split('|')[1] || '';
   // 기획전 방문 기록(원자료) — 같은 날 · 같은 사람 · 같은 기획전 · 같은 구좌는 한 번만(12/25 하루 기준)
   const visits = [], seen = {};
-  vals_('rpv').slice(1).forEach(r => { if (!inR(r[0])) return; const id = String(r[1]), w = String(r[3]), sc = String(r[2] || 'direct'); if (!w || blocked_(w)) return; const k = id + '#' + sc + '#' + day_(r[0]) + '#' + w; if (seen[k]) return; seen[k] = 1; const x = byId[id]; if (!x) return; const t = String(r[0] instanceof Date ? Utilities.formatDate(r[0], 'Asia/Seoul', 'yyyy-MM-dd HH:mm') : r[0]).slice(0, 16); visits.push([t.slice(0, 10), +t.slice(11, 13) || 0, x.name, x.kind === 'team' ? '팀' : '개인', '운영' + x.team + '팀', RN_STORES[x.team] || '', SRC[sc] || sc, vid(w)]); });
+  vals_('rpv').slice(1).forEach(r => { if (!inR(r[0])) return; const id = String(r[1]), w = String(r[3]), sc = String(r[2] || 'direct'); if (!w || blocked_(w)) return; const k = id + '#' + sc + '#' + day_(r[0]) + '#' + w; if (seen[k]) return; seen[k] = 1; const x = byId[id]; if (!x) return; const t = String(r[0] instanceof Date ? kst_(r[0]).slice(0, 16) : r[0]).slice(0, 16); visits.push([t.slice(0, 10), +t.slice(11, 13) || 0, x.name, x.kind === 'team' ? '팀' : '개인', '운영' + x.team + '팀', RN_STORES[x.team] || '', SRC[sc] || sc, vid(w)]); });
   // 기획전 요약
   const pv = {}, ps = {}; visits.forEach(v => { const k = v[2] + '#' + v[4], dw = v[0] + '#' + v[7]; (pv[k] = pv[k] || {})[dw] = 1; (ps[k + '#' + v[6]] = ps[k + '#' + v[6]] || {})[dw] = 1; }); // 하루 기준 사람 수의 합
   const srcL = ['메인 배너', '퀵메뉴', '띠배너', '하단 테마1', '하단 테마2', '하단 테마3', '추천 검색어', '검색', '매장', '기획전 탭', '베스트', 'NEW 탭', '함께 볼 기획전', '기획전 순위', '직접(링크)'];
