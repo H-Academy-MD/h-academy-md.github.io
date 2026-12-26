@@ -2033,9 +2033,9 @@ function rnExport_(p) {
   const K = {}; rnProdsAll_().forEach(o => { K[o.k] = o; });
   const bund = B.map(b => [b.name, '운영' + b.team + '팀', RN_STORES[b.team] || '', K[b.rep] ? K[b.rep].title : '', b.items.length, Object.keys(bv[b.id] || {}).length]);
   return { ok: true, from: from, to: to === '9999-12-31' ? '' : to, at: now_(), sheets: [
-    { name: '기획전 성과', head: ['기획전', '종류', '운영팀', '매장', '만든 사람', '상품 수', '방문(하루 1명씩)'].concat(srcL), rows: plist },
+    { name: '기획전 성과', head: ['기획전', '종류', '운영팀', '매장', '만든 사람', '상품 수', '유입(일 단위 순방문)'].concat(srcL), rows: plist },
     { name: '구좌 클릭률', head: ['구좌', '홈을 본 사람', '이 구좌로 들어온 사람', '클릭률(%)'], rows: slots },
-    { name: '기획전 방문 기록', head: ['날짜', '시', '기획전', '종류', '운영팀', '매장', '들어온 구좌', '방문자'], rows: visits },
+    { name: '기획전 유입 기록', head: ['날짜', '시', '기획전', '종류', '운영팀', '매장', '유입 구좌', '방문자 번호'], rows: visits },
     { name: '검색어', head: ['검색어', '찾은 사람', '검색 횟수', '결과 수', '실패'], rows: qs },
     { name: '상품', head: ['상품', '매장', '운영팀', '브랜드', '정가', '판매가', '할인율(%)', '행사명', '상품 페이지 방문(12/24~)', '장바구니(누적)', '찜(누적)', 'H-머니 구매(누적)', '묶음'], rows: prods },
     { name: '묶음', head: ['묶음', '운영팀', '매장', '대표 상품', '상품 수', '방문(사람)'], rows: bund }
