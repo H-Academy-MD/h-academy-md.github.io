@@ -825,10 +825,9 @@ function awDraw(a, date) { // a = { no, name, team, title, text } → 캔버스(
   x.textAlign = 'left'; x.font = F(700, 54); x.fillText(a.title, L, 650);
   x.textAlign = 'right'; x.font = F(900, 76); const nm = String(a.name).split('').join(' '); x.fillText(nm, R, 820); const nw = x.measureText(nm).width;
   if (a.team) { x.font = F(400, 42); x.fillText('운영' + a.team + '팀', R - nw - 48, 818); }
-  x.textAlign = 'left'; x.font = F(400, 50); const lh = 96; let y = 1010; // 본문 — 첫 줄 들여쓰기 · 양쪽 맞춤, 마지막 줄 '이 상장을 수여합니다.'
-  awJust(x, String(a.text).replace(/\s*\n\s*/g, ' ').trim(), L, R, 100).forEach(([ws, last, ind]) => { awLine(x, ws, L + ind, R, y, last); y += lh; });
-  x.fillText('이 상장을 수여합니다.', L, y);
-  const dm = String(date || '2026. 12. 31.').match(/(\d{4})\.\s*(\d+)\.\s*(\d+)/); x.textAlign = 'center'; x.font = F(400, 48); x.fillText(dm ? `${dm[1]}년 ${+dm[2]}월 ${+dm[3]}일` : String(date), W / 2, Math.max(y + 150, 1400));
+  x.textAlign = 'left'; x.font = F(400, 50); const lh = 96; let y = 1010; // 본문 — 첫 줄 들여쓰기 · 양쪽 맞춤, '이 상장을 수여합니다.'는 본문에 이어 씀(12/28)
+  awJust(x, String(a.text).replace(/\s*\n\s*/g, ' ').trim() + ' 이 상장을 수여합니다.', L, R, 100).forEach(([ws, last, ind]) => { awLine(x, ws, L + ind, R, y, last); y += lh; });
+  const dm = String(date || '2026. 12. 31.').match(/(\d{4})\.\s*(\d+)\.\s*(\d+)/); x.textAlign = 'center'; x.font = F(400, 48); x.fillText(dm ? `${dm[1]}년 ${+dm[2]}월 ${+dm[3]}일` : String(date), W / 2, Math.max(y + 54, 1400));
   awMark(x, 215, 1548, 66);
   x.textAlign = 'right'; x.fillStyle = '#1f2937'; x.font = F(900, 80); const sg = '위 성 신', sR = R - 30; x.fillText(sg, sR, 1585); const sw = x.measureText(sg).width;
   x.font = F(700, 30); x.fillText('H-ACADEMY MD 과정 2기', sR - sw - 36, 1542); x.fillText('주강사', sR - sw - 36, 1588);
