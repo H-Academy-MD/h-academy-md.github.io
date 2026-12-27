@@ -1799,8 +1799,10 @@ function rnAwardList_() {
     if (v && v.title === '없음') s = null; else if (v && v.title) s = Object.assign(s || { key: 'manual', crit: '강사 지정', auto: { title: '', text: '' } }, { title: v.title, text: v.text || (s ? s.text : '') });
     else if (v && v.text && s) s = Object.assign(s, { text: v.text });
     return { who: k, name: awName_(k), team: D.team[k] || 0, good: AW_GOOD, special: s, edited: !!(v && (v.title || v.text)) }; });
+  const sorted = out.sort((a, b) => (a.team || 9) - (b.team || 9) || a.name.localeCompare(b.name)); const no = n => '제 2026-' + String(n).padStart(2, '0') + ' 호'; let k = sorted.length; // 상장 번호 — 우수상 1~N, 특별상은 그 뒤
+  sorted.forEach((x, i) => { x.good = Object.assign({ no: no(i + 1) }, AW_GOOD); }); sorted.forEach(x => { if (x.special) x.special.no = no(++k); });
   const exl = D.roster.filter(k => ov[k] && ov[k].ex).map(k => ({ who: k, name: awName_(k), team: D.team[k] || 0, ex: true }));
-  return { list: out.sort((a, b) => (a.team || 9) - (b.team || 9) || a.name.localeCompare(b.name)), ex: exl, split: D.split, at: D.at };
+  return { list: sorted, ex: exl, split: D.split, at: D.at };
 }
 function rnAwardAdmin_() { const L = rnAwardList_(); return Object.assign({ ok: true, open: cfg_('AWARD_OPEN') === 'Y', date: '2026. 12. 31.' }, L); }
 function rnAwardSet_(p) {
@@ -1817,7 +1819,7 @@ function rnAwardSet_(p) {
 function rnAwardMe_(p) {
   const w = rnWho_(p.token); if (cfg_('AWARD_OPEN') !== 'Y') return { ok: true, open: false };
   const me = rnAwardList_().list.find(x => x.who === w.key);
-  return { ok: true, open: true, date: '2026. 12. 31.', me: me ? { name: me.name, team: me.team, good: me.good, special: me.special ? { title: me.special.title, text: me.special.text } : null } : null };
+  return { ok: true, open: true, date: '2026. 12. 31.', me: me ? { name: me.name, team: me.team, good: me.good, special: me.special ? { no: me.special.no, title: me.special.title, text: me.special.text } : null } : null };
 }
 // 12/27 강사 보안 — 등록 기기 · 최근 강사 기록(입장 · 실패 · 거부 · 작업)
 function rnAdmSec_(p) {

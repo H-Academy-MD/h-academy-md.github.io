@@ -814,20 +814,44 @@ function awLib() { // 글꼴 + jsPDF를 한 번만 불러옴
   return awLibP;
 }
 function awWrap(ctx, text, maxW) { const out = []; let line = ''; for (const w of String(text).split(' ')) { const t = line ? line + ' ' + w : w; if (ctx.measureText(t).width > maxW && line) { out.push(line); line = w; } else line = t; } if (line) out.push(line); return out; }
-function awDraw(a, date) { // a = { name, team, title, text('\n'으로 줄 나눔) } → 캔버스(A4 가로 · 150dpi)
-  const W = 1754, H = 1240, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); const F = (w, px) => `${w} ${px}px "${AW_FONT}", "Noto Serif CJK KR", "Nanum Myeongjo", serif`;
-  x.fillStyle = '#fffdf6'; x.fillRect(0, 0, W, H);
-  x.strokeStyle = '#1e3a8a'; x.lineWidth = 16; x.strokeRect(50, 50, W - 100, H - 100);
-  x.strokeStyle = '#b8892c'; x.lineWidth = 3; x.strokeRect(80, 80, W - 160, H - 160); x.strokeRect(92, 92, W - 184, H - 184);
-  x.textAlign = 'center'; x.textBaseline = 'alphabetic';
-  x.fillStyle = '#64748b'; x.font = F(700, 30); x.fillText('H-ACADEMY MD 과정 2기 · H-마켓 MD 어워즈', W / 2, 190);
-  x.fillStyle = '#1e3a8a'; x.font = F(900, 140); x.fillText('상     장', W / 2, 360);
-  x.fillStyle = '#b8892c'; x.font = F(900, 84); x.fillText(a.title, W / 2, 500);
-  x.fillStyle = '#0f172a'; x.font = F(700, 52); x.fillText((a.team ? '운영' + a.team + '팀   ' : '') + a.name, W / 2, 610);
-  x.fillStyle = '#334155'; x.font = F(400, 40); const lines = [].concat(...String(a.text).split('\n').map(t => awWrap(x, t.trim(), W - 420))).concat(['이 상장을 수여합니다.']); const y0 = 720 + Math.max(0, 3 - lines.length) * 32; lines.forEach((l, i) => x.fillText(l, W / 2, y0 + i * 64));
-  x.fillStyle = '#0f172a'; x.font = F(400, 40); x.fillText(date || '2026. 12. 31.', W / 2, 1000);
-  const sig = 'MD 과정 2기 주강사   위 성 신'; x.font = F(700, 46); const sw = x.measureText(sig).width, sx = W / 2 - 50; x.fillText(sig, sx, 1090); // 이름 뒤 직인 자리만큼 왼쪽으로
-  awSeal(x, sx + sw / 2 + 26, 1016, 112); return c; // 직인은 이름 줄 가운데 높이
+function awDraw(a, date) { // a = { no, name, team, title, text } → 캔버스(A4 세로 · 150dpi) — 12/27 사용자가 준 상장 샘플 배치
+  const W = 1240, H = 1754, L = 150, R = W - 150, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); const F = (w, px) => `${w} ${px}px "${AW_FONT}", "Noto Serif CJK KR", "Nanum Myeongjo", serif`;
+  x.fillStyle = '#fffcf2'; x.fillRect(0, 0, W, H);
+  x.save(); x.globalAlpha = 0.05; x.fillStyle = '#1e3a8a'; x.beginPath(); x.arc(W / 2, 1020, 360, 0, Math.PI * 2); x.fill(); x.restore(); // 은은한 바탕 무늬
+  awFrame(x, W, H);
+  x.textBaseline = 'alphabetic'; x.fillStyle = '#8a6d2b'; x.font = F(700, 28); x.textAlign = 'center'; x.fillText('H-ACADEMY MD 과정 2기 · H-마켓 MD 어워즈', W / 2, 205);
+  x.fillStyle = '#1f2937'; x.textAlign = 'left'; x.font = F(400, 32); if (a.no) x.fillText(a.no, L, 290);
+  x.textAlign = 'center'; x.font = F(900, 150); x.fillText('상     장', W / 2, 480);
+  x.textAlign = 'left'; x.font = F(700, 54); x.fillText(a.title, L, 650);
+  x.textAlign = 'right'; x.font = F(900, 76); const nm = String(a.name).split('').join(' '); x.fillText(nm, R, 820); const nw = x.measureText(nm).width;
+  if (a.team) { x.font = F(400, 42); x.fillText('운영' + a.team + '팀', R - nw - 48, 818); }
+  x.textAlign = 'left'; x.font = F(400, 50); const lh = 96; let y = 1010; // 본문 — 첫 줄 들여쓰기 · 양쪽 맞춤, 마지막 줄 '이 상장을 수여합니다.'
+  awJust(x, String(a.text).replace(/\s*\n\s*/g, ' ').trim(), L, R, 100).forEach(([ws, last, ind]) => { awLine(x, ws, L + ind, R, y, last); y += lh; });
+  x.fillText('이 상장을 수여합니다.', L, y);
+  const dm = String(date || '2026. 12. 31.').match(/(\d{4})\.\s*(\d+)\.\s*(\d+)/); x.textAlign = 'center'; x.font = F(400, 48); x.fillText(dm ? `${dm[1]}년 ${+dm[2]}월 ${+dm[3]}일` : String(date), W / 2, Math.max(y + 150, 1400));
+  awMark(x, 215, 1548, 66);
+  x.textAlign = 'right'; x.fillStyle = '#1f2937'; x.font = F(900, 80); const sg = '위 성 신', sR = R - 30; x.fillText(sg, sR, 1585); const sw = x.measureText(sg).width;
+  x.font = F(700, 30); x.fillText('H-ACADEMY MD 과정 2기', sR - sw - 36, 1542); x.fillText('주강사', sR - sw - 36, 1588);
+  awSeal(x, sR - 78, 1478, 130); return c; // 직인은 이름 마지막 글자에 걸치게(샘플처럼)
+}
+function awJust(x, text, L, R, ind) { const ws = text.split(' '), out = []; let cur = [], first = true; const w = (arr) => x.measureText(arr.join(' ')).width; // 양쪽 맞춤 줄 나누기
+  ws.forEach(t => { const lim = R - L - (first ? ind : 0); if (cur.length && w(cur.concat(t)) > lim) { out.push([cur, false, first ? ind : 0]); cur = [t]; first = false; } else cur.push(t); });
+  if (cur.length) out.push([cur, true, first ? ind : 0]); return out; }
+function awLine(x, ws, L, R, y, last) { if (last || ws.length < 2) { x.fillText(ws.join(' '), L, y); return; } const ch = Array.from(ws.join(' ')), tot = ch.reduce((s, t) => s + x.measureText(t).width, 0), gap = (R - L - tot) / (ch.length - 1); let px = L; ch.forEach(t => { x.fillText(t, px, y); px += x.measureText(t).width + gap; }); } // 글자 사이를 고르게 벌려 양쪽 맞춤(샘플처럼)
+function awFrame(x, W, H) { // 금색 꽃무늬 테두리
+  x.save(); x.strokeStyle = '#b8892c'; x.lineWidth = 3; x.strokeRect(48, 48, W - 96, H - 96); x.lineWidth = 2; x.strokeRect(96, 96, W - 192, H - 192);
+  const fl = (cx, cy) => { x.fillStyle = '#f2e3bd'; x.strokeStyle = '#a77d2a'; x.lineWidth = 1.6; for (let k = 0; k < 5; k++) { const t = k * Math.PI * 2 / 5 - Math.PI / 2; x.beginPath(); x.arc(cx + Math.cos(t) * 8, cy + Math.sin(t) * 8, 7, 0, Math.PI * 2); x.fill(); x.stroke(); } x.fillStyle = '#b8892c'; x.beginPath(); x.arc(cx, cy, 4, 0, Math.PI * 2); x.fill(); };
+  const m = 72, nx = Math.round((W - 2 * m) / 40), ny = Math.round((H - 2 * m) / 40);
+  for (let i = 0; i <= nx; i++) { const cx = m + (W - 2 * m) * i / nx; fl(cx, m); fl(cx, H - m); }
+  for (let j = 1; j < ny; j++) { const cy = m + (H - 2 * m) * j / ny; fl(m, cy); fl(W - m, cy); }
+  x.restore();
+}
+function awMark(x, cx, cy, r) { // 왼쪽 아래 금박 원형 마크 'H-ACADEMY'
+  x.save(); x.translate(cx, cy); x.fillStyle = '#c9a85a'; x.beginPath(); for (let k = 0; k < 72; k++) { const t = k * Math.PI / 36, rr = k % 2 ? r : r - 9; x.lineTo(Math.cos(t) * rr, Math.sin(t) * rr); } x.closePath(); x.fill();
+  x.fillStyle = '#e8d49a'; x.beginPath(); x.arc(0, 0, r - 14, 0, Math.PI * 2); x.fill(); x.strokeStyle = '#a77d2a'; x.lineWidth = 2; x.beginPath(); x.arc(0, 0, r - 34, 0, Math.PI * 2); x.stroke();
+  x.fillStyle = '#7a5a1c'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `700 16px "${AW_FONT}", serif`; const ring = 'H-ACADEMY · MD 과정 2기 · H-마켓 · '; const n = ring.length;
+  for (let k = 0; k < n; k++) { x.save(); x.rotate(k * Math.PI * 2 / n); x.fillText(ring[k], 0, -(r - 24)); x.restore(); }
+  x.font = `900 52px "${AW_FONT}", serif`; x.fillText('H', 0, 2); x.restore();
 }
 function awSeal(x, X, Y, S) { // 빨간 직인 '위성신인'(가로세로 2줄) — X, Y = 왼쪽 위
   x.save(); x.translate(X + S / 2, Y + S / 2); x.rotate(-0.06); x.globalAlpha = 0.88; x.strokeStyle = '#c8102e'; x.fillStyle = '#c8102e';
@@ -836,7 +860,7 @@ function awSeal(x, X, Y, S) { // 빨간 직인 '위성신인'(가로세로 2줄)
   const q = S * 0.215; [['위', q, -q], ['성', q, q], ['신', -q, -q], ['인', -q, q]].forEach(([ch, dx, dy]) => x.fillText(ch, dx, dy + 2)); // 세로쓰기 — 오른쪽 줄 '위성', 왼쪽 줄 '신인'
   x.restore();
 }
-async function awPdf(list, date, fname) { await awLib(); const pdf = new window.jspdf.jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' }); list.forEach((a, i) => { if (i) pdf.addPage(); pdf.addImage(awDraw(a, date).toDataURL('image/jpeg', 0.82), 'JPEG', 0, 0, 297, 210); }); pdf.save(fname); }
+async function awPdf(list, date, fname) { await awLib(); const pdf = new window.jspdf.jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' }); list.forEach((a, i) => { if (i) pdf.addPage(); pdf.addImage(awDraw(a, date).toDataURL('image/jpeg', 0.82), 'JPEG', 0, 0, 210, 297); }); pdf.save(fname); }
 function awShow(list, date) { // 시상식 — 한 사람마다 두 단계: 상 이름 · 문구(이름 가림) → 상장
   let i = 0, step = 0; const ov = document.createElement('div'); ov.className = 'awov'; document.body.appendChild(ov);
   const draw = () => { const a = list[i]; ov.innerHTML = `<div class="awtop"><span>${i + 1} / ${list.length}</span><button data-aw="x">닫기 ✕</button></div>`
@@ -849,7 +873,7 @@ function awShow(list, date) { // 시상식 — 한 사람마다 두 단계: 상 
   ov.onclick = e => { const b = e.target.closest('[data-aw]'); if (!b) { if (e.target.closest('.awcard,.awimg')) next(); return; } const k = b.dataset.aw; if (k === 'x') close(); else if (k === 'n') next(); else prev(); };
   document.addEventListener('keydown', key); awLib().then(draw, draw); draw();
 }
-function awCerts(p) { const g = { name: p.name, team: p.team, title: p.good.title, text: p.good.text }; return p.special ? [g, { name: p.name, team: p.team, title: p.special.title, text: p.special.text }] : [g]; } // 우수상(전원) + 특별상(선정)
+function awCerts(p) { const g = { no: p.good.no, name: p.name, team: p.team, title: p.good.title, text: p.good.text }; return p.special ? [g, { no: p.special.no, name: p.name, team: p.team, title: p.special.title, text: p.special.text }] : [g]; } // 우수상(전원) + 특별상(선정)
 async function rnAwardView() {
   if (!auth.p) return loginPage('#/rn/award'); loading();
   try {
@@ -865,7 +889,7 @@ async function rnAwardAdminMount() {
   const box = $('#rnAwA'); if (!box) return; box.innerHTML = '<div class="rnah"><b>🏆 MD 어워즈(12/31)</b> <small class="meta">불러오는 중…</small></div>';
   let d; try { d = await api('rnAwardAdmin', { token: auth.a }); } catch (e) { if (box.isConnected) box.innerHTML = `<div class="rnah"><b>🏆 MD 어워즈</b> <small class="meta">${esc(e.message)}</small></div>`; return; }
   if (!box.isConnected) return; const SP = d.list.filter(x => x.special); const cnt = {}; SP.forEach(x => { cnt[x.special.title] = (cnt[x.special.title] || 0) + 1; }); const sp = d.split || {}; const st = (sp.self || 0) + (sp.cls || 0) + (sp.ext || 0);
-  const goodL = d.list.map(x => ({ name: x.name, team: x.team, title: x.good.title, text: x.good.text })), spL = SP.map(x => ({ name: x.name, team: x.team, title: x.special.title, text: x.special.text }));
+  const goodL = d.list.map(x => ({ no: x.good.no, name: x.name, team: x.team, title: x.good.title, text: x.good.text })), spL = SP.map(x => ({ no: x.special.no, name: x.name, team: x.team, title: x.special.title, text: x.special.text }));
   box.innerHTML = `<div class="rnah"><b>🏆 MD 어워즈(12/31)</b> ${d.open ? '<span class="pill p-ok">교육생 내 상장 열림</span>' : '<span class="pill p-gray">교육생에게 아직 안 보임</span>'} <small class="meta">우수상 ${d.list.length}명 · 특별상 ${SP.length}명 · 기록 ${esc(String(d.at).slice(5, 16))} 기준(2분마다 새로)</small></div>
     <div class="rnab"><button class="btn btn-store" id="awGo">🎉 시상식(특별상)</button> <button class="btn btn-line" id="awGood">📄 우수상 전체 PDF</button> <button class="btn btn-line" id="awSp">📄 특별상 전체 PDF</button> <button class="btn ${d.open ? 'btn-line' : 'btn-fund'}" id="awOpen">${d.open ? '교육생 내 상장 닫기' : '교육생 내 상장 열기'}</button></div>
     <p class="cap">모든 교육생이 우수상을 받고, 특별상은 사이트 기록으로 자동 선정(한 사람 한 상 · 위 상부터) · 특별상 이름 · 문구는 고쳐서 저장(줄 바꿈 = 상장 줄 바꿈) · 특별상을 빼려면 상 이름에 '없음' · 작명상처럼 직접 줄 상은 그 사람 줄에 상 이름 · 문구를 써서 저장 · '제외'는 수료하지 않은 사람 · 시상식은 → 키 · 클릭(상 → 이름 공개)</p>
@@ -877,7 +901,7 @@ async function rnAwardAdminMount() {
   $('#awGo', box).onclick = () => spL.length ? awShow(spL, d.date) : toast('특별상이 아직 없어요');
   pdfBtn('#awGood', goodL, 'H-마켓_MD어워즈_우수상_전체.pdf'); pdfBtn('#awSp', spL, 'H-마켓_MD어워즈_특별상_전체.pdf');
   $('#awOpen', box).onclick = async () => { if (!confirm(d.open ? '교육생 내 상장을 닫을까요?' : '교육생이 내 상장을 보고 PDF로 받을 수 있게 열까요?')) return; await api('rnAwardOpen', { token: auth.a, on: d.open ? 'N' : 'Y' }); rnAwardAdminMount(); };
-  $$('[data-awpv]', box).forEach(b => b.onclick = async () => { const v = val(row(b)); const a = A(v.who); await awLib().catch(() => {}); const L = [{ name: a.name, team: a.team, title: a.good.title, text: a.good.text }]; if (v.title && v.title !== '없음') L.push({ name: a.name, team: a.team, title: v.title, text: v.text }); awShow(L, d.date); });
+  $$('[data-awpv]', box).forEach(b => b.onclick = async () => { const v = val(row(b)); const a = A(v.who); await awLib().catch(() => {}); const L = [{ no: a.good.no, name: a.name, team: a.team, title: a.good.title, text: a.good.text }]; if (v.title && v.title !== '없음') L.push({ no: (a.special || {}).no, name: a.name, team: a.team, title: v.title, text: v.text }); awShow(L, d.date); });
   $$('[data-awsv]', box).forEach(b => b.onclick = async () => { const v = val(row(b)); const au = (A(v.who).special || {}).auto || { title: '', text: '' }; try { await api('rnAwardSet', { token: auth.a, who: v.who, title: v.title === au.title ? '' : (v.title || (au.title ? '없음' : '')), text: v.text === au.text ? '' : v.text }); toast('저장했어요'); rnAwardAdminMount(); } catch (err) { toast(err.message); } });
   $$('[data-awex]', box).forEach(b => b.onclick = async () => { const v = val(row(b)); if (!confirm(A(v.who).name + ' 님을 어워즈에서 뺄까요? (우수상도 빠져요)')) return; try { await api('rnAwardSet', { token: auth.a, who: v.who, ex: 'Y' }); rnAwardAdminMount(); } catch (err) { toast(err.message); } });
   $$('[data-awin]', box).forEach(b => b.onclick = async () => { try { await api('rnAwardSet', { token: auth.a, who: b.dataset.awin }); rnAwardAdminMount(); } catch (err) { toast(err.message); } });
