@@ -548,8 +548,39 @@ async function rnMy() {
     view.innerHTML = rnBarMe() + `<div class="lhead"><div><h1 style="font-size:22px">운영${r.me.team}팀 · ${esc(r.me.store)} 매장</h1><div class="meta">${esc(r.me.name)} · 나로 입장 중</div></div></div>`
       + ((r.prods || []).filter(o => o.mine && !o.store).length ? `<div class="hint">⚠️ 매장이 아직 안 정해진 내 상품 — ${(r.prods || []).filter(o => o.mine && !o.store).map(o => esc(o.title)).join(' · ')}<br>지금은 검색으로만 찾을 수 있어요 — 강사가 매장을 정하면 매장에도 진열돼요(그 전에도 기획전에는 담을 수 있어요)</div>` : '')
       + (open.length ? `<a class="card mycard gcall" href="#/rn/vote"><span class="mi">🗳️</span><span class="mt"><b>지금 투표 중 — ${open.map(s => RN_SL[s]).join(' · ')}</b><small>눌러서 투표하기</small></span><span class="mw">투표 →</span></a>` : '')
-      + `<div class="mygrp"><h2>🏬 12/24 리뉴얼</h2>${card('#/rn/edit/team', '👥', '팀 기획전', ('team2' in r ? '1 우리 매장 상품 · 2 전체 상품 · 메인 배너 후보 1개 · ' + st(r.team) + (r.team2 ? ' / 2 ' + st(r.team2) : '') : '우리 매장 상품만 · 메인 배너 후보 · ' + st(r.team)), '4교시')}${card('#/rn/edit/me', '🌟', '내 기획전', '상품 6~10개 · H-마켓 전체 상품 · 5개까지 · ' + ((r.promos || []).length > 1 ? `<span class="pill p-ok">${r.promos.length}개 · 완성 ${r.promos.filter(x => x.ready).length}개</span>` : st(r.promo)), '5~6교시')}${card('#/rn/apply', '📮', '구좌 신청', '퀵메뉴 · 띠배너 · 추천 검색어 · 하단 테마 — 신청한 것 ' + r.apply.length + '개', '6교시')}${card('#/rn/vote', '🗳️', '편성 투표', '구좌마다 따로 · 우리 팀 · 내 것은 빼고', '3 · 7 · 8교시')}${card('#/review', '📊', 'H-머니 리뷰', '12/16 반 친구 구매 vs 손님 장바구니 · 찜 — 매장별', '1교시')}${card('#/rn/shop', '🔧', '매장 관리', '우리 매장 상품 · 점검 메모 · 실패 검색어 · 매장 배너 순서', '3교시~')}${card('#/best/rank', '🏆', '기획전 순위', '유입 기준 · 우리 팀 · 내 기획전 순위', '12/28~')}</div>`
+      + `<div class="mygrp"><h2>🏬 12/24 리뉴얼</h2>${card('#/rn/edit/team', '👥', '팀 기획전', ('team2' in r ? '1 우리 매장 상품 · 2 전체 상품 · 메인 배너 후보 1개 · ' + st(r.team) + (r.team2 ? ' / 2 ' + st(r.team2) : '') : '우리 매장 상품만 · 메인 배너 후보 · ' + st(r.team)), '4교시')}${card('#/rn/edit/me', '🌟', '내 기획전', '상품 6~10개 · H-마켓 전체 상품 · 5개까지 · ' + ((r.promos || []).length > 1 ? `<span class="pill p-ok">${r.promos.length}개 · 완성 ${r.promos.filter(x => x.ready).length}개</span>` : st(r.promo)), '5~6교시')}${card('#/rn/apply', '📮', '구좌 신청', '퀵메뉴 · 띠배너 · 추천 검색어 · 하단 테마 — 신청한 것 ' + r.apply.length + '개', '6교시')}${card('#/rn/vote', '🗳️', '편성 투표', '구좌마다 따로 · 우리 팀 · 내 것은 빼고', '3 · 7 · 8교시')}${card('#/review', '📊', 'H-머니 리뷰', '12/16 반 친구 구매 vs 손님 장바구니 · 찜 — 매장별', '1교시')}${card('#/rn/shop', '🔧', '매장 관리', '우리 매장 상품 · 점검 메모 · 실패 검색어 · 매장 배너 순서', '3교시~')}${card('#/best/rank', '🏆', '기획전 순위', '유입 기준 · 우리 팀 · 내 기획전 순위', '12/28~')}${card('#/rn/xl', '🧮', '엑셀 미션', 'H-마켓 실제 숫자로 · ★ 처음 · ★★ 조금 써 봄 · ★★★ 도전 · 데이터 받기', '12/30 · 31')}</div>`
       + `<p class="cap" style="text-align:center"><a href="#/">H-마켓 홈</a> · <a href="#/my">교육생 메뉴</a></p>`;
+  } catch (e) { view.innerHTML = rnBarMe() + errBox(e); }
+}
+// 12/27 엑셀 미션(12/30 · 31) — 고정된 반 전체 데이터로 · 수준별 ★~★★★ · 3번까지 · 첫 번째 만점 · 다시 맞히면 절반
+const XL_LV = { 1: ['★', '처음 써 봐요'], 2: ['★★', '조금 써 봤어요'], 3: ['★★★', '자신 있어요'] };
+function xlFile(x, mine) { // mine = 내 실적만(내 기획전 · 내 기획전 유입 기록 · 내 상품)
+  let sh = x.sheets;
+  if (mine) { const nm = x.me; const T = n => sh.find(t => t.name === n) || { head: [], rows: [] }; const P = T('기획전 성과'), V = T('기획전 유입 기록'), G = T('상품'); const myP = P.rows.filter(r => r[4] === nm && r[1] === '개인'); const names = myP.map(r => r[0]);
+    sh = [{ name: '내 기획전', head: P.head, rows: myP }, { name: '내 기획전 유입 기록', head: V.head, rows: V.rows.filter(r => r[3] === '개인' && names.indexOf(r[2]) >= 0) }, { name: '내 상품', head: G.head, rows: G.rows.filter(r => r[r.length - 1] === nm) }]; }
+  const blob = XLSXW.build(sh); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = (mine ? 'H-market_내실적_' + (x.me || '') : 'H-market_미션데이터') + '_' + String(x.at).slice(5, 16).replace(/[^0-9]/g, '') + '.xlsx'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+  toast('받았어요 — ' + sh.map(t => t.name + ' ' + t.rows.length + '줄').join(' · '));
+}
+async function rnXlView(day) {
+  if (!auth.p) return loginPage('#/rn/xl'); loading();
+  try {
+    const r = await api('rnXlInfo', { token: auth.p }); const days = [...new Set(r.missions.map(m => m.day))]; const dd = days.indexOf(day) >= 0 ? day : (Date.now() >= Date.UTC(2026, 11, 30, 15) ? '12/31' : '12/30');
+    const mine = r.mine || {}; const L = r.missions.filter(m => m.day === dd);
+    const st = m => { const o = mine[m.id]; return !o ? '' : o.ok ? `<span class="pill p-ok">✅ 맞힘 ${o.pt}점</span>` : o.tries >= 3 ? '<span class="pill p-gray">🔒 기회 끝</span>' : `<span class="pill p-warn">남은 기회 ${3 - o.tries}번</span>`; };
+    const mcard = m => { const o = mine[m.id] || {}; const done = o.ok || o.tries >= 3; return `<div class="card xlm${o.ok ? ' ok' : ''}" id="xm_${m.id}"><div class="xlh"><b class="xlv">${XL_LV[m.lv][0]}</b> <small class="meta">${m.pt}점 · ${esc(m.sh)} 시트</small> ${st(m)}</div><p class="xlq">${esc(m.q)}</p><details><summary>힌트</summary><p class="cap" style="margin:4px 0 0">${esc(m.hint)}</p></details>${done ? '' : `<div class="xli"><input data-xa="${m.id}" placeholder="답${m.unit ? ' (' + esc(m.unit) + ')' : ''}" autocomplete="off"><button class="btn btn-store" data-xs="${m.id}">제출</button></div>`}</div>`; };
+    view.innerHTML = rnBarMe() + `<div class="lhead"><div><h1 style="font-size:22px">🧮 엑셀 미션</h1><div class="meta">${esc(r.me)} · 내 점수 <b>${r.total.pt}점</b> · 맞힌 미션 ${r.total.n}개</div></div></div>
+      <div class="card xlc"><div class="rnah"><b>1. 데이터 받기</b> <small class="meta">${r.at ? '고정본 ' + esc(String(r.at).slice(5, 16)) + ' · 반 전체가 같은 파일' : '아직 강사가 데이터를 고정하지 않았어요'}</small></div>
+        <div class="rnab"><button class="btn btn-store" id="xlAll"${r.at ? '' : ' disabled'}>📥 미션 데이터 받기(반 전체)</button> <button class="btn btn-line" id="xlMe"${r.at ? '' : ' disabled'}>📥 내 실적만 받기</button></div>
+        <p class="cap">미션은 '반 전체' 파일로 풀어요 · '내 실적만'은 내 기획전 · 유입 기록 · 내 상품 — 오후 내 MD 성적표용</p></div>
+      <div class="card xlc"><div class="rnah"><b>2. 나에게 맞는 단계부터</b></div><p class="cap" style="margin:0">${[1, 2, 3].map(v => `<b>${XL_LV[v][0]}</b> ${XL_LV[v][1]} (${v * 10}점)`).join(' · ')} — 아무 단계나 골라 풀어도 돼요 · 한 미션 3번까지 · 첫 번째에 맞히면 만점, 두 · 세 번째에 맞히면 절반 · 점수는 12/31 MD 어워즈에 들어가요</p></div>
+      <div class="rnchips rnmyp">${days.map(d => `<a class="${d === dd ? 'on' : ''}" href="#/rn/xl/${d.replace('/', '-')}">${d === '12/30' ? '12/30 함수' : '12/31 피벗 · AI'}</a>`).join('')}</div>
+      ${[1, 2, 3].map(v => `<h2 class="rnh2">${XL_LV[v][0]} ${XL_LV[v][1]}</h2><div class="xlgrid">${L.filter(m => m.lv === v).map(mcard).join('')}</div>`).join('')}
+      ${r.board.length ? `<h2 class="rnh2">🏅 엑셀 점수 TOP ${r.board.length}</h2><div class="card xlc"><table class="rntbl">${r.board.map((x, i) => `<tr class="${x.name === r.me ? 'mine' : ''}"><td>${i + 1}</td><td>${esc(x.name)}</td><td><b>${x.pt}점</b></td><td class="meta">${x.n}개</td></tr>`).join('')}</table></div>` : ''}
+      <p class="cap" style="text-align:center"><a href="#/rn">← 운영MD 화면</a></p>`;
+    let X = null; const get = async () => X || (X = await api('rnXlData', { token: auth.p }));
+    const dl = mineOnly => async e => { const b = e.target; b.disabled = true; try { xlFile(await get(), mineOnly); } catch (err) { toast(err.message); } b.disabled = false; };
+    if (r.at) { $('#xlAll').onclick = dl(false); $('#xlMe').onclick = dl(true); }
+    $$('[data-xs]').forEach(b => { const id = b.dataset.xs; const inp = $(`[data-xa="${id}"]`); const go = async () => { const v = inp.value.trim(); if (!v) return toast('답을 넣어 주세요'); b.disabled = true; try { const q = await api('rnXlAns', { token: auth.p, id, ans: v }); toast(q.right ? `정답! +${q.pt}점` : q.locked ? '기회를 다 썼어요' : `아쉬워요 — 남은 기회 ${q.left}번`); rnXlView(day); } catch (err) { toast(err.message); b.disabled = false; } }; b.onclick = go; inp.onkeydown = e => { if (e.key === 'Enter') go(); }; });
   } catch (e) { view.innerHTML = rnBarMe() + errBox(e); }
 }
 async function rnEdit(kind, pid) {
@@ -769,6 +800,19 @@ const XLSXW = (() => {
 })();
 /* 강사 — 리뉴얼 관리 · 무대(스크린) */
 const RN_DAY = ['tab', 'main', 'quick', 'rec', 'band', 'theme1', 'theme2', 'theme3'];
+// 12/27 엑셀 미션 — 강사: 데이터 고정 · 정답 · 점수
+async function rnXlAdminMount() {
+  const box = $('#rnXlA'); if (!box) return; box.innerHTML = '<div class="rnah"><b>🧮 엑셀 미션(12/30 · 31)</b> <small class="meta">불러오는 중…</small></div>';
+  let d; try { d = await api('rnXlAdmin', { token: auth.a }); } catch (e) { if (box.isConnected) box.innerHTML = `<div class="rnah"><b>🧮 엑셀 미션</b> <small class="meta">${esc(e.message)}</small></div>`; return; }
+  if (!box.isConnected) return; const lv = v => '★'.repeat(v);
+  box.innerHTML = `<div class="rnah"><b>🧮 엑셀 미션(12/30 · 31)</b> ${d.at ? `<span class="pill p-fund">고정본 ${esc(String(d.at).slice(5, 16))}</span>` : '<span class="pill p-gray">아직 고정 안 함</span>'} <small class="meta">${esc(d.rows)}</small></div>
+    <div class="rnab"><button class="btn btn-store" id="xlFz">미션 데이터 고정(지금 숫자로)</button> <button class="btn btn-line" id="xlDl"${d.at ? '' : ' disabled'}>📥 미션 데이터 받기</button> <a class="btn btn-line" href="#/rn/xl" target="_blank">교육생 화면 보기</a></div>
+    <p class="cap">수업 시작 전에 한 번 고정 — 고정한 순간의 12/24~ 실적으로 반 전체가 같은 파일을 받고, 정답도 그 파일로 자동 계산돼요 · 수업 중에 다시 고정하면 정답이 바뀌니 하루 한 번만 · 이미 맞힌 점수는 그대로</p>
+    <details><summary><b>정답 보기</b> <small class="meta">강사만 · 같은 값이 여럿이면 모두 정답</small></summary><div class="tblw"><table class="rntbl"><tr><th>날</th><th>단계</th><th>미션</th><th>정답</th></tr>${d.missions.map(m => `<tr><td>${m.day}</td><td>${lv(m.lv)}</td><td>${esc(m.q)}</td><td><b>${esc((d.ans[m.id] || []).join(' / ') || '—')}</b> ${esc(m.unit || '')}</td></tr>`).join('')}</table></div></details>
+    <details open><summary><b>점수 ${d.people.length}명</b></summary><div class="tblw"><table class="rntbl"><tr><th></th><th>이름</th><th>운영팀</th><th>점수</th><th>맞힘</th>${d.missions.map(m => `<th title="${esc(m.q)}">${m.id}</th>`).join('')}</tr>${d.people.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.name)}</td><td>${x.team ? '운영' + x.team + '팀' : ''}</td><td><b>${x.pt}</b></td><td>${x.n}</td>${d.missions.map(m => { const o = x.m[m.id]; return `<td>${!o ? '' : o.ok ? (o.tries === 1 ? '✅' : '☑️') : o.tries >= 3 ? '✕' : o.tries}</td>`; }).join('')}</tr>`).join('')}</table></div><p class="cap">✅ 첫 번째에 맞힘 · ☑️ 다시 맞힘 · 숫자 = 틀린 횟수 · ✕ 기회 끝</p></details>`;
+  $('#xlFz', box).onclick = async () => { if (!confirm(d.at ? '데이터를 지금 숫자로 다시 고정할까요?\n이미 받은 파일과 정답이 달라질 수 있어요.' : '지금 숫자로 미션 데이터를 고정할까요?')) return; const b = $('#xlFz', box); b.disabled = true; b.textContent = '고정하는 중…'; try { const r = await api('rnXlFreeze', { token: auth.a }); toast('고정했어요 — ' + r.rows); rnXlAdminMount(); } catch (e) { toast(e.message); b.disabled = false; } };
+  if (d.at) $('#xlDl', box).onclick = async e => { e.target.disabled = true; try { xlFile(await api('rnXlData', { token: auth.a }), false); } catch (err) { toast(err.message); } e.target.disabled = false; };
+}
 // 12/27 강사 보안 — 등록 기기(이 기기만 강사 입장) · 최근 강사 기록 · 모두 끊기
 async function rnSecMount() {
   const box = $('#rnSec'); if (!box) return;
@@ -797,6 +841,7 @@ async function vAdminRn() {
       ${x.phase === 'done' ? `<p class="cap">확정 순서: ${x.live.map((id, i) => (i + 1) + '. ' + esc(cname(s, x.cands.find(c => c.id === id)))).join(' · ')}${x.reason ? ' — 조정 이유: ' + esc(x.reason) : ''}</p>` : ''}<div id="adj_${s}"></div></div>`; };
     const un = r.prods.filter(o => !o.store);
     view.innerHTML = adminBar('rn') + (un.length ? `<div class="hint">⚠️ 매장 미배정 상품 ${un.length}개 — 검색으로만 찾을 수 있고 매장 · 자동 구좌에는 안 보여요 · 아래 '매장 배정'에서 골라 주세요: ${un.map(o => esc(o.title)).join(' · ')}</div>` : '') + `<div class="card rnadm"><div class="rnah"><b>리뉴얼 홈</b> ${r.on ? '<span class="pill p-ok">켜짐 — 손님에게 새 홈</span>' : '<span class="pill p-gray">꺼짐 — 지금 홈 그대로</span>'}</div><div class="rnab"><button class="btn ${r.on ? 'btn-line' : 'btn-store'}" id="rnOnB">${r.on ? '끄기' : '켜기(12/24 아침)'}</button><a class="btn btn-line" href="#/h">미리 보기</a><a class="btn btn-line" href="#/stage">🖥️ 무대 화면(스크린)</a><a class="btn btn-line" href="#/review">📊 H-머니 리뷰</a></div><p class="cap">켜기 전에도 미리 보기 · 무대 화면 · 교육생 운영MD 화면은 쓸 수 있어요</p></div>
+      <div class="card rnadm" id="rnXlA"><div class="rnah"><b>🧮 엑셀 미션(12/30 · 31)</b> <button class="btn btn-line sm" id="xlLoad">불러오기</button></div></div>
       <div class="card rnadm" id="rnSec"><div class="rnah"><b>🔐 강사 보안</b> <small class="meta">불러오는 중…</small></div></div>
       <div class="card rnadm"><div class="rnah"><b>📥 실적 내려받기(엑셀)</b> <small class="meta">12/30 · 31 엑셀 수업용 · 기획전 성과 · 구좌 클릭률 · 유입 기록 · 검색어 · 상품 · 묶음 · 반복 접속 제외 · 방문자는 번호로</small></div><div class="rnab"><label class="meta">기간 <input type="date" id="rnXf" value="2026-12-28"> ~ <input type="date" id="rnXt" value=""></label> <button class="btn btn-store" id="rnXb">엑셀 받기</button></div></div>
       <h2 class="rnh2">편성 회의 — 구좌마다 따로</h2>${RN_DAY.map(slotRow).join('')}
@@ -807,7 +852,7 @@ async function vAdminRn() {
       <h2 class="rnh2">🔎 검색어 분석 <small class="meta">H-마켓 전체 · 8개 카테고리 · 기간 · 일별 — 운영MD 매장 관리에도 같은 화면</small></h2><div class="card" id="rnQSa"></div>
       <h2 class="rnh2">운영팀 배정 <small class="meta">${r.people.filter(x => !x.team).length}명 못 맞춤 · 확인 필요 ${r.people.filter(x => /확인/.test(x.how)).length}명</small></h2><div class="card"><div class="tblw"><table class="rntbl"><tr><th>H-마켓 이름(옛 조)</th><th>운영팀</th><th>맞춘 방법</th></tr>${r.people.sort((a, b) => (a.team || 99) - (b.team || 99)).map(x => `<tr class="${!x.team ? 'rnbad' : /확인/.test(x.how) ? 'rnchk2' : ''}"><td>${esc(x.key.replace('|', '조 '))}</td><td><select data-tm="${esc(x.key)}"><option value="">—</option>${[1, 2, 3, 4, 5, 6, 7, 8].map(n => `<option value="${n}" ${x.team === n ? 'selected' : ''}>운영${n}팀</option>`).join('')}</select></td><td><small>${esc(x.how)}${x.guess ? ' (' + esc(x.guess) + ')' : ''}</small></td></tr>`).join('')}</table></div></div>
       <h2 class="rnh2">매장 배정 <small class="meta">${r.prods.length}개 · 미배정 ${r.prods.filter(o => !o.store).length}</small></h2><div class="card"><div class="tblw"><table class="rntbl"><tr><th>상품</th><th>주인</th><th>매장</th><th>진열 점수</th></tr>${r.prods.sort((a, b) => a.store - b.store).map(o => `<tr class="${!o.store ? 'rnbad' : ''}"><td><a href="${esc(o.url)}">${esc(o.title)}</a></td><td><small>${esc(o.own ? o.own.replace('|', '조 ') : o.old + '조')}</small></td><td><select data-sh="${esc(o.k)}">${RNS.map((n, i) => `<option value="${i}" ${o.store === i ? 'selected' : ''}>${i ? esc(n) : '미배정'}</option>`).join('')}</select>${o.auto ? ' <small class="meta">자동</small>' : ''}</td><td class="num">${o.disp}</td></tr>`).join('')}</table></div></div>`;
-    rnSecMount();
+    rnSecMount(); $('#xlLoad').onclick = rnXlAdminMount;
     $('#rnXb').onclick = async () => { const b = $('#rnXb'); b.disabled = true; b.textContent = '만드는 중…'; try { const x = await api('rnExport', { token: auth.a, from: $('#rnXf').value, to: $('#rnXt').value }); const blob = XLSXW.build(x.sheets); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'H-market_' + x.from.slice(5).replace('-', '') + (x.to ? '-' + x.to.slice(5).replace('-', '') : '') + '.xlsx'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); toast('받았어요 — ' + x.sheets.map(t => t.name + ' ' + t.rows.length).join(' · ')); } catch (err) { toast(err.message); } b.disabled = false; b.textContent = '엑셀 받기'; };
     $('#rnOnB').onclick = async () => { if (!confirm(r.on ? '리뉴얼 홈을 끌까요? 손님은 지금 홈을 봐요.' : '리뉴얼 홈을 켤까요? 손님이 H-마켓에 들어오면 새 홈이 보여요.')) return; await api('rnOn', { token: auth.a, on: r.on ? 'N' : 'Y' }); RN.d = null; vAdminRn(); };
     $('#rnAutoB').onclick = async () => { await api('rnAuto', { token: auth.a, on: r.auto.on ? 'N' : 'Y' }); RN.d = null; vAdminRn(); };
@@ -2563,7 +2608,7 @@ function route() {
   if (h[0] === 'b' && h[1]) return rnBundleView(h[1], h[2] ? decodeURIComponent(h[2]) : '');
   if (h[0] === 'search') return rnSearchView(decodeURIComponent(h[1] || ''));
   if (h[0] === 'stage') return vStage();
-  if (h[0] === 'rn') return h[1] === 'edit' ? rnEdit(h[2] === 'team' ? 'team' : 'me', h[3] || '') : h[1] === 'apply' ? rnApplyView(h[2] || '') : h[1] === 'vote' ? rnVoteView(h[2] && RN_SL[h[2]] ? h[2] : '') : h[1] === 'shop' ? rnShopMgr() : h[1] === 'bundle' ? rnBundleEdit(h[2] || 'new') : rnMy();
+  if (h[0] === 'rn') return h[1] === 'edit' ? rnEdit(h[2] === 'team' ? 'team' : 'me', h[3] || '') : h[1] === 'apply' ? rnApplyView(h[2] || '') : h[1] === 'vote' ? rnVoteView(h[2] && RN_SL[h[2]] ? h[2] : '') : h[1] === 'shop' ? rnShopMgr() : h[1] === 'bundle' ? rnBundleEdit(h[2] || 'new') : h[1] === 'xl' ? rnXlView(String(h[2] || '').replace('-', '/')) : rnMy();
   if (h[0] === 'store' || h[0] === 'fund') return h[1] ? vItem(h[0], h[1]) : vList(h[0]);
   if (h[0] === 'manage') return h[1] ? vStudio(h[1] === 'store' ? 'store' : 'fund', h[1] === 'store' && /^[ab]$/.test(h[2] || '') ? h[2] : '') : vManage();
   if (h[0] === 'admin') return h[1] === 'rn' ? vAdminRn() : h[1] === 'pres' ? vPresAdmin() : vAdmin(h[1] === 'stats' || h[1] === 'ads' ? h[1] : 'review');
