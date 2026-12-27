@@ -50,6 +50,7 @@ const SHEETS = {
   rbuy: ['바로구매', ['시각', '상품 키', '누가', '기기', '채널']],
   rpv: ['기획전방문', ['시각', '기획전 ID', '들어온 구좌', '누가', '기기', '채널']],
   rimp: ['기획전노출', ['시각', '자리', '누가', '기획전 ID들']],
+  alog: ['강사기록', ['시각', '종류', '브라우저 ID', '기기', '내용']], // 12/27 강사 입장 · 작업 기록(누가 강사 기능을 썼는지)
   rpc: ['기획전상품클릭', ['시각', '기획전 ID', '상품 키', '누가', '기기', '채널']], // 12/25 기획전 순위 — 기획전 페이지에서 상품을 누른 사람
 };
 
@@ -103,6 +104,7 @@ function handle_(p) {
 
 function route_(p) {
   const a = p.action;
+  if ((ADM_WRITES[a] || ALOG_A[a]) && tok_(p.token) === 'a') alogAct_(p); // 12/27 강사 작업 기록
   // 누구나 (지인 포함)
   if (a === 'list') return { ok: true, items: cjson_('fast:list:' + site_(p.site), 60, () => listPublic_(p.site)) };
   if (a === 'item') { const t = ts_(p.team, p.site), si = site_(p.site); const C = cjson_('fast:item:' + t + '|' + si, 60, () => { const L = likeRows_(t, si); return { item: getPublic_(t, si), likes: L.length, likers: L.map(r => String(r[3])) }; }); return { ok: true, item: C.item, likes: C.likes, liked: !!p.anon && C.likers.indexOf(String(p.anon)) >= 0 }; } // 상품 페이지 60초 기억(12/11) · 좋아요 · 강사 공개 때 바로 지움
@@ -183,7 +185,7 @@ function route_(p) {
   if (a === 'rateOpen') { need_(p.token, 'a'); const on = p.on === 'Y'; setCfg_('RATE_OPEN', on ? 'Y' : ''); if (on && !rateFrom_()) setCfg_('RATE_FROM', 't' + Date.now()); add_('log', [now_(), on ? '반 친구 평가 열기' : '반 친구 평가 닫기', '', '']); return { ok: true, open: on }; }
   if (a === 'rankClass') { viewer_(p.token); return rankClass_(p.token); } // 12/8~ 정량 순위(교육생 화면 · 반 안에서만) — 정량 지표 순위만, 발표 평가 점수는 빼고
   // 강사 (강사 비밀번호)
-  if (a === 'adminLogin') return login_(p.pw, 'ADMIN_PW', 'a');
+  if (a === 'adminLogin') return login_(p.pw, 'ADMIN_PW', 'a', p);
   if (a === 'adminList') { need_(p.token, 'a'); return cbig_('adm:list', 180, () => ({ ok: true, rows: adminRows_(), stats: cbig_('adm:stats', 300, stats_), persons: personsAll_(), ads: adAll_(), brought: (adStatsAll_()._brought || {}), rateOpen: rateOpen_(), hmClosed: hmClosed_(), rateFrom: rateFrom_() ? Utilities.formatDate(new Date(rateFrom_()), 'Asia/Seoul', 'MM/dd HH:mm') : '' })); }
   if (a === 'adminSet') { need_(p.token, 'a'); return adminSet_(ts_(p.team, p.site), site_(p.site), p.status, p.note); }
   if (a === 'salesDaily') { need_(p.token, 'a'); return cbig_('adm:sales', 300, () => Object.assign({ ok: true }, salesDaily_())); } // 12/16 — H-마켓 일별 추정 매출 · 마켓 입장 기준 구매 전환율(강사만)
@@ -193,22 +195,33 @@ function route_(p) {
 }
 
 /* ---------- 비밀번호 · 입장권 ---------- */
-function login_(pw, key, kind) {
+function login_(pw, key, kind, p) {
   const cache = CacheService.getScriptCache();
   const fails = +(cache.get('fail_' + kind) || 0);
-  if (fails >= 15) throw new Error('비밀번호를 여러 번 틀려 5분 동안 막혔습니다');
+  if (fails >= 15) { if (kind === 'a') alog_('입장 막힘(여러 번 틀림)', p, ''); throw new Error('비밀번호를 여러 번 틀려 5분 동안 막혔습니다'); }
   const right = String(cfg_(key) || '');
   if (!right) throw new Error('설정 탭에 비밀번호가 아직 없습니다');
+  if (kind === 'a') { const devs = admDevs_(); if (devs.length && !devs.some(d => d.id === anon_((p || {})._aid))) { alog_('입장 거부(등록 안 된 기기)', p, ''); Utilities.sleep(800); throw new Error('등록된 강사 기기에서만 들어갈 수 있습니다'); } }
   if (!pwOk_(pw, right) || (kind === 'a' && right === cfg_('CLASS_PW'))) {
     cache.put('fail_' + kind, String(fails + 1), 300);
+    if (kind === 'a') alog_('입장 실패(비밀번호 틀림)', p, '');
     Utilities.sleep(800);
     throw new Error(kind === 'a' && right === cfg_('CLASS_PW') ? '강사 비밀번호를 반 비밀번호와 다르게 바꿔 주세요(설정 탭)' : '비밀번호가 맞지 않습니다');
   }
   const token = Utilities.getUuid();
   cache.put('tok_' + token, kind, 21600); // 6시간
+  if (kind === 'a') { cache.put('tokp_' + token, admFp_(), 21600); alog_('입장', p, ''); }
   return { ok: true, token: token };
 }
-function tok_(token) { return String((token && CacheService.getScriptCache().get('tok_' + token)) || ''); }
+// 12/27 강사 입장권 — 강사 비밀번호를 바꾸거나 '모두 끊기'를 누르면 그 전 입장권은 모두 무효(입장권에 비밀번호 지문을 함께 저장)
+function admFp_() { let pw = '', gen = '0'; vals_('set').forEach(r => { if (r[0] === 'ADMIN_PW') pw = String(r[1]); else if (r[0] === 'ADMIN_GEN') gen = String(r[1] || '0'); }); return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, pw + '|' + gen)).slice(0, 22); }
+function admOk_(token) { return !!token && CacheService.getScriptCache().get('tokp_' + token) === admFp_(); }
+function tok_(token) { const k = String((token && CacheService.getScriptCache().get('tok_' + token)) || ''); return k === 'a' && !admOk_(token) ? '' : k; }
+// 12/27 강사 기기 — 설정 탭 ADMIN_DEV = '브라우저ID|등록 시각|기기' 를 쉼표로 · 비어 있으면 어느 기기든 입장(기록은 남음) · 잠겨서 못 들어가면 설정 탭에서 ADMIN_DEV 칸을 비우면 풀림
+function admDevs_() { return String(cfg_('ADMIN_DEV') || '').split(',').map(x => x.trim()).filter(Boolean).map(x => { const z = x.split('|'); return { id: z[0], at: z[1] || '', dk: z[2] || '' }; }).filter(d => anon_(d.id)); }
+function alog_(kind, p, detail) { try { p = p || {}; add_('alog', [now_(), kind, anon_(p._aid), dk_(p._dk), clip_(detail, 200)]); } catch (e) {} }
+const ALOG_A = { rnExport: 1, rnAdmDev: 1, rnAdmKick: 1 };
+function alogAct_(p) { const a = String(p.action || ''); const d = ['team', 'key', 'k', 'store', 'on', 'q', 'slot', 'op', 'site', 'status', 'from', 'to'].filter(x => p[x] !== undefined && p[x] !== '').map(x => x + '=' + String(p[x]).slice(0, 40)).join(' '); alog_('작업', p, a + (d ? ' ' + d : '')); }
 function teamLogin_(team, pw) {
   team = String(team || ''); if (MAIN.indexOf(team) < 0) throw new Error('조를 골라 주세요');
   const cache = CacheService.getScriptCache(); const fk = 'fail_t' + team;
@@ -619,7 +632,7 @@ function galleryScore_(viewer, site, team, name, scores, memo, answers) {
   } finally { lock.releaseLock(); }
 }
 function need_(token, kind) {
-  const k = token && CacheService.getScriptCache().get('tok_' + token);
+  const k = tok_(token);
   if (!k || (kind === 'a' && k !== 'a')) throw new Error('다시 입장해 주세요');
   if (kind === 'c' && k !== 'c' && k !== 'a') throw new Error('다시 입장해 주세요');
 }
@@ -1619,6 +1632,9 @@ function rnRoute_(p) {
   if (a === 'rnReview') return rnReview_(p);
   // 강사
   if (a === 'rnAdmin') { need_(p.token, 'a'); return rnAdminData_(); }
+  if (a === 'rnAdmSec') { need_(p.token, 'a'); return rnAdmSec_(p); }
+  if (a === 'rnAdmDev') { need_(p.token, 'a'); return rnAdmDev_(p); }
+  if (a === 'rnAdmKick') { need_(p.token, 'a'); setCfg_('ADMIN_GEN', String((+cfg_('ADMIN_GEN') || 0) + 1)); return { ok: true }; }
   if (a === 'rnExport') { need_(p.token, 'a'); return rnExport_(p); }
   if (a === 'rnSetTeam') { need_(p.token, 'a'); return rnSetKV_('rteam', String(p.key || ''), String(p.team || ''), /^[1-8]?$/); }
   if (a === 'rnSetShop') { need_(p.token, 'a'); const rr = rnSetKV_('rshop', String(p.k || ''), String(p.store || ''), /^[0-8]?$/); rnProdsStale_(); return rr; }
@@ -1628,6 +1644,19 @@ function rnRoute_(p) {
   if (a === 'rnAuto') { need_(p.token, 'a'); rnPut_('auto', { on: p.on === 'Y', at: now_() }); rnClear_(); return { ok: true }; }
   if (a === 'rnHideQ') { need_(p.token, 'a'); const q = rnNorm_(p.q); const L = String(cfg_('RN_HIDE_Q') || '').split(',').filter(x => x && x !== q); if (p.on === 'Y' && q) L.push(q); setCfg_('RN_HIDE_Q', L.join(',')); rnClear_(); return { ok: true }; }
   throw new Error('알 수 없는 요청');
+}
+// 12/27 강사 보안 — 등록 기기 · 최근 강사 기록(입장 · 실패 · 거부 · 작업)
+function rnAdmSec_(p) {
+  const L = vals_('alog').slice(1).slice(-60).reverse().map(r => ({ at: fmtT_(r[0]), kind: String(r[1]), id: String(r[2]), dk: String(r[3]), d: String(r[4]) }));
+  return { ok: true, mine: anon_(p._aid), devs: admDevs_(), log: L };
+}
+function rnAdmDev_(p) {
+  const me = anon_(p._aid); let L = admDevs_();
+  if (p.op === 'add') { if (!me) throw new Error('이 브라우저 ID를 읽지 못했어요 — 새로고침 뒤 다시'); if (!L.some(d => d.id === me)) L.push({ id: me, at: now_(), dk: dk_(p._dk) }); alog_('기기 등록', p, me); }
+  else if (p.op === 'del') { const id = anon_(p.id); L = L.filter(d => d.id !== id); alog_('기기 해제', p, id); }
+  else throw new Error('값이 맞지 않습니다');
+  setCfg_('ADMIN_DEV', L.map(d => [d.id, String(d.at).replace(/[|,]/g, ' '), d.dk].join('|')).join(','));
+  return { ok: true, devs: L };
 }
 function rnOn_() { return cfg_('RN_ON') === 'Y'; }
 function rnClear_() { try { CacheService.getScriptCache().removeAll(['rn:home', 'rn:prods', 'rn:promos', 'rn:tabord', 'rn:bund']); } catch (e) {} } // rn:flow · rn:pvis는 2분 캐시(기록이 쌓이는 숫자)

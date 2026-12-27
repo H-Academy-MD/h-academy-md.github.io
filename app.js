@@ -207,7 +207,7 @@ async function admApi(action) {
 async function api(action, params = {}) {
   if (ADM_W[action]) admDrop();
   if (DEMO) { await new Promise(r => setTimeout(r, 120)); return demoApi(action, params); }
-  const body = JSON.stringify({ action, ...params });
+  const body = JSON.stringify({ action, ...params, ...((action === 'adminLogin' || (params.token && params.token === auth.a)) ? { _aid: anonId(), _dk: devKind() } : {}) }); // 12/27 강사 입장 · 작업 기록용 브라우저 ID
   // 자동 재시도 — 여럿이 한꺼번에 눌러 구글 동시 실행 한도(30)에 걸리거나 잠깐 끊기면 1.5초 · 3초 뒤 다시(교육생에게는 오류가 안 보이게)
   // 서버가 처리하지 못한 게 확실한 경우만 · 광고 만들기는 두 번 생길 수 있어 네트워크 끊김 때는 재시도 안 함
   const BUSY = /too many|simultaneous|invoked|rate|lock|timed? ?out|잠금|동시|잠시 후|Service/i;
@@ -769,6 +769,22 @@ const XLSXW = (() => {
 })();
 /* 강사 — 리뉴얼 관리 · 무대(스크린) */
 const RN_DAY = ['tab', 'main', 'quick', 'rec', 'band', 'theme1', 'theme2', 'theme3'];
+// 12/27 강사 보안 — 등록 기기(이 기기만 강사 입장) · 최근 강사 기록 · 모두 끊기
+async function rnSecMount() {
+  const box = $('#rnSec'); if (!box) return;
+  let d; try { d = await api('rnAdmSec', { token: auth.a }); } catch (e) { if (!box.isConnected) return; box.innerHTML = `<div class="rnah"><b>🔐 강사 보안</b> <small class="meta">${esc(e.message)}</small></div>`; return; }
+  if (!box.isConnected) return; // 기다리는 사이 다른 화면으로 옮겼으면 그만
+  const mine = d.mine, reg = d.devs.some(x => x.id === mine);
+  const kb = k => /거부|실패|막힘/.test(k) ? 'p-warn' : /입장$/.test(k) ? 'p-ok' : /등록|해제/.test(k) ? 'p-fund' : 'p-gray';
+  box.innerHTML = `<div class="rnah"><b>🔐 강사 보안</b> ${d.devs.length ? '<span class="pill p-fund">등록 기기만 입장</span>' : '<span class="pill p-gray">어느 기기든 입장(기록만)</span>'} <small class="meta">이 브라우저 ${esc(mine || '?')}${reg ? ' · 등록됨' : ''}</small></div>
+    <div class="rnab">${reg ? '' : '<button class="btn btn-store" id="secAdd">이 기기를 강사 기기로 등록</button>'} <button class="btn btn-line" id="secKick">강사 입장 모두 끊기</button></div>
+    <p class="cap">등록하면 그 기기(브라우저)에서만 강사 입장이 돼요 · 노트북 · 휴대폰 등 쓰는 기기마다 한 번씩 · 시크릿 창이나 브라우저 데이터를 지우면 새 기기로 봐요 · 잠겨서 못 들어가면 구글 시트 '설정' 탭 ADMIN_DEV 칸을 비우면 풀려요 · 비밀번호를 바꾸거나 '모두 끊기'를 누르면 이미 들어와 있던 강사 입장이 모두 끝나요(이 화면 포함)</p>
+    ${d.devs.length ? `<div class="tblw"><table class="rntbl"><tr><th>등록 기기</th><th>등록 시각</th><th>기기 종류</th><th></th></tr>${d.devs.map(x => `<tr class="${x.id === mine ? 'mine' : ''}"><td>${esc(x.id)}${x.id === mine ? ' <b>(이 기기)</b>' : ''}</td><td>${esc(String(x.at).slice(5, 16))}</td><td>${esc(x.dk)}</td><td><button class="btn btn-line sm" data-secdel="${esc(x.id)}">해제</button></td></tr>`).join('')}</table></div>` : ''}
+    <details style="margin-top:8px"${d.log.some(x => /거부|실패|막힘/.test(x.kind)) ? ' open' : ''}><summary><b>최근 강사 기록 ${d.log.length}건</b> <small class="meta">입장 · 실패 · 거부 · 작업 — 등록 안 된 기기 줄은 주황</small></summary><div class="tblw"><table class="rntbl"><tr><th>시각</th><th>종류</th><th>브라우저</th><th>기기 종류</th><th>내용</th></tr>${d.log.map(x => { const known = !x.id || d.devs.some(z => z.id === x.id) || x.id === mine; return `<tr><td>${esc(x.at)}</td><td><span class="pill ${kb(x.kind)}">${esc(x.kind)}</span></td><td style="${known ? '' : 'color:#c2410c;font-weight:700'}">${esc(x.id || '—')}${x.id === mine ? ' (이 기기)' : ''}</td><td>${esc(x.dk)}</td><td>${esc(x.d)}</td></tr>`; }).join('')}</table></div></details>`;
+  const add = $('#secAdd', box); if (add) add.onclick = async () => { if (!confirm('이 기기(브라우저)를 강사 기기로 등록할까요?\n등록 뒤에는 등록한 기기에서만 강사 입장이 돼요.')) return; try { await api('rnAdmDev', { token: auth.a, op: 'add' }); toast('등록했어요'); rnSecMount(); } catch (e) { toast(e.message); } };
+  $('#secKick', box).onclick = async () => { if (!confirm('강사 입장을 모두 끊을까요? 이 화면도 다시 입장해야 해요.')) return; try { await api('rnAdmKick', { token: auth.a }); } catch (e) {} sessionStorage.removeItem('tok_a'); admDrop(); route(); };
+  $$('[data-secdel]', box).forEach(b => b.onclick = async () => { const id = b.dataset.secdel; if (!confirm(id === mine ? '이 기기 등록을 풀까요? 다른 등록 기기가 있으면 이 기기에서는 다음부터 입장이 안 돼요.' : '이 기기 등록을 풀까요?')) return; try { await api('rnAdmDev', { token: auth.a, op: 'del', id }); toast('해제했어요'); rnSecMount(); } catch (e) { toast(e.message); } });
+}
 async function vAdminRn() {
   if (!auth.a) return gate('a', vAdminRn); loading();
   try {
@@ -781,6 +797,7 @@ async function vAdminRn() {
       ${x.phase === 'done' ? `<p class="cap">확정 순서: ${x.live.map((id, i) => (i + 1) + '. ' + esc(cname(s, x.cands.find(c => c.id === id)))).join(' · ')}${x.reason ? ' — 조정 이유: ' + esc(x.reason) : ''}</p>` : ''}<div id="adj_${s}"></div></div>`; };
     const un = r.prods.filter(o => !o.store);
     view.innerHTML = adminBar('rn') + (un.length ? `<div class="hint">⚠️ 매장 미배정 상품 ${un.length}개 — 검색으로만 찾을 수 있고 매장 · 자동 구좌에는 안 보여요 · 아래 '매장 배정'에서 골라 주세요: ${un.map(o => esc(o.title)).join(' · ')}</div>` : '') + `<div class="card rnadm"><div class="rnah"><b>리뉴얼 홈</b> ${r.on ? '<span class="pill p-ok">켜짐 — 손님에게 새 홈</span>' : '<span class="pill p-gray">꺼짐 — 지금 홈 그대로</span>'}</div><div class="rnab"><button class="btn ${r.on ? 'btn-line' : 'btn-store'}" id="rnOnB">${r.on ? '끄기' : '켜기(12/24 아침)'}</button><a class="btn btn-line" href="#/h">미리 보기</a><a class="btn btn-line" href="#/stage">🖥️ 무대 화면(스크린)</a><a class="btn btn-line" href="#/review">📊 H-머니 리뷰</a></div><p class="cap">켜기 전에도 미리 보기 · 무대 화면 · 교육생 운영MD 화면은 쓸 수 있어요</p></div>
+      <div class="card rnadm" id="rnSec"><div class="rnah"><b>🔐 강사 보안</b> <small class="meta">불러오는 중…</small></div></div>
       <div class="card rnadm"><div class="rnah"><b>📥 실적 내려받기(엑셀)</b> <small class="meta">12/30 · 31 엑셀 수업용 · 기획전 성과 · 구좌 클릭률 · 유입 기록 · 검색어 · 상품 · 묶음 · 반복 접속 제외 · 방문자는 번호로</small></div><div class="rnab"><label class="meta">기간 <input type="date" id="rnXf" value="2026-12-28"> ~ <input type="date" id="rnXt" value=""></label> <button class="btn btn-store" id="rnXb">엑셀 받기</button></div></div>
       <h2 class="rnh2">편성 회의 — 구좌마다 따로</h2>${RN_DAY.map(slotRow).join('')}
       <div class="card rnadm"><div class="rnah"><b>중단 자동 3단</b> ${r.auto.on ? '<span class="pill p-fund">공개</span>' : '<span class="pill p-gray">편성 대기</span>'}</div><div class="rnab"><button class="btn ${r.auto.on ? 'btn-line' : 'btn-store'}" id="rnAutoB">${r.auto.on ? '숨기기' : '공개하기(8교시)'}</button></div></div>
@@ -790,6 +807,7 @@ async function vAdminRn() {
       <h2 class="rnh2">🔎 검색어 분석 <small class="meta">H-마켓 전체 · 8개 카테고리 · 기간 · 일별 — 운영MD 매장 관리에도 같은 화면</small></h2><div class="card" id="rnQSa"></div>
       <h2 class="rnh2">운영팀 배정 <small class="meta">${r.people.filter(x => !x.team).length}명 못 맞춤 · 확인 필요 ${r.people.filter(x => /확인/.test(x.how)).length}명</small></h2><div class="card"><div class="tblw"><table class="rntbl"><tr><th>H-마켓 이름(옛 조)</th><th>운영팀</th><th>맞춘 방법</th></tr>${r.people.sort((a, b) => (a.team || 99) - (b.team || 99)).map(x => `<tr class="${!x.team ? 'rnbad' : /확인/.test(x.how) ? 'rnchk2' : ''}"><td>${esc(x.key.replace('|', '조 '))}</td><td><select data-tm="${esc(x.key)}"><option value="">—</option>${[1, 2, 3, 4, 5, 6, 7, 8].map(n => `<option value="${n}" ${x.team === n ? 'selected' : ''}>운영${n}팀</option>`).join('')}</select></td><td><small>${esc(x.how)}${x.guess ? ' (' + esc(x.guess) + ')' : ''}</small></td></tr>`).join('')}</table></div></div>
       <h2 class="rnh2">매장 배정 <small class="meta">${r.prods.length}개 · 미배정 ${r.prods.filter(o => !o.store).length}</small></h2><div class="card"><div class="tblw"><table class="rntbl"><tr><th>상품</th><th>주인</th><th>매장</th><th>진열 점수</th></tr>${r.prods.sort((a, b) => a.store - b.store).map(o => `<tr class="${!o.store ? 'rnbad' : ''}"><td><a href="${esc(o.url)}">${esc(o.title)}</a></td><td><small>${esc(o.own ? o.own.replace('|', '조 ') : o.old + '조')}</small></td><td><select data-sh="${esc(o.k)}">${RNS.map((n, i) => `<option value="${i}" ${o.store === i ? 'selected' : ''}>${i ? esc(n) : '미배정'}</option>`).join('')}</select>${o.auto ? ' <small class="meta">자동</small>' : ''}</td><td class="num">${o.disp}</td></tr>`).join('')}</table></div></div>`;
+    rnSecMount();
     $('#rnXb').onclick = async () => { const b = $('#rnXb'); b.disabled = true; b.textContent = '만드는 중…'; try { const x = await api('rnExport', { token: auth.a, from: $('#rnXf').value, to: $('#rnXt').value }); const blob = XLSXW.build(x.sheets); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'H-market_' + x.from.slice(5).replace('-', '') + (x.to ? '-' + x.to.slice(5).replace('-', '') : '') + '.xlsx'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); toast('받았어요 — ' + x.sheets.map(t => t.name + ' ' + t.rows.length).join(' · ')); } catch (err) { toast(err.message); } b.disabled = false; b.textContent = '엑셀 받기'; };
     $('#rnOnB').onclick = async () => { if (!confirm(r.on ? '리뉴얼 홈을 끌까요? 손님은 지금 홈을 봐요.' : '리뉴얼 홈을 켤까요? 손님이 H-마켓에 들어오면 새 홈이 보여요.')) return; await api('rnOn', { token: auth.a, on: r.on ? 'N' : 'Y' }); RN.d = null; vAdminRn(); };
     $('#rnAutoB').onclick = async () => { await api('rnAuto', { token: auth.a, on: r.auto.on ? 'N' : 'Y' }); RN.d = null; vAdminRn(); };
