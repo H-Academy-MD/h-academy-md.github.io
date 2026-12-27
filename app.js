@@ -853,11 +853,11 @@ function awMark(x, cx, cy, r) { // 왼쪽 아래 금박 원형 마크 'H-ACADEMY
   for (let k = 0; k < n; k++) { x.save(); x.rotate(k * Math.PI * 2 / n); x.fillText(ring[k], 0, -(r - 24)); x.restore(); }
   x.font = `900 52px "${AW_FONT}", serif`; x.fillText('H', 0, 2); x.restore();
 }
-function awSeal(x, X, Y, S) { // 빨간 직인 '위성신인'(가로세로 2줄) — X, Y = 왼쪽 위
+function awSeal(x, X, Y, S) { // 빨간 둥근 직인 '위성신인'(가로세로 2줄) — X, Y = 왼쪽 위 · 12/28 사각 → 둥근 도장
   x.save(); x.translate(X + S / 2, Y + S / 2); x.rotate(-0.06); x.globalAlpha = 0.88; x.strokeStyle = '#c8102e'; x.fillStyle = '#c8102e';
-  x.lineWidth = 7; x.strokeRect(-S / 2, -S / 2, S, S); x.lineWidth = 2; x.strokeRect(-S / 2 + 9, -S / 2 + 9, S - 18, S - 18);
-  x.font = `900 ${Math.round(S * 0.36)}px "${AW_FONT}", "Noto Serif CJK KR", serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
-  const q = S * 0.215; [['위', q, -q], ['성', q, q], ['신', -q, -q], ['인', -q, q]].forEach(([ch, dx, dy]) => x.fillText(ch, dx, dy + 2)); // 세로쓰기 — 오른쪽 줄 '위성', 왼쪽 줄 '신인'
+  x.lineWidth = 7; x.beginPath(); x.arc(0, 0, S / 2 - 4, 0, Math.PI * 2); x.stroke(); x.lineWidth = 2; x.beginPath(); x.arc(0, 0, S / 2 - 13, 0, Math.PI * 2); x.stroke();
+  x.font = `900 ${Math.round(S * 0.3)}px "${AW_FONT}", "Noto Serif CJK KR", serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+  const q = S * 0.17; [['위', q, -q], ['성', q, q], ['신', -q, -q], ['인', -q, q]].forEach(([ch, dx, dy]) => x.fillText(ch, dx, dy + 2)); // 세로쓰기 — 오른쪽 줄 '위성', 왼쪽 줄 '신인'
   x.restore();
 }
 async function awPdf(list, date, fname) { await awLib(); const pdf = new window.jspdf.jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' }); list.forEach((a, i) => { if (i) pdf.addPage(); pdf.addImage(awDraw(a, date).toDataURL('image/jpeg', 0.82), 'JPEG', 0, 0, 210, 297); }); pdf.save(fname); }
