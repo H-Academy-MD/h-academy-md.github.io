@@ -824,7 +824,7 @@ function awDraw(a, date) { // a = { name, title, text, team } → 캔버스(A4 �
   x.fillStyle = '#1e3a8a'; x.font = F(900, 140); x.fillText('상     장', W / 2, 360);
   x.fillStyle = '#b8892c'; x.font = F(900, 84); x.fillText(a.title, W / 2, 500);
   x.fillStyle = '#0f172a'; x.font = F(700, 52); x.fillText((a.team ? '운영' + a.team + '팀   ' : '') + a.name, W / 2, 610);
-  x.fillStyle = '#334155'; x.font = F(400, 40); const lines = awWrap(x, a.text + ' 이 상장을 수여합니다.', W - 520); lines.forEach((l, i) => x.fillText(l, W / 2, 720 + i * 64));
+  x.fillStyle = '#334155'; x.font = F(400, 40); const lines = awWrap(x, a.text, W - 520).concat(['이 상장을 수여합니다.']); const y0 = 720 + Math.max(0, 3 - lines.length) * 32; lines.forEach((l, i) => x.fillText(l, W / 2, y0 + i * 64)); // 12/27 '위 사람은 …기에' 다음 줄에 '이 상장을 수여합니다.'
   x.fillStyle = '#0f172a'; x.font = F(400, 40); x.fillText(date || '2026. 12. 31.', W / 2, 1000);
   x.font = F(700, 46); x.fillText('H-ACADEMY MD 과정 2기 강사   위 성 신', W / 2, 1090);
   return c;
