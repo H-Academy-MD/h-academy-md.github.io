@@ -548,7 +548,7 @@ async function rnMy() {
     view.innerHTML = rnBarMe() + `<div class="lhead"><div><h1 style="font-size:22px">운영${r.me.team}팀 · ${esc(r.me.store)} 매장</h1><div class="meta">${esc(r.me.name)} · 나로 입장 중</div></div></div>`
       + ((r.prods || []).filter(o => o.mine && !o.store).length ? `<div class="hint">⚠️ 매장이 아직 안 정해진 내 상품 — ${(r.prods || []).filter(o => o.mine && !o.store).map(o => esc(o.title)).join(' · ')}<br>지금은 검색으로만 찾을 수 있어요 — 강사가 매장을 정하면 매장에도 진열돼요(그 전에도 기획전에는 담을 수 있어요)</div>` : '')
       + (open.length ? `<a class="card mycard gcall" href="#/rn/vote"><span class="mi">🗳️</span><span class="mt"><b>지금 투표 중 — ${open.map(s => RN_SL[s]).join(' · ')}</b><small>눌러서 투표하기</small></span><span class="mw">투표 →</span></a>` : '')
-      + `<div class="mygrp"><h2>🏬 12/24 리뉴얼</h2>${card('#/rn/edit/team', '👥', '팀 기획전', ('team2' in r ? '1 우리 매장 상품 · 2 전체 상품 · 메인 배너 후보 1개 · ' + st(r.team) + (r.team2 ? ' / 2 ' + st(r.team2) : '') : '우리 매장 상품만 · 메인 배너 후보 · ' + st(r.team)), '4교시')}${card('#/rn/edit/me', '🌟', '내 기획전', '상품 6~10개 · H-마켓 전체 상품 · 5개까지 · ' + ((r.promos || []).length > 1 ? `<span class="pill p-ok">${r.promos.length}개 · 완성 ${r.promos.filter(x => x.ready).length}개</span>` : st(r.promo)), '5~6교시')}${card('#/rn/apply', '📮', '구좌 신청', '퀵메뉴 · 띠배너 · 추천 검색어 · 하단 테마 — 신청한 것 ' + r.apply.length + '개', '6교시')}${card('#/rn/vote', '🗳️', '편성 투표', '구좌마다 따로 · 우리 팀 · 내 것은 빼고', '3 · 7 · 8교시')}${card('#/review', '📊', 'H-머니 리뷰', '12/16 반 친구 구매 vs 손님 장바구니 · 찜 — 매장별', '1교시')}${card('#/rn/shop', '🔧', '매장 관리', '우리 매장 상품 · 점검 메모 · 실패 검색어 · 매장 배너 순서', '3교시~')}${card('#/best/rank', '🏆', '기획전 순위', '유입 기준 · 우리 팀 · 내 기획전 순위', '12/28~')}${card('#/rn/xl', '🧮', '엑셀 미션', 'H-마켓 실제 숫자로 · ★ 처음 · ★★ 조금 써 봄 · ★★★ 도전 · 데이터 받기', '12/30 · 31')}</div>`
+      + `<div class="mygrp"><h2>🏬 12/24 리뉴얼</h2>${card('#/rn/edit/team', '👥', '팀 기획전', ('team2' in r ? '1 우리 매장 상품 · 2 전체 상품 · 메인 배너 후보 1개 · ' + st(r.team) + (r.team2 ? ' / 2 ' + st(r.team2) : '') : '우리 매장 상품만 · 메인 배너 후보 · ' + st(r.team)), '4교시')}${card('#/rn/edit/me', '🌟', '내 기획전', '상품 6~10개 · H-마켓 전체 상품 · 5개까지 · ' + ((r.promos || []).length > 1 ? `<span class="pill p-ok">${r.promos.length}개 · 완성 ${r.promos.filter(x => x.ready).length}개</span>` : st(r.promo)), '5~6교시')}${card('#/rn/apply', '📮', '구좌 신청', '퀵메뉴 · 띠배너 · 추천 검색어 · 하단 테마 — 신청한 것 ' + r.apply.length + '개', '6교시')}${card('#/rn/vote', '🗳️', '편성 투표', '구좌마다 따로 · 우리 팀 · 내 것은 빼고', '3 · 7 · 8교시')}${card('#/review', '📊', 'H-머니 리뷰', '12/16 반 친구 구매 vs 손님 장바구니 · 찜 — 매장별', '1교시')}${card('#/rn/shop', '🔧', '매장 관리', '우리 매장 상품 · 점검 메모 · 실패 검색어 · 매장 배너 순서', '3교시~')}${card('#/best/rank', '🏆', '기획전 순위', '유입 기준 · 우리 팀 · 내 기획전 순위', '12/28~')}${card('#/rn/award', '🏆', '내 상장', 'MD 어워즈 — 모두 한 상씩 · PDF로 받기', '12/31')}${card('#/rn/xl', '🧮', '엑셀 미션', 'H-마켓 실제 숫자로 · ★ 처음 · ★★ 조금 써 봄 · ★★★ 도전 · 데이터 받기', '12/30 · 31')}</div>`
       + `<p class="cap" style="text-align:center"><a href="#/">H-마켓 홈</a> · <a href="#/my">교육생 메뉴</a></p>`;
   } catch (e) { view.innerHTML = rnBarMe() + errBox(e); }
 }
@@ -800,6 +800,77 @@ const XLSXW = (() => {
 })();
 /* 강사 — 리뉴얼 관리 · 무대(스크린) */
 const RN_DAY = ['tab', 'main', 'quick', 'rec', 'band', 'theme1', 'theme2', 'theme3'];
+// 12/27 MD 어워즈(12/31) — 상장 그리기(캔버스) · PDF(jsPDF) · 시상식 화면
+const AW_FONT = 'Noto Serif KR';
+let awLibP = null;
+function awLib() { // 글꼴 + jsPDF를 한 번만 불러옴
+  if (awLibP) return awLibP;
+  awLibP = new Promise((res, rej) => {
+    if (!document.getElementById('awFontCss')) { const l = document.createElement('link'); l.id = 'awFontCss'; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;700;900&display=swap'; document.head.appendChild(l); }
+    const done = () => Promise.all(['900 120px', '700 60px', '400 40px'].map(f => document.fonts.load(f + ' "' + AW_FONT + '"', '상장가나다유입왕2026')).concat([new Promise(r => setTimeout(r, 300))])).then(res, res);
+    if (window.jspdf) return done();
+    const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'; sc.onload = done; sc.onerror = () => { awLibP = null; rej(new Error('PDF 도구를 불러오지 못했어요 — 인터넷 연결을 확인해 주세요')); }; document.head.appendChild(sc);
+  });
+  return awLibP;
+}
+function awWrap(ctx, text, maxW) { const out = []; let line = ''; for (const w of String(text).split(' ')) { const t = line ? line + ' ' + w : w; if (ctx.measureText(t).width > maxW && line) { out.push(line); line = w; } else line = t; } if (line) out.push(line); return out; }
+function awDraw(a, date) { // a = { name, title, text, team } → 캔버스(A4 가로 · 150dpi)
+  const W = 1754, H = 1240, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); const F = (w, px) => `${w} ${px}px "${AW_FONT}", "Noto Serif CJK KR", "Nanum Myeongjo", serif`;
+  x.fillStyle = '#fffdf6'; x.fillRect(0, 0, W, H);
+  x.strokeStyle = '#1e3a8a'; x.lineWidth = 16; x.strokeRect(50, 50, W - 100, H - 100);
+  x.strokeStyle = '#b8892c'; x.lineWidth = 3; x.strokeRect(80, 80, W - 160, H - 160); x.strokeRect(92, 92, W - 184, H - 184);
+  x.textAlign = 'center'; x.textBaseline = 'alphabetic';
+  x.fillStyle = '#64748b'; x.font = F(700, 30); x.fillText('H-ACADEMY MD 과정 2기 · H-마켓 MD 어워즈', W / 2, 190);
+  x.fillStyle = '#1e3a8a'; x.font = F(900, 140); x.fillText('상     장', W / 2, 360);
+  x.fillStyle = '#b8892c'; x.font = F(900, 84); x.fillText(a.title, W / 2, 500);
+  x.fillStyle = '#0f172a'; x.font = F(700, 52); x.fillText((a.team ? '운영' + a.team + '팀   ' : '') + a.name, W / 2, 610);
+  x.fillStyle = '#334155'; x.font = F(400, 40); const lines = awWrap(x, a.text + ' 이 상장을 수여합니다.', W - 520); lines.forEach((l, i) => x.fillText(l, W / 2, 720 + i * 64));
+  x.fillStyle = '#0f172a'; x.font = F(400, 40); x.fillText(date || '2026. 12. 31.', W / 2, 1000);
+  x.font = F(700, 46); x.fillText('H-ACADEMY MD 과정 2기 강사   위 성 신', W / 2, 1090);
+  return c;
+}
+async function awPdf(list, date, fname) { await awLib(); const pdf = new window.jspdf.jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' }); list.forEach((a, i) => { if (i) pdf.addPage(); pdf.addImage(awDraw(a, date).toDataURL('image/jpeg', 0.82), 'JPEG', 0, 0, 297, 210); }); pdf.save(fname); }
+function awShow(list, date) { // 시상식 — 한 사람마다 두 단계: 상 이름 · 문구(이름 가림) → 상장
+  let i = 0, step = 0; const ov = document.createElement('div'); ov.className = 'awov'; document.body.appendChild(ov);
+  const draw = () => { const a = list[i]; ov.innerHTML = `<div class="awtop"><span>${i + 1} / ${list.length}</span><button data-aw="x">닫기 ✕</button></div>`
+    + (step === 0 ? `<div class="awcard"><div class="awtt">🏆 ${esc(a.title)}</div><div class="awtm">${a.team ? '운영' + a.team + '팀' : ''}</div><div class="awtx">${esc(a.text)}</div><div class="awq">누구일까요? — 눌러서 공개</div></div>` : `<img class="awimg" src="${awDraw(a, date).toDataURL('image/jpeg', 0.9)}" alt="상장">`)
+    + `<div class="awnav"><button data-aw="p">← 이전</button><button data-aw="n">${step === 0 ? '공개' : '다음 →'}</button></div>`; };
+  const next = () => { if (step === 0) step = 1; else if (i < list.length - 1) { i++; step = 0; } draw(); };
+  const prev = () => { if (step === 1) step = 0; else if (i > 0) { i--; step = 1; } draw(); };
+  const close = () => { document.removeEventListener('keydown', key); ov.remove(); };
+  const key = e => { if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'Enter') { e.preventDefault(); next(); } else if (e.key === 'ArrowLeft') prev(); else if (e.key === 'Escape') close(); };
+  ov.onclick = e => { const b = e.target.closest('[data-aw]'); if (!b) { if (e.target.closest('.awcard,.awimg')) next(); return; } const k = b.dataset.aw; if (k === 'x') close(); else if (k === 'n') next(); else prev(); };
+  document.addEventListener('keydown', key); awLib().then(draw, draw); draw();
+}
+async function rnAwardView() {
+  if (!auth.p) return loginPage('#/rn/award'); loading();
+  try {
+    const r = await api('rnAwardMe', { token: auth.p });
+    if (!r.open || !r.me) { view.innerHTML = rnBarMe() + `<div class="lhead"><div><h1 style="font-size:22px">🏆 내 상장</h1></div></div><div class="card xlc"><p style="margin:0">${r.open ? '이름이 수상 명단에 없어요 — 강사에게 알려 주세요' : '12/31 MD 어워즈 시상식 뒤에 열려요 — 모두 한 상씩 받아요 🎁'}</p></div><p class="cap" style="text-align:center"><a href="#/rn">← 운영MD 화면</a></p>`; return; }
+    view.innerHTML = rnBarMe() + `<div class="lhead"><div><h1 style="font-size:22px">🏆 내 상장 — ${esc(r.me.title)}</h1><div class="meta">${esc(r.me.name)} · H-마켓 MD 어워즈 ${esc(r.date)}</div></div></div><div class="card xlc" id="awBox"><p class="meta">상장을 그리는 중…</p></div><div class="rnab" style="justify-content:center"><button class="btn btn-store" id="awDl">📄 PDF로 받기</button></div><p class="cap" style="text-align:center"><a href="#/rn">← 운영MD 화면</a></p>`;
+    await awLib().catch(() => {}); const box = $('#awBox'); if (box) box.innerHTML = `<img class="awme" src="${awDraw(r.me, r.date).toDataURL('image/jpeg', 0.9)}" alt="상장">`;
+    $('#awDl').onclick = async e => { e.target.disabled = true; try { await awPdf([r.me], r.date, '상장_' + r.me.name + '_' + r.me.title + '.pdf'); } catch (err) { toast(err.message); } e.target.disabled = false; };
+  } catch (e) { view.innerHTML = rnBarMe() + errBox(e); }
+}
+async function rnAwardAdminMount() {
+  const box = $('#rnAwA'); if (!box) return; box.innerHTML = '<div class="rnah"><b>🏆 MD 어워즈(12/31)</b> <small class="meta">불러오는 중…</small></div>';
+  let d; try { d = await api('rnAwardAdmin', { token: auth.a }); } catch (e) { if (box.isConnected) box.innerHTML = `<div class="rnah"><b>🏆 MD 어워즈</b> <small class="meta">${esc(e.message)}</small></div>`; return; }
+  if (!box.isConnected) return; const cnt = {}; d.list.forEach(x => { cnt[x.title] = (cnt[x.title] || 0) + 1; }); const sp = d.split || {}; const st = (sp.self || 0) + (sp.cls || 0) + (sp.ext || 0);
+  box.innerHTML = `<div class="rnah"><b>🏆 MD 어워즈(12/31)</b> ${d.open ? '<span class="pill p-ok">교육생 내 상장 열림</span>' : '<span class="pill p-gray">교육생에게 아직 안 보임</span>'} <small class="meta">${d.list.length}명 · 기록 ${esc(String(d.at).slice(5, 16))} 기준(2분마다 새로)</small></div>
+    <div class="rnab"><button class="btn btn-store" id="awGo">🎉 시상식 시작</button> <button class="btn btn-line" id="awAll">📄 전체 상장 PDF</button> <button class="btn ${d.open ? 'btn-line' : 'btn-fund'}" id="awOpen">${d.open ? '교육생 내 상장 닫기' : '교육생 내 상장 열기'}</button></div>
+    <p class="cap">상은 사이트 기록으로 자동으로 정해요(위 상부터 · 한 사람 한 상 · 남은 사람은 노력상) · 상 이름 · 문구는 고쳐서 저장 · '제외'는 수료하지 않은 사람 등 · 작명상처럼 직접 주는 상은 상 이름을 바꿔 쓰면 돼요 · 시상식은 → 키 · 클릭으로 넘김(상 → 이름 공개)</p>
+    <p class="cap">상별 ${Object.keys(cnt).map(k => esc(k) + ' ' + cnt[k]).join(' · ')}${st ? ` · 개인 기획전 유입 ${st}(본인 ${sp.self || 0} · 반 친구 ${sp.cls || 0} · 외부 ${sp.ext || 0}) — 유입왕은 본인 방문 뺀 숫자` : ''}</p>
+    <div class="tblw"><table class="rntbl awt"><tr><th>운영팀</th><th>이름</th><th>상 이름</th><th>상장 문구(뒤에 '이 상장을 수여합니다.'가 붙어요)</th><th></th></tr>${d.list.map(x => `<tr data-who="${esc(x.who)}"><td>${x.team ? '운영' + x.team + '팀' : ''}</td><td><b>${esc(x.name)}</b>${x.edited ? ' <small class="meta">고침</small>' : ''}</td><td><input class="awi1" value="${esc(x.title)}" maxlength="20"><br><small class="meta">${esc(x.crit)}</small></td><td><textarea class="awi2" maxlength="120" rows="2">${esc(x.text)}</textarea></td><td style="white-space:nowrap"><button class="btn btn-line sm" data-awpv>보기</button> <button class="btn btn-store sm" data-awsv>저장</button> <button class="btn btn-line sm" data-awex>제외</button></td></tr>`).join('')}</table></div>
+    ${d.ex.length ? `<p class="cap">제외: ${d.ex.map(x => `${esc(x.name)} <button class="btn btn-line sm" data-awin="${esc(x.who)}">되돌리기</button>`).join(' · ')}</p>` : ''}`;
+  const row = b => b.closest('tr'); const val = tr => ({ who: tr.dataset.who, title: $('.awi1', tr).value.trim(), text: $('.awi2', tr).value.trim() }); const A = x => d.list.find(y => y.who === x);
+  $('#awGo', box).onclick = () => awShow(d.list, d.date);
+  $('#awAll', box).onclick = async e => { e.target.disabled = true; e.target.textContent = '만드는 중…'; try { await awPdf(d.list, d.date, 'H-마켓_MD어워즈_상장_전체.pdf'); } catch (err) { toast(err.message); } e.target.disabled = false; e.target.textContent = '📄 전체 상장 PDF'; };
+  $('#awOpen', box).onclick = async () => { if (!confirm(d.open ? '교육생 내 상장을 닫을까요?' : '교육생이 내 상장을 보고 PDF로 받을 수 있게 열까요?')) return; await api('rnAwardOpen', { token: auth.a, on: d.open ? 'N' : 'Y' }); rnAwardAdminMount(); };
+  $$('[data-awpv]', box).forEach(b => b.onclick = async () => { const v = val(row(b)); const a = Object.assign({}, A(v.who), { title: v.title, text: v.text }); await awLib().catch(() => {}); awShow([a], d.date); });
+  $$('[data-awsv]', box).forEach(b => b.onclick = async () => { const v = val(row(b)); const a = A(v.who); try { await api('rnAwardSet', { token: auth.a, who: v.who, title: v.title === a.auto.title ? '' : v.title, text: v.text === a.auto.text ? '' : v.text }); toast('저장했어요'); rnAwardAdminMount(); } catch (err) { toast(err.message); } });
+  $$('[data-awex]', box).forEach(b => b.onclick = async () => { const v = val(row(b)); if (!confirm(A(v.who).name + ' 님을 어워즈에서 뺄까요?')) return; try { await api('rnAwardSet', { token: auth.a, who: v.who, ex: 'Y' }); rnAwardAdminMount(); } catch (err) { toast(err.message); } });
+  $$('[data-awin]', box).forEach(b => b.onclick = async () => { try { await api('rnAwardSet', { token: auth.a, who: b.dataset.awin }); rnAwardAdminMount(); } catch (err) { toast(err.message); } });
+}
 // 12/27 엑셀 미션 — 강사: 데이터 고정 · 정답 · 점수
 async function rnXlAdminMount() {
   const box = $('#rnXlA'); if (!box) return; box.innerHTML = '<div class="rnah"><b>🧮 엑셀 미션(12/30 · 31)</b> <small class="meta">불러오는 중…</small></div>';
@@ -841,6 +912,7 @@ async function vAdminRn() {
       ${x.phase === 'done' ? `<p class="cap">확정 순서: ${x.live.map((id, i) => (i + 1) + '. ' + esc(cname(s, x.cands.find(c => c.id === id)))).join(' · ')}${x.reason ? ' — 조정 이유: ' + esc(x.reason) : ''}</p>` : ''}<div id="adj_${s}"></div></div>`; };
     const un = r.prods.filter(o => !o.store);
     view.innerHTML = adminBar('rn') + (un.length ? `<div class="hint">⚠️ 매장 미배정 상품 ${un.length}개 — 검색으로만 찾을 수 있고 매장 · 자동 구좌에는 안 보여요 · 아래 '매장 배정'에서 골라 주세요: ${un.map(o => esc(o.title)).join(' · ')}</div>` : '') + `<div class="card rnadm"><div class="rnah"><b>리뉴얼 홈</b> ${r.on ? '<span class="pill p-ok">켜짐 — 손님에게 새 홈</span>' : '<span class="pill p-gray">꺼짐 — 지금 홈 그대로</span>'}</div><div class="rnab"><button class="btn ${r.on ? 'btn-line' : 'btn-store'}" id="rnOnB">${r.on ? '끄기' : '켜기(12/24 아침)'}</button><a class="btn btn-line" href="#/h">미리 보기</a><a class="btn btn-line" href="#/stage">🖥️ 무대 화면(스크린)</a><a class="btn btn-line" href="#/review">📊 H-머니 리뷰</a></div><p class="cap">켜기 전에도 미리 보기 · 무대 화면 · 교육생 운영MD 화면은 쓸 수 있어요</p></div>
+      <div class="card rnadm" id="rnAwA"><div class="rnah"><b>🏆 MD 어워즈(12/31)</b> <button class="btn btn-line sm" id="awLoad">불러오기</button></div></div>
       <div class="card rnadm" id="rnXlA"><div class="rnah"><b>🧮 엑셀 미션(12/30 · 31)</b> <button class="btn btn-line sm" id="xlLoad">불러오기</button></div></div>
       <div class="card rnadm" id="rnSec"><div class="rnah"><b>🔐 강사 보안</b> <small class="meta">불러오는 중…</small></div></div>
       <div class="card rnadm"><div class="rnah"><b>📥 실적 내려받기(엑셀)</b> <small class="meta">12/30 · 31 엑셀 수업용 · 기획전 성과 · 구좌 클릭률 · 유입 기록 · 검색어 · 상품 · 묶음 · 반복 접속 제외 · 방문자는 번호로</small></div><div class="rnab"><label class="meta">기간 <input type="date" id="rnXf" value="2026-12-28"> ~ <input type="date" id="rnXt" value=""></label> <button class="btn btn-store" id="rnXb">엑셀 받기</button></div></div>
@@ -852,7 +924,7 @@ async function vAdminRn() {
       <h2 class="rnh2">🔎 검색어 분석 <small class="meta">H-마켓 전체 · 8개 카테고리 · 기간 · 일별 — 운영MD 매장 관리에도 같은 화면</small></h2><div class="card" id="rnQSa"></div>
       <h2 class="rnh2">운영팀 배정 <small class="meta">${r.people.filter(x => !x.team).length}명 못 맞춤 · 확인 필요 ${r.people.filter(x => /확인/.test(x.how)).length}명</small></h2><div class="card"><div class="tblw"><table class="rntbl"><tr><th>H-마켓 이름(옛 조)</th><th>운영팀</th><th>맞춘 방법</th></tr>${r.people.sort((a, b) => (a.team || 99) - (b.team || 99)).map(x => `<tr class="${!x.team ? 'rnbad' : /확인/.test(x.how) ? 'rnchk2' : ''}"><td>${esc(x.key.replace('|', '조 '))}</td><td><select data-tm="${esc(x.key)}"><option value="">—</option>${[1, 2, 3, 4, 5, 6, 7, 8].map(n => `<option value="${n}" ${x.team === n ? 'selected' : ''}>운영${n}팀</option>`).join('')}</select></td><td><small>${esc(x.how)}${x.guess ? ' (' + esc(x.guess) + ')' : ''}</small></td></tr>`).join('')}</table></div></div>
       <h2 class="rnh2">매장 배정 <small class="meta">${r.prods.length}개 · 미배정 ${r.prods.filter(o => !o.store).length}</small></h2><div class="card"><div class="tblw"><table class="rntbl"><tr><th>상품</th><th>주인</th><th>매장</th><th>진열 점수</th></tr>${r.prods.sort((a, b) => a.store - b.store).map(o => `<tr class="${!o.store ? 'rnbad' : ''}"><td><a href="${esc(o.url)}">${esc(o.title)}</a></td><td><small>${esc(o.own ? o.own.replace('|', '조 ') : o.old + '조')}</small></td><td><select data-sh="${esc(o.k)}">${RNS.map((n, i) => `<option value="${i}" ${o.store === i ? 'selected' : ''}>${i ? esc(n) : '미배정'}</option>`).join('')}</select>${o.auto ? ' <small class="meta">자동</small>' : ''}</td><td class="num">${o.disp}</td></tr>`).join('')}</table></div></div>`;
-    rnSecMount(); $('#xlLoad').onclick = rnXlAdminMount;
+    rnSecMount(); $('#xlLoad').onclick = rnXlAdminMount; $('#awLoad').onclick = rnAwardAdminMount;
     $('#rnXb').onclick = async () => { const b = $('#rnXb'); b.disabled = true; b.textContent = '만드는 중…'; try { const x = await api('rnExport', { token: auth.a, from: $('#rnXf').value, to: $('#rnXt').value }); const blob = XLSXW.build(x.sheets); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'H-market_' + x.from.slice(5).replace('-', '') + (x.to ? '-' + x.to.slice(5).replace('-', '') : '') + '.xlsx'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); toast('받았어요 — ' + x.sheets.map(t => t.name + ' ' + t.rows.length).join(' · ')); } catch (err) { toast(err.message); } b.disabled = false; b.textContent = '엑셀 받기'; };
     $('#rnOnB').onclick = async () => { if (!confirm(r.on ? '리뉴얼 홈을 끌까요? 손님은 지금 홈을 봐요.' : '리뉴얼 홈을 켤까요? 손님이 H-마켓에 들어오면 새 홈이 보여요.')) return; await api('rnOn', { token: auth.a, on: r.on ? 'N' : 'Y' }); RN.d = null; vAdminRn(); };
     $('#rnAutoB').onclick = async () => { await api('rnAuto', { token: auth.a, on: r.auto.on ? 'N' : 'Y' }); RN.d = null; vAdminRn(); };
@@ -2608,7 +2680,7 @@ function route() {
   if (h[0] === 'b' && h[1]) return rnBundleView(h[1], h[2] ? decodeURIComponent(h[2]) : '');
   if (h[0] === 'search') return rnSearchView(decodeURIComponent(h[1] || ''));
   if (h[0] === 'stage') return vStage();
-  if (h[0] === 'rn') return h[1] === 'edit' ? rnEdit(h[2] === 'team' ? 'team' : 'me', h[3] || '') : h[1] === 'apply' ? rnApplyView(h[2] || '') : h[1] === 'vote' ? rnVoteView(h[2] && RN_SL[h[2]] ? h[2] : '') : h[1] === 'shop' ? rnShopMgr() : h[1] === 'bundle' ? rnBundleEdit(h[2] || 'new') : h[1] === 'xl' ? rnXlView(String(h[2] || '').replace('-', '/')) : rnMy();
+  if (h[0] === 'rn') return h[1] === 'edit' ? rnEdit(h[2] === 'team' ? 'team' : 'me', h[3] || '') : h[1] === 'apply' ? rnApplyView(h[2] || '') : h[1] === 'vote' ? rnVoteView(h[2] && RN_SL[h[2]] ? h[2] : '') : h[1] === 'shop' ? rnShopMgr() : h[1] === 'bundle' ? rnBundleEdit(h[2] || 'new') : h[1] === 'xl' ? rnXlView(String(h[2] || '').replace('-', '/')) : h[1] === 'award' ? rnAwardView() : rnMy();
   if (h[0] === 'store' || h[0] === 'fund') return h[1] ? vItem(h[0], h[1]) : vList(h[0]);
   if (h[0] === 'manage') return h[1] ? vStudio(h[1] === 'store' ? 'store' : 'fund', h[1] === 'store' && /^[ab]$/.test(h[2] || '') ? h[2] : '') : vManage();
   if (h[0] === 'admin') return h[1] === 'rn' ? vAdminRn() : h[1] === 'pres' ? vPresAdmin() : vAdmin(h[1] === 'stats' || h[1] === 'ads' ? h[1] : 'review');

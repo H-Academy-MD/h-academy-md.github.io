@@ -50,6 +50,7 @@ const SHEETS = {
   rbuy: ['바로구매', ['시각', '상품 키', '누가', '기기', '채널']],
   rpv: ['기획전방문', ['시각', '기획전 ID', '들어온 구좌', '누가', '기기', '채널']],
   rimp: ['기획전노출', ['시각', '자리', '누가', '기획전 ID들']],
+  raward: ['어워즈', ['교육생(조|이름)', '상 이름', '상장 문구', '제외(Y)', '바꾼 시각']], // 12/27 MD 어워즈(12/31) — 강사가 고친 것만
   rxl: ['엑셀미션', ['시각', '누가', '미션', '낸 답', '결과', '고정본 시각']], // 12/27 엑셀 미션(12/30 · 31) 답 기록
   alog: ['강사기록', ['시각', '종류', '브라우저 ID', '기기', '내용']], // 12/27 강사 입장 · 작업 기록(누가 강사 기능을 썼는지)
   rpc: ['기획전상품클릭', ['시각', '기획전 ID', '상품 키', '누가', '기기', '채널']], // 12/25 기획전 순위 — 기획전 페이지에서 상품을 누른 사람
@@ -221,7 +222,7 @@ function tok_(token) { const k = String((token && CacheService.getScriptCache().
 // 12/27 강사 기기 — 설정 탭 ADMIN_DEV = '브라우저ID|등록 시각|기기' 를 쉼표로 · 비어 있으면 어느 기기든 입장(기록은 남음) · 잠겨서 못 들어가면 설정 탭에서 ADMIN_DEV 칸을 비우면 풀림
 function admDevs_() { return String(cfg_('ADMIN_DEV') || '').split(',').map(x => x.trim()).filter(Boolean).map(x => { const z = x.split('|'); return { id: z[0], at: z[1] || '', dk: z[2] || '' }; }).filter(d => anon_(d.id)); }
 function alog_(kind, p, detail) { try { p = p || {}; add_('alog', [now_(), kind, anon_(p._aid), dk_(p._dk), clip_(detail, 200)]); } catch (e) {} }
-const ALOG_A = { rnExport: 1, rnAdmDev: 1, rnAdmKick: 1, rnXlFreeze: 1 };
+const ALOG_A = { rnExport: 1, rnAdmDev: 1, rnAdmKick: 1, rnXlFreeze: 1, rnAwardSet: 1, rnAwardOpen: 1 };
 function alogAct_(p) { const a = String(p.action || ''); const d = ['team', 'key', 'k', 'store', 'on', 'q', 'slot', 'op', 'site', 'status', 'from', 'to'].filter(x => p[x] !== undefined && p[x] !== '').map(x => x + '=' + String(p[x]).slice(0, 40)).join(' '); alog_('작업', p, a + (d ? ' ' + d : '')); }
 function teamLogin_(team, pw) {
   team = String(team || ''); if (MAIN.indexOf(team) < 0) throw new Error('조를 골라 주세요');
@@ -1632,12 +1633,16 @@ function rnRoute_(p) {
   if (a === 'rnBundleDel') return rnBundleDel_(p);
   if (a === 'rnReview') return rnReview_(p);
   if (a === 'rnXlInfo') return rnXlInfo_(p);
+  if (a === 'rnAwardMe') return rnAwardMe_(p);
   if (a === 'rnXlData') return rnXlData_(p);
   if (a === 'rnXlAns') return rnXlAns_(p);
   // 강사
   if (a === 'rnAdmin') { need_(p.token, 'a'); return rnAdminData_(); }
   if (a === 'rnAdmSec') { need_(p.token, 'a'); return rnAdmSec_(p); }
   if (a === 'rnXlFreeze') { need_(p.token, 'a'); return rnXlFreeze_(); }
+  if (a === 'rnAwardAdmin') { need_(p.token, 'a'); return rnAwardAdmin_(); }
+  if (a === 'rnAwardSet') { need_(p.token, 'a'); return rnAwardSet_(p); }
+  if (a === 'rnAwardOpen') { need_(p.token, 'a'); setCfg_('AWARD_OPEN', p.on === 'Y' ? 'Y' : ''); return { ok: true }; }
   if (a === 'rnXlAdmin') { need_(p.token, 'a'); return rnXlAdmin_(); }
   if (a === 'rnAdmDev') { need_(p.token, 'a'); return rnAdmDev_(p); }
   if (a === 'rnAdmKick') { need_(p.token, 'a'); setCfg_('ADMIN_GEN', String((+cfg_('ADMIN_GEN') || 0) + 1)); return { ok: true }; }
@@ -1732,6 +1737,85 @@ function rnXlAdmin_() {
   const s = xlSnap_(); const P = xlScore_(xlRows_());
   const people = Object.keys(P).map(k => Object.assign({ who: k, name: k.split('|')[1] || k, team: rnTeamOf_(k) || 0, m: P[k] }, xlTotal_(P[k]))).sort((a, b) => b.pt - a.pt || b.n - a.n);
   return { ok: true, at: s ? s.at : '', rows: s ? s.sheets.map(t => t.name + ' ' + t.rows.length).join(' · ') : '', ans: s ? s.ans : {}, missions: XL_M.map(m => ({ id: m.id, day: m.day, lv: m.lv, q: m.q, unit: m.unit })), people: people };
+}
+/* ---------- 12/27 MD 어워즈(12/31) — 모두 한 상씩 ----------
+   사이트 기록으로 자동 선정(위 상부터 차례로 · 이미 받은 사람은 건너뜀) → 남은 사람은 노력상(그 사람이 가장 잘한 숫자를 문구에)
+   강사가 상 이름 · 문구를 고치거나 제외할 수 있음(어워즈 시트) · AWARD_OPEN = Y 면 교육생이 '내 상장'을 볼 수 있음 */
+const AW_BASE = '2026-12-28'; // 급상승 비교 기준(12/28 수업일 마감)
+function rnAwardData_() {
+  return cjson_('rn:award', 120, () => {
+    const roster = vals_('person').slice(1).map(r => String(r[0]) + '|' + String(r[1])).filter((k, i, A) => k.indexOf('|') > 0 && String(k.split('|')[1]).trim() && A.indexOf(k) === i);
+    const tm = rnTeamMap_(); const nm = k => k.split('|')[1] || k; const M = {}; roster.forEach(k => { M[k] = {}; });
+    const inc = (k, f, v) => { if (M[k]) M[k][f] = (M[k][f] || 0) + (v == null ? 1 : v); };
+    const mx = (k, f, v) => { if (M[k]) M[k][f] = Math.max(M[k][f] || 0, v); };
+    // 개인 기획전 유입(본인 방문 빼고 · 하루 기준 서로 다른 사람) · 급상승
+    const promos = rnPromoRows_().filter(rnReady_); const own = {}; promos.forEach(x => { if (x.kind !== 'team') own[x.id] = x.own; });
+    const seen = {}, base = {}, now = {}, split = { self: 0, cls: 0, ext: 0 };
+    vals_('rpv').slice(1).forEach(r => { const id = String(r[1]), w = String(r[3]); if (blocked_(w)) return; const dy = day_(r[0]), k = id + '#' + dy + '#' + w; if (seen[k]) return; seen[k] = 1; now[id] = (now[id] || 0) + 1; if (dy <= AW_BASE) base[id] = (base[id] || 0) + 1; const o = own[id]; if (!o) return; if (w === o) { split.self++; return; } if (w.indexOf('f:') === 0) split.ext++; else split.cls++; inc(o, 'inflow'); });
+    const rk = (m, id) => (m[id] || 0) > 0 ? 1 + promos.filter(x => (m[x.id] || 0) > (m[id] || 0)).length : 0;
+    promos.forEach(x => { if (x.kind === 'team') return; const a = rk(base, x.id), b = rk(now, x.id); if (a && b && a > b) mx(x.own, 'rise', a - b); inc(x.own, 'promos'); });
+    // 상품 — 내 상품 장바구니 + 찜 · 12/24부터 새로 올린 상품
+    rnProdsAll_().forEach(o => { const k = String(o.own || ''); if (!M[k]) return; inc(k, 'react', (+o.cart || 0) + (+o.like || 0)); if (String(o.nt || '') >= '2026-12-24') inc(k, 'newp'); });
+    rnBundleRows_().forEach(b => inc(b.by, 'bund'));
+    rnMemoRows_().forEach(m => { inc(m.who, 'memo'); if (m.done && m.doneBy) inc(m.doneBy, 'memo'); });
+    const vs = {}; vals_('rvote').slice(1).forEach(r => { const k = String(r[2]); (vs[k] = vs[k] || {})[String(r[1])] = 1; }); Object.keys(vs).forEach(k => inc(k, 'vote', Object.keys(vs[k]).length));
+    const qs = {}; vals_('rsearch').slice(1).forEach(r => { const k = String(r[3]); if (!M[k]) return; (qs[k] = qs[k] || {})[rnNorm_(r[1])] = 1; }); Object.keys(qs).forEach(k => inc(k, 'search', Object.keys(qs[k]).length));
+    vals_('rpc').slice(1).forEach(r => inc(String(r[3]), 'shop')); vals_('rbuy').slice(1).forEach(r => inc(String(r[2]), 'shop'));
+    hmRows_().forEach(x => { if (!x.off && x.kind === 'buy') inc(x.who, 'hm', x.price); });
+    const P = xlScore_(xlRows_()); Object.keys(P).forEach(k => { const t = xlTotal_(P[k]); if (t.pt) inc(k, 'xl', t.pt); });
+    // 올빼미 — 기획전 · 묶음 · 엑셀 미션 · 점검 메모를 고친 가장 늦은 시각(밤 10시~새벽 5시만 · 자정 넘으면 더 늦게 봄)
+    const late = (k, v) => { if (!M[k] || !v) return; const t = v instanceof Date ? kst_(v) : String(v); const h = +t.slice(11, 13), mi = +t.slice(14, 16); if (isNaN(h)) return; const sc = h >= 22 ? (h - 22) * 60 + mi + 1 : h < 5 ? (h + 2) * 60 + mi + 1 : 0; if (sc > (M[k].owl || 0)) { M[k].owl = sc; M[k].owlT = t.slice(5, 16); } };
+    vals_('rpromo').slice(1).forEach(r => late(String(r[4]), r[10] || r[1])); vals_('rbundle').slice(1).forEach(r => late(String(r[3]), r[7] || r[1])); vals_('rxl').slice(1).forEach(r => late(String(r[1]), r[0])); vals_('rmemo').slice(1).forEach(r => late(String(r[3]), r[1]));
+    return { roster: roster, team: roster.reduce((o, k) => { o[k] = rnTeamOf_(k, tm); return o; }, {}), M: M, split: split, at: now_() };
+  });
+}
+const AW_LIST = [ // [키, 상 이름, 기준, 문구(숫자 {n})]
+  ['inflow', '유입왕', '개인 기획전 유입(본인 방문 빼고)', '개인 기획전에 {n}명의 고객을 모아 H-마켓에서 가장 많은 유입을 만들었기에'],
+  ['react', '반응왕', '내 상품 장바구니 + 찜', '내 상품이 장바구니 · 찜 {n}건을 받아 고객의 마음을 가장 많이 움직였기에'],
+  ['xl', '엑셀왕', '엑셀 미션 점수', '엑셀 미션에서 {n}점을 받아 숫자로 매장을 읽는 힘을 보여 주었기에'],
+  ['rise', '급상승상', '12/28 마감 대비 기획전 순위 상승', '기획전 순위를 {n}계단 끌어올려 가장 큰 성장을 보여 주었기에'],
+  ['promos', '부지런상', '완성한 개인 기획전 수', '개인 기획전 {n}개를 완성해 매장을 부지런히 채웠기에'],
+  ['newp', '입점왕', '12/24부터 새로 올린 내 상품 수', '상품 {n}개를 새로 들여 매장의 빈칸을 채웠기에'],
+  ['bund', '묶음 장인상', '만든 묶음 수', '묶음 상품 {n}개를 만들어 고객이 고르기 쉬운 매장을 만들었기에'],
+  ['memo', '꼼꼼상', '점검 메모 남김 · 고침', '점검 메모 {n}건으로 매장의 작은 실수까지 꼼꼼히 챙겼기에'],
+  ['shop', '단골손님상', '기획전 상품 눌러 보기 · 바로구매', '다른 매장을 {n}번 둘러보며 손님의 눈으로 H-마켓을 살폈기에'],
+  ['vote', '한 표의 힘상', '편성 투표 참여 수', '편성 투표 {n}번에 빠짐없이 참여해 H-마켓 홈을 함께 만들었기에'],
+  ['search', '검색 탐험가상', '서로 다른 검색어 수', '검색어 {n}개를 직접 쳐 보며 고객의 말을 가장 넓게 찾아보았기에'],
+  ['hm', '큰손상', '12/16 H-머니 구매 금액', '12/16 H-머니 {n}원으로 반 친구들의 상품을 가장 통 크게 응원했기에'],
+  ['owl', '올빼미 MD상', '가장 늦은 밤 작업', '밤늦게까지({t}) 매장을 손보며 MD의 열정을 보여 주었기에']
+];
+const AW_RUN = ['inflow', 'react', 'xl']; // 아차상 — 이 부문 2위
+const AW_RUNTXT = { inflow: '개인 기획전에 {n}명의 고객을 모았기에', react: '내 상품이 장바구니 · 찜 {n}건을 받았기에', xl: '엑셀 미션에서 {n}점을 받았기에' };
+function awRo_(w) { const c = String(w).slice(-1).charCodeAt(0) - 0xAC00; if (c < 0 || c > 11171) return w + '로'; const j = c % 28; return w + (j === 0 || j === 8 ? '로' : '으로'); } // 받침 없거나 ㄹ이면 '로', 아니면 '으로'
+function rnAwardList_() {
+  const D = rnAwardData_(); const ov = {}; vals_('raward').slice(1).forEach(r => { ov[String(r[0])] = { title: String(r[1] || ''), text: String(r[2] || ''), ex: String(r[3] || '') === 'Y' }; });
+  const left = D.roster.filter(k => !(ov[k] && ov[k].ex)); const got = {}; const out = [];
+  const fmt = (t, n, o) => t.replace('{n}', Number(n).toLocaleString('ko-KR')).replace('{t}', (o && o.owlT) || '');
+  const rankOf = f => left.filter(k => (D.M[k][f] || 0) > 0).sort((a, b) => (D.M[b][f] || 0) - (D.M[a][f] || 0));
+  AW_LIST.forEach(([f, title, crit, txt]) => { const L = rankOf(f); if (!L.length) return; const top = D.M[L[0]][f]; L.filter(k => D.M[k][f] === top).forEach(k => { if (got[k]) return; got[k] = 1; out.push({ who: k, key: f, title: title, crit: crit, n: top, text: fmt(txt, top, D.M[k]) }); }); });
+  AW_RUN.forEach(f => { const L = rankOf(f); const top = L.length ? D.M[L[0]][f] : 0; const sec = L.filter(k => D.M[k][f] < top); if (!sec.length) return; const v = D.M[sec[0]][f]; const AL = AW_LIST.find(x => x[0] === f); sec.filter(k => D.M[k][f] === v).forEach(k => { if (got[k]) return; got[k] = 1; out.push({ who: k, key: 'runner', title: '아차상', crit: AL[1] + ' 2위', n: v, text: '아깝게 ' + AL[1] + '을 놓쳤지만 ' + fmt(AW_RUNTXT[f], v, D.M[k]) }); }); });
+  const lbl = { inflow: ['개인 기획전 유입', '명'], react: ['내 상품 장바구니 · 찜', '건'], xl: ['엑셀 미션', '점'], promos: ['개인 기획전', '개'], newp: ['새로 들인 상품', '개'], bund: ['묶음', '개'], memo: ['점검 메모', '건'], shop: ['매장 둘러보기', '번'], vote: ['편성 투표', '번'], search: ['검색어', '개'] };
+  left.filter(k => !got[k]).forEach(k => { const m = D.M[k]; const best = Object.keys(lbl).filter(f => (m[f] || 0) > 0).map(f => ({ f: f, n: m[f] })).sort((a, b) => b.n - a.n).slice(0, 2); const line = best.map(b => lbl[b.f][0] + ' ' + b.n.toLocaleString('ko-KR') + lbl[b.f][1]).join(' · '); out.push({ who: k, key: 'effort', title: '노력상', crit: '끝까지 함께한 모든 MD', n: 0, text: (line ? awRo_(line) + ' ' : '') + '마지막 날까지 H-마켓 매장을 함께 꾸리며 성실하게 노력했기에' }); });
+  out.forEach(o => { const v = ov[o.who]; o.name = o.who.split('|')[1]; o.team = D.team[o.who] || 0; o.auto = { title: o.title, text: o.text }; if (v) { if (v.title) o.title = v.title; if (v.text) o.text = v.text; o.edited = !!(v.title || v.text); } });
+  const exl = D.roster.filter(k => ov[k] && ov[k].ex).map(k => ({ who: k, name: k.split('|')[1], team: D.team[k] || 0, ex: true }));
+  return { list: out.sort((a, b) => (a.team || 9) - (b.team || 9) || a.name.localeCompare(b.name)), ex: exl, split: D.split, at: D.at };
+}
+function rnAwardAdmin_() { const L = rnAwardList_(); return Object.assign({ ok: true, open: cfg_('AWARD_OPEN') === 'Y', date: '2026. 12. 31.' }, L); }
+function rnAwardSet_(p) {
+  const who = String(p.who || ''); if (vals_('person').slice(1).every(r => String(r[0]) + '|' + String(r[1]) !== who)) throw new Error('없는 교육생입니다');
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const sh = sh_('raward'); const v = sh.getDataRange().getValues(); let at = 0; for (let i = 1; i < v.length; i++) if (String(v[i][0]) === who) { at = i + 1; break; }
+    const row = [who, clip_(p.title, 20), clip_(p.text, 120), p.ex === 'Y' ? 'Y' : '', now_()];
+    if (at) sh.getRange(at, 1, 1, 5).setValues([row]); else sh.appendRow(row);
+  } finally { lock.releaseLock(); }
+  try { CacheService.getScriptCache().remove('rn:award'); } catch (e) {}
+  return { ok: true };
+}
+function rnAwardMe_(p) {
+  const w = rnWho_(p.token); if (cfg_('AWARD_OPEN') !== 'Y') return { ok: true, open: false };
+  const L = rnAwardList_(); const me = L.list.find(x => x.who === w.key);
+  return { ok: true, open: true, date: '2026. 12. 31.', me: me ? { name: me.name, title: me.title, text: me.text, team: me.team } : null };
 }
 // 12/27 강사 보안 — 등록 기기 · 최근 강사 기록(입장 · 실패 · 거부 · 작업)
 function rnAdmSec_(p) {
