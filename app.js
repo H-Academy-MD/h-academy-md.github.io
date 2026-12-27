@@ -814,7 +814,7 @@ function awLib() { // 글꼴 + jsPDF를 한 번만 불러옴
   return awLibP;
 }
 function awWrap(ctx, text, maxW) { const out = []; let line = ''; for (const w of String(text).split(' ')) { const t = line ? line + ' ' + w : w; if (ctx.measureText(t).width > maxW && line) { out.push(line); line = w; } else line = t; } if (line) out.push(line); return out; }
-function awDraw(a, date) { // a = { name, title, text, team } → 캔버스(A4 가로 · 150dpi)
+function awDraw(a, date) { // a = { name, team, title, text('\n'으로 줄 나눔) } → 캔버스(A4 가로 · 150dpi)
   const W = 1754, H = 1240, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); const F = (w, px) => `${w} ${px}px "${AW_FONT}", "Noto Serif CJK KR", "Nanum Myeongjo", serif`;
   x.fillStyle = '#fffdf6'; x.fillRect(0, 0, W, H);
   x.strokeStyle = '#1e3a8a'; x.lineWidth = 16; x.strokeRect(50, 50, W - 100, H - 100);
@@ -824,16 +824,23 @@ function awDraw(a, date) { // a = { name, title, text, team } → 캔버스(A4 �
   x.fillStyle = '#1e3a8a'; x.font = F(900, 140); x.fillText('상     장', W / 2, 360);
   x.fillStyle = '#b8892c'; x.font = F(900, 84); x.fillText(a.title, W / 2, 500);
   x.fillStyle = '#0f172a'; x.font = F(700, 52); x.fillText((a.team ? '운영' + a.team + '팀   ' : '') + a.name, W / 2, 610);
-  x.fillStyle = '#334155'; x.font = F(400, 40); const lines = awWrap(x, a.text, W - 520).concat(['이 상장을 수여합니다.']); const y0 = 720 + Math.max(0, 3 - lines.length) * 32; lines.forEach((l, i) => x.fillText(l, W / 2, y0 + i * 64)); // 12/27 '위 사람은 …기에' 다음 줄에 '이 상장을 수여합니다.'
+  x.fillStyle = '#334155'; x.font = F(400, 40); const lines = [].concat(...String(a.text).split('\n').map(t => awWrap(x, t.trim(), W - 420))).concat(['이 상장을 수여합니다.']); const y0 = 720 + Math.max(0, 3 - lines.length) * 32; lines.forEach((l, i) => x.fillText(l, W / 2, y0 + i * 64));
   x.fillStyle = '#0f172a'; x.font = F(400, 40); x.fillText(date || '2026. 12. 31.', W / 2, 1000);
-  x.font = F(700, 46); x.fillText('H-ACADEMY MD 과정 2기 강사   위 성 신', W / 2, 1090);
-  return c;
+  const sig = 'MD 과정 2기 주강사   위 성 신'; x.font = F(700, 46); const sw = x.measureText(sig).width, sx = W / 2 - 50; x.fillText(sig, sx, 1090); // 이름 뒤 직인 자리만큼 왼쪽으로
+  awSeal(x, sx + sw / 2 + 26, 1016, 112); return c; // 직인은 이름 줄 가운데 높이
+}
+function awSeal(x, X, Y, S) { // 빨간 직인 '위성신인'(가로세로 2줄) — X, Y = 왼쪽 위
+  x.save(); x.translate(X + S / 2, Y + S / 2); x.rotate(-0.06); x.globalAlpha = 0.88; x.strokeStyle = '#c8102e'; x.fillStyle = '#c8102e';
+  x.lineWidth = 7; x.strokeRect(-S / 2, -S / 2, S, S); x.lineWidth = 2; x.strokeRect(-S / 2 + 9, -S / 2 + 9, S - 18, S - 18);
+  x.font = `900 ${Math.round(S * 0.36)}px "${AW_FONT}", "Noto Serif CJK KR", serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+  const q = S * 0.215; [['위', q, -q], ['성', q, q], ['신', -q, -q], ['인', -q, q]].forEach(([ch, dx, dy]) => x.fillText(ch, dx, dy + 2)); // 세로쓰기 — 오른쪽 줄 '위성', 왼쪽 줄 '신인'
+  x.restore();
 }
 async function awPdf(list, date, fname) { await awLib(); const pdf = new window.jspdf.jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' }); list.forEach((a, i) => { if (i) pdf.addPage(); pdf.addImage(awDraw(a, date).toDataURL('image/jpeg', 0.82), 'JPEG', 0, 0, 297, 210); }); pdf.save(fname); }
 function awShow(list, date) { // 시상식 — 한 사람마다 두 단계: 상 이름 · 문구(이름 가림) → 상장
   let i = 0, step = 0; const ov = document.createElement('div'); ov.className = 'awov'; document.body.appendChild(ov);
   const draw = () => { const a = list[i]; ov.innerHTML = `<div class="awtop"><span>${i + 1} / ${list.length}</span><button data-aw="x">닫기 ✕</button></div>`
-    + (step === 0 ? `<div class="awcard"><div class="awtt">🏆 ${esc(a.title)}</div><div class="awtm">${a.team ? '운영' + a.team + '팀' : ''}</div><div class="awtx">${esc(a.text)}</div><div class="awq">누구일까요? — 눌러서 공개</div></div>` : `<img class="awimg" src="${awDraw(a, date).toDataURL('image/jpeg', 0.9)}" alt="상장">`)
+    + (step === 0 ? `<div class="awcard"><div class="awtt">🏆 ${esc(a.title)}</div><div class="awtm">${a.team ? '운영' + a.team + '팀' : ''}</div><div class="awtx">${esc(a.text).replace(/\n/g, '<br>')}</div><div class="awq">누구일까요? — 눌러서 공개</div></div>` : `<img class="awimg" src="${awDraw(a, date).toDataURL('image/jpeg', 0.9)}" alt="상장">`)
     + `<div class="awnav"><button data-aw="p">← 이전</button><button data-aw="n">${step === 0 ? '공개' : '다음 →'}</button></div>`; };
   const next = () => { if (step === 0) step = 1; else if (i < list.length - 1) { i++; step = 0; } draw(); };
   const prev = () => { if (step === 1) step = 0; else if (i > 0) { i--; step = 1; } draw(); };
@@ -842,33 +849,37 @@ function awShow(list, date) { // 시상식 — 한 사람마다 두 단계: 상 
   ov.onclick = e => { const b = e.target.closest('[data-aw]'); if (!b) { if (e.target.closest('.awcard,.awimg')) next(); return; } const k = b.dataset.aw; if (k === 'x') close(); else if (k === 'n') next(); else prev(); };
   document.addEventListener('keydown', key); awLib().then(draw, draw); draw();
 }
+function awCerts(p) { const g = { name: p.name, team: p.team, title: p.good.title, text: p.good.text }; return p.special ? [g, { name: p.name, team: p.team, title: p.special.title, text: p.special.text }] : [g]; } // 우수상(전원) + 특별상(선정)
 async function rnAwardView() {
   if (!auth.p) return loginPage('#/rn/award'); loading();
   try {
     const r = await api('rnAwardMe', { token: auth.p });
-    if (!r.open || !r.me) { view.innerHTML = rnBarMe() + `<div class="lhead"><div><h1 style="font-size:22px">🏆 내 상장</h1></div></div><div class="card xlc"><p style="margin:0">${r.open ? '이름이 수상 명단에 없어요 — 강사에게 알려 주세요' : '12/31 MD 어워즈 시상식 뒤에 열려요 — 모두 한 상씩 받아요 🎁'}</p></div><p class="cap" style="text-align:center"><a href="#/rn">← 운영MD 화면</a></p>`; return; }
-    view.innerHTML = rnBarMe() + `<div class="lhead"><div><h1 style="font-size:22px">🏆 내 상장 — ${esc(r.me.title)}</h1><div class="meta">${esc(r.me.name)} · H-마켓 MD 어워즈 ${esc(r.date)}</div></div></div><div class="card xlc" id="awBox"><p class="meta">상장을 그리는 중…</p></div><div class="rnab" style="justify-content:center"><button class="btn btn-store" id="awDl">📄 PDF로 받기</button></div><p class="cap" style="text-align:center"><a href="#/rn">← 운영MD 화면</a></p>`;
-    await awLib().catch(() => {}); const box = $('#awBox'); if (box) box.innerHTML = `<img class="awme" src="${awDraw(r.me, r.date).toDataURL('image/jpeg', 0.9)}" alt="상장">`;
-    $('#awDl').onclick = async e => { e.target.disabled = true; try { await awPdf([r.me], r.date, '상장_' + r.me.name + '_' + r.me.title + '.pdf'); } catch (err) { toast(err.message); } e.target.disabled = false; };
+    if (!r.open || !r.me) { view.innerHTML = rnBarMe() + `<div class="lhead"><div><h1 style="font-size:22px">🏆 내 상장</h1></div></div><div class="card xlc"><p style="margin:0">${r.open ? '이름이 수상 명단에 없어요 — 강사에게 알려 주세요' : '12/31 MD 어워즈 시상식 뒤에 열려요 — 모두 우수상을 받고, 선정된 사람은 특별상도 받아요 🎁'}</p></div><p class="cap" style="text-align:center"><a href="#/rn">← 운영MD 화면</a></p>`; return; }
+    const C = awCerts(r.me);
+    view.innerHTML = rnBarMe() + `<div class="lhead"><div><h1 style="font-size:22px">🏆 내 상장 — ${C.map(c => esc(c.title)).join(' · ')}</h1><div class="meta">${esc(r.me.name)} · H-마켓 MD 어워즈 ${esc(r.date)} · 포트폴리오에 넣어 보세요</div></div></div><div id="awBox"><p class="meta">상장을 그리는 중…</p></div><div class="rnab" style="justify-content:center"><button class="btn btn-store" id="awDl">📄 PDF로 받기${C.length > 1 ? '(' + C.length + '장)' : ''}</button></div><p class="cap" style="text-align:center"><a href="#/rn">← 운영MD 화면</a></p>`;
+    await awLib().catch(() => {}); const box = $('#awBox'); if (box) box.innerHTML = C.map(c => `<div class="card xlc"><img class="awme" src="${awDraw(c, r.date).toDataURL('image/jpeg', 0.9)}" alt="${esc(c.title)} 상장"></div>`).join('');
+    $('#awDl').onclick = async e => { e.target.disabled = true; try { await awPdf(C, r.date, '상장_' + r.me.name + '.pdf'); } catch (err) { toast(err.message); } e.target.disabled = false; };
   } catch (e) { view.innerHTML = rnBarMe() + errBox(e); }
 }
 async function rnAwardAdminMount() {
   const box = $('#rnAwA'); if (!box) return; box.innerHTML = '<div class="rnah"><b>🏆 MD 어워즈(12/31)</b> <small class="meta">불러오는 중…</small></div>';
   let d; try { d = await api('rnAwardAdmin', { token: auth.a }); } catch (e) { if (box.isConnected) box.innerHTML = `<div class="rnah"><b>🏆 MD 어워즈</b> <small class="meta">${esc(e.message)}</small></div>`; return; }
-  if (!box.isConnected) return; const cnt = {}; d.list.forEach(x => { cnt[x.title] = (cnt[x.title] || 0) + 1; }); const sp = d.split || {}; const st = (sp.self || 0) + (sp.cls || 0) + (sp.ext || 0);
-  box.innerHTML = `<div class="rnah"><b>🏆 MD 어워즈(12/31)</b> ${d.open ? '<span class="pill p-ok">교육생 내 상장 열림</span>' : '<span class="pill p-gray">교육생에게 아직 안 보임</span>'} <small class="meta">${d.list.length}명 · 기록 ${esc(String(d.at).slice(5, 16))} 기준(2분마다 새로)</small></div>
-    <div class="rnab"><button class="btn btn-store" id="awGo">🎉 시상식 시작</button> <button class="btn btn-line" id="awAll">📄 전체 상장 PDF</button> <button class="btn ${d.open ? 'btn-line' : 'btn-fund'}" id="awOpen">${d.open ? '교육생 내 상장 닫기' : '교육생 내 상장 열기'}</button></div>
-    <p class="cap">상은 사이트 기록으로 자동으로 정해요(위 상부터 · 한 사람 한 상 · 남은 사람은 노력상) · 상 이름 · 문구는 고쳐서 저장 · '제외'는 수료하지 않은 사람 등 · 작명상처럼 직접 주는 상은 상 이름을 바꿔 쓰면 돼요 · 시상식은 → 키 · 클릭으로 넘김(상 → 이름 공개)</p>
-    <p class="cap">상별 ${Object.keys(cnt).map(k => esc(k) + ' ' + cnt[k]).join(' · ')}${st ? ` · 개인 기획전 유입 ${st}(본인 ${sp.self || 0} · 반 친구 ${sp.cls || 0} · 외부 ${sp.ext || 0}) — 유입왕은 본인 방문 뺀 숫자` : ''}</p>
-    <div class="tblw"><table class="rntbl awt"><tr><th>운영팀</th><th>이름</th><th>상 이름</th><th>상장 문구(뒤에 '이 상장을 수여합니다.'가 붙어요)</th><th></th></tr>${d.list.map(x => `<tr data-who="${esc(x.who)}"><td>${x.team ? '운영' + x.team + '팀' : ''}</td><td><b>${esc(x.name)}</b>${x.edited ? ' <small class="meta">고침</small>' : ''}</td><td><input class="awi1" value="${esc(x.title)}" maxlength="20"><br><small class="meta">${esc(x.crit)}</small></td><td><textarea class="awi2" maxlength="120" rows="2">${esc(x.text)}</textarea></td><td style="white-space:nowrap"><button class="btn btn-line sm" data-awpv>보기</button> <button class="btn btn-store sm" data-awsv>저장</button> <button class="btn btn-line sm" data-awex>제외</button></td></tr>`).join('')}</table></div>
+  if (!box.isConnected) return; const SP = d.list.filter(x => x.special); const cnt = {}; SP.forEach(x => { cnt[x.special.title] = (cnt[x.special.title] || 0) + 1; }); const sp = d.split || {}; const st = (sp.self || 0) + (sp.cls || 0) + (sp.ext || 0);
+  const goodL = d.list.map(x => ({ name: x.name, team: x.team, title: x.good.title, text: x.good.text })), spL = SP.map(x => ({ name: x.name, team: x.team, title: x.special.title, text: x.special.text }));
+  box.innerHTML = `<div class="rnah"><b>🏆 MD 어워즈(12/31)</b> ${d.open ? '<span class="pill p-ok">교육생 내 상장 열림</span>' : '<span class="pill p-gray">교육생에게 아직 안 보임</span>'} <small class="meta">우수상 ${d.list.length}명 · 특별상 ${SP.length}명 · 기록 ${esc(String(d.at).slice(5, 16))} 기준(2분마다 새로)</small></div>
+    <div class="rnab"><button class="btn btn-store" id="awGo">🎉 시상식(특별상)</button> <button class="btn btn-line" id="awGood">📄 우수상 전체 PDF</button> <button class="btn btn-line" id="awSp">📄 특별상 전체 PDF</button> <button class="btn ${d.open ? 'btn-line' : 'btn-fund'}" id="awOpen">${d.open ? '교육생 내 상장 닫기' : '교육생 내 상장 열기'}</button></div>
+    <p class="cap">모든 교육생이 우수상을 받고, 특별상은 사이트 기록으로 자동 선정(한 사람 한 상 · 위 상부터) · 특별상 이름 · 문구는 고쳐서 저장(줄 바꿈 = 상장 줄 바꿈) · 특별상을 빼려면 상 이름에 '없음' · 작명상처럼 직접 줄 상은 그 사람 줄에 상 이름 · 문구를 써서 저장 · '제외'는 수료하지 않은 사람 · 시상식은 → 키 · 클릭(상 → 이름 공개)</p>
+    <p class="cap">특별상 ${Object.keys(cnt).map(k => esc(k) + ' ' + cnt[k]).join(' · ') || '없음'}${st ? ` · 개인 기획전 유입 ${st}(본인 ${sp.self || 0} · 반 친구 ${sp.cls || 0} · 외부 ${sp.ext || 0}) — 유입왕은 본인 방문 뺀 숫자` : ''}</p>
+    <div class="tblw"><table class="rntbl awt"><tr><th>운영팀</th><th>이름</th><th>특별상 이름</th><th>특별상 문구(뒤에 '이 상장을 수여합니다.')</th><th></th></tr>${d.list.map(x => `<tr data-who="${esc(x.who)}"><td>${x.team ? '운영' + x.team + '팀' : ''}</td><td><b>${esc(x.name)}</b><br><small class="meta">우수상${x.edited ? ' · 고침' : ''}</small></td><td><input class="awi1" value="${esc(x.special ? x.special.title : '')}" maxlength="20" placeholder="없음"><br><small class="meta">${esc(x.special ? x.special.crit : '')}</small></td><td><textarea class="awi2" maxlength="120" rows="3" placeholder="위 사람은 …기에">${esc(x.special ? x.special.text : '')}</textarea></td><td style="white-space:nowrap"><button class="btn btn-line sm" data-awpv>보기</button> <button class="btn btn-store sm" data-awsv>저장</button> <button class="btn btn-line sm" data-awex>제외</button></td></tr>`).join('')}</table></div>
     ${d.ex.length ? `<p class="cap">제외: ${d.ex.map(x => `${esc(x.name)} <button class="btn btn-line sm" data-awin="${esc(x.who)}">되돌리기</button>`).join(' · ')}</p>` : ''}`;
-  const row = b => b.closest('tr'); const val = tr => ({ who: tr.dataset.who, title: $('.awi1', tr).value.trim(), text: $('.awi2', tr).value.trim() }); const A = x => d.list.find(y => y.who === x);
-  $('#awGo', box).onclick = () => awShow(d.list, d.date);
-  $('#awAll', box).onclick = async e => { e.target.disabled = true; e.target.textContent = '만드는 중…'; try { await awPdf(d.list, d.date, 'H-마켓_MD어워즈_상장_전체.pdf'); } catch (err) { toast(err.message); } e.target.disabled = false; e.target.textContent = '📄 전체 상장 PDF'; };
+  const row = b => b.closest('tr'); const val = tr => ({ who: tr.dataset.who, title: $('.awi1', tr).value.trim(), text: $('.awi2', tr).value.trim() }); const A = w => d.list.find(y => y.who === w);
+  const pdfBtn = (id, L, nm) => { $(id, box).onclick = async e => { if (!L.length) return toast('상장이 없어요'); const b = e.target, t0 = b.textContent; b.disabled = true; b.textContent = '만드는 중…'; try { await awPdf(L, d.date, nm); } catch (err) { toast(err.message); } b.disabled = false; b.textContent = t0; }; };
+  $('#awGo', box).onclick = () => spL.length ? awShow(spL, d.date) : toast('특별상이 아직 없어요');
+  pdfBtn('#awGood', goodL, 'H-마켓_MD어워즈_우수상_전체.pdf'); pdfBtn('#awSp', spL, 'H-마켓_MD어워즈_특별상_전체.pdf');
   $('#awOpen', box).onclick = async () => { if (!confirm(d.open ? '교육생 내 상장을 닫을까요?' : '교육생이 내 상장을 보고 PDF로 받을 수 있게 열까요?')) return; await api('rnAwardOpen', { token: auth.a, on: d.open ? 'N' : 'Y' }); rnAwardAdminMount(); };
-  $$('[data-awpv]', box).forEach(b => b.onclick = async () => { const v = val(row(b)); const a = Object.assign({}, A(v.who), { title: v.title, text: v.text }); await awLib().catch(() => {}); awShow([a], d.date); });
-  $$('[data-awsv]', box).forEach(b => b.onclick = async () => { const v = val(row(b)); const a = A(v.who); try { await api('rnAwardSet', { token: auth.a, who: v.who, title: v.title === a.auto.title ? '' : v.title, text: v.text === a.auto.text ? '' : v.text }); toast('저장했어요'); rnAwardAdminMount(); } catch (err) { toast(err.message); } });
-  $$('[data-awex]', box).forEach(b => b.onclick = async () => { const v = val(row(b)); if (!confirm(A(v.who).name + ' 님을 어워즈에서 뺄까요?')) return; try { await api('rnAwardSet', { token: auth.a, who: v.who, ex: 'Y' }); rnAwardAdminMount(); } catch (err) { toast(err.message); } });
+  $$('[data-awpv]', box).forEach(b => b.onclick = async () => { const v = val(row(b)); const a = A(v.who); await awLib().catch(() => {}); const L = [{ name: a.name, team: a.team, title: a.good.title, text: a.good.text }]; if (v.title && v.title !== '없음') L.push({ name: a.name, team: a.team, title: v.title, text: v.text }); awShow(L, d.date); });
+  $$('[data-awsv]', box).forEach(b => b.onclick = async () => { const v = val(row(b)); const au = (A(v.who).special || {}).auto || { title: '', text: '' }; try { await api('rnAwardSet', { token: auth.a, who: v.who, title: v.title === au.title ? '' : (v.title || (au.title ? '없음' : '')), text: v.text === au.text ? '' : v.text }); toast('저장했어요'); rnAwardAdminMount(); } catch (err) { toast(err.message); } });
+  $$('[data-awex]', box).forEach(b => b.onclick = async () => { const v = val(row(b)); if (!confirm(A(v.who).name + ' 님을 어워즈에서 뺄까요? (우수상도 빠져요)')) return; try { await api('rnAwardSet', { token: auth.a, who: v.who, ex: 'Y' }); rnAwardAdminMount(); } catch (err) { toast(err.message); } });
   $$('[data-awin]', box).forEach(b => b.onclick = async () => { try { await api('rnAwardSet', { token: auth.a, who: b.dataset.awin }); rnAwardAdminMount(); } catch (err) { toast(err.message); } });
 }
 // 12/27 엑셀 미션 — 강사: 데이터 고정 · 정답 · 점수
