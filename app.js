@@ -498,7 +498,7 @@ async function rnSearchView(q) {
     const mode = ss.get('rnqsort') || 'rel'; const flt = +(ss.get('rnqst') || 0);
     let L = rnFold(P.map(o => Object.assign({}, o, { rel: rnScore(o, toks) })).filter(o => o.rel > 0), P); // 검색은 등록된 상품 전부(매장 미배정도) — 전시(매장 · 기획전 · 구좌)와 따로
     const byK = {}; P.forEach(o => { byK[o.k] = o; }); const V = M.vis || {};
-    const pm = (M.items || []).map(p => { let s = 0; const nm = (p.name + ' ' + p.sub).toLowerCase(); toks.forEach(k => { if (nm.includes(k)) s += 3; (p.items || []).forEach(x => { if (byK[x] && String(byK[x].title).toLowerCase().includes(k)) s += 1; }); }); return [p, s]; }).filter(x => x[1] > 0).sort((a, b) => (V[b[0].id] || 0) - (V[a[0].id] || 0)).slice(0, 5).map(x => x[0]);
+    const pm = (M.items || []).map(p => { let s = 0; const nm = (p.name + ' ' + p.sub).toLowerCase(); toks.forEach(k => { if (nm.includes(k)) s += 3; (p.items || []).forEach(x => { if (byK[x] && String(byK[x].title).toLowerCase().includes(k)) s += 1; }); }); return [p, s]; }).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1] || (V[b[0].id] || 0) - (V[a[0].id] || 0)).slice(0, 5) /* 12/28 점수 높은 순(이름 · 부제 3점, 담은 상품명 1점) → 같으면 유입 많은 순 */.map(x => x[0]);
     const rec = ((((d || {}).slots || {}).rec || {}).items || []).find(x => x.q.replace(/\s/g, '').toLowerCase() === q.replace(/\s/g, '').toLowerCase());
     const total = L.length + pm.length + (rec ? 1 : 0);
     if (ss.get('rnsq') === q) { sessionStorage.removeItem('rnsq'); api('rnSearch', { ...feedArgs(), q, n: total, dk: devKind() }).catch(() => {}); }
