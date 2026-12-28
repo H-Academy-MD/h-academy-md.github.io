@@ -535,7 +535,9 @@ async function rnPromoPage(id, src) {
       + (r.rel && (r.rel.items || []).length ? `<section class="rnsec rnrel"><h2>함께 보면 좋은 기획전</h2>${r.rel.msg ? `<p class="rnsub">${esc(r.rel.msg)}</p>` : ''}<div class="rnplist two">${r.rel.items.map(x => `<a class="rnpb" href="#/promo/${esc(x.id)}/rel">${rnImg(x.img.cat, x.name, '')}${rnTitle(x.name, x.sub)}<em class="rntag">${x.kind === 'team' ? '팀' : '개인'}</em></a>`).join('')}</div></section>` : '') + rnFoot();
     if (d) rnBindBar(d);
     // 12/29 기획전 공유하기 — 휴대폰은 공유 창(카톡 등), PC는 링크 복사 · 공유 링크로 들어온 손님은 유입 구좌 '공유 링크'
-    { const sb = $('#rnShare'); if (sb) sb.onclick = async () => { const url = location.origin + '/?s=' + Date.now().toString(36) + '#/promo/' + encodeURIComponent(p.id) + '/share'; const data = { title: p.name + ' | H-마켓', text: (p.sub || p.name) + ' — H-마켓 기획전', url };
+    // 12/29 카톡 미리 보기에 기획전 이름 · 부제 · 사진이 나오게 — p/기획전.html(미리 보기 전용 쪽)이 있으면 그 주소로 공유
+    if (!RN.shareIds) fetch('/p/ids.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : []).then(L => { RN.shareIds = new Set(L); }).catch(() => { RN.shareIds = new Set(); });
+    { const sb = $('#rnShare'); if (sb) sb.onclick = async () => { const st = Date.now().toString(36); const url = RN.shareIds && RN.shareIds.has(p.id) ? location.origin + '/p/' + encodeURIComponent(p.id) + '.html?s=' + st : location.origin + '/?s=' + st + '#/promo/' + encodeURIComponent(p.id) + '/share'; const data = { title: p.name + ' | H-마켓', text: (p.sub || p.name) + ' — H-마켓 기획전', url };
       try { if (navigator.share) { await navigator.share(data); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
       try { await navigator.clipboard.writeText(url); toast('링크를 복사했어요 — 카톡 · 메시지에 붙여 넣으세요'); } catch (e) { prompt('아래 링크를 복사하세요', url); } }; }
     // 12/25 기획전 순위 — 이 기획전에서 상품을 누른 사람(상품 클릭률)
