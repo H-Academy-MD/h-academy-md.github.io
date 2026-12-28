@@ -388,7 +388,19 @@ function rnBandHtml(items, at) {
   if (!items.length) return rnWaitBox('띠배너', '개인 기획전 신청 → 투표로 정해요', 'thin');
   return `<div class="rnband" data-band="${at}">${items.map((x, k) => `<a class="rnbi${k ? '' : ' on'}" href="#/promo/${esc(x.promo.id)}/band">${rnImg(x.promo.img.top, x.promo.name, '')}<span><b>${esc(x.promo.name)}</b>${x.promo.sub ? `<small>${esc(x.promo.sub)}</small>` : ''}</span></a>`).join('')}${items.length > 1 ? `<i class="rnbdots">${items.map((x, k) => `<em class="${k ? '' : 'on'}"></em>`).join('')}</i>` : ''}</div>`;
 }
-function rnBandRoll() { $$('.rnband').forEach(b => { const L = $$('.rnbi', b), D = $$('.rnbdots em', b); if (L.length < 2) return; let i = 0; const t = setInterval(() => { if (!document.body.contains(b)) { clearInterval(t); return; } L[i].classList.remove('on'); if (D[i]) D[i].classList.remove('on'); i = (i + 1) % L.length; L[i].classList.add('on'); if (D[i]) D[i].classList.add('on'); }, 3500); }); }
+function rnBandRoll() { // 3.5초마다 넘김 · 12/28 손가락으로 옆으로 밀어 넘기기(넘긴 뒤 3.5초 다시 셈)
+  $$('.rnband').forEach(b => {
+    const L = $$('.rnbi', b), D = $$('.rnbdots em', b); if (L.length < 2 || b.dataset.roll) return; b.dataset.roll = '1'; let i = 0, t = null;
+    const show = j => { L[i].classList.remove('on'); if (D[i]) D[i].classList.remove('on'); i = (j + L.length) % L.length; L[i].classList.add('on'); if (D[i]) D[i].classList.add('on'); };
+    const start = () => { clearInterval(t); t = setInterval(() => { if (!document.body.contains(b)) { clearInterval(t); return; } show(i + 1); }, 3500); };
+    let sx = 0, sy = 0, dx = 0, dy = 0;
+    b.addEventListener('touchstart', e => { const p = e.touches[0]; sx = p.clientX; sy = p.clientY; dx = 0; dy = 0; }, { passive: true });
+    b.addEventListener('touchmove', e => { const p = e.touches[0]; dx = p.clientX - sx; dy = p.clientY - sy; }, { passive: true });
+    b.addEventListener('touchend', () => { if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) { show(i + (dx < 0 ? 1 : -1)); start(); } });
+    b.addEventListener('click', e => { if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) { e.preventDefault(); e.stopPropagation(); dx = 0; } }, true);
+    start();
+  });
+}
 function rnHomeHtml(d) {
   const S = d.slots || {}; const main = (S.main || {}).items || [], quick = (S.quick || {}).items || [], band = (S.band || {}).items || [];
   const mainH = main.length ? `<div class="rnmain"><div class="rncar">${main.map(p => `<a href="#/promo/${esc(p.id)}/main">${rnImg(p.img.main, p.name, '')}${rnTitle(p.name, p.sub)}</a>`).join('')}</div>${main.length > 1 ? `<button class="rncv l" data-cv="-1" aria-label="이전">‹</button><button class="rncv r" data-cv="1" aria-label="다음">›</button>` : ''}<span class="rncnt">1 / ${main.length}</span></div>` : rnWaitBox('메인 배너', '팀 기획전 8개 · 1분 피치 → 투표로 순서', 'big');
