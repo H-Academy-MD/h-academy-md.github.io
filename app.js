@@ -438,6 +438,16 @@ async function rnPush(d, n) {
   const el = document.createElement('div'); el.id = 'rnPush'; el.className = 'rnpushw'; el.innerHTML = rnPushCard(x) + '<button aria-label="닫기">×</button>';
   $('button', el).onclick = () => el.remove(); $('a', el).onclick = () => el.remove(); document.body.appendChild(el); window.addEventListener('hashchange', () => el.remove(), { once: true }); requestAnimationFrame(() => el.classList.add('on')); // 다른 화면으로 가면 바로 사라짐
   setTimeout(() => { el.classList.remove('on'); setTimeout(() => el.remove(), 400); }, 7000);
+  // 12/28 위로 · 옆으로 밀면 닫힘(휴대폰)
+  let sx = 0, sy = 0, dx = 0, dy = 0, moving = false;
+  el.addEventListener('touchstart', e => { const t = e.touches[0]; sx = t.clientX; sy = t.clientY; dx = 0; dy = 0; moving = true; el.style.transition = 'none'; }, { passive: true });
+  el.addEventListener('touchmove', e => { if (!moving) return; const t = e.touches[0]; dx = t.clientX - sx; dy = Math.min(0, t.clientY - sy); el.style.transform = `translate(calc(-50% + ${dx}px), ${dy}px)`; el.style.opacity = String(Math.max(0.3, 1 - (Math.abs(dx) + Math.abs(dy)) / 300)); }, { passive: true });
+  el.addEventListener('touchend', () => {
+    moving = false; el.style.transition = '';
+    if (dy < -30 || Math.abs(dx) > 80) { el.style.transition = 'transform .25s ease, opacity .25s ease'; el.style.transform = Math.abs(dx) > 80 ? `translate(calc(-50% + ${dx > 0 ? 600 : -600}px), 0)` : 'translate(-50%, -160%)'; el.style.opacity = '0'; setTimeout(() => el.remove(), 260); }
+    else { el.style.transform = ''; el.style.opacity = ''; }
+  });
+  $('a', el).addEventListener('click', e => { if (Math.abs(dx) > 8 || dy < -8) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
   if (!x.demo) api('rnImp', { ...feedArgs(), at: 'push', ids: [x.promo.id] }).catch(() => {});
 }
 /* 매장 */
