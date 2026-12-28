@@ -414,26 +414,31 @@ async function rnHomeView(force) {
 }
 function vHome() { return rnHomeView(false); }
 // 12/28 홈 팝업(투표로 3장) — 하루 안 보기 · 세션마다 한 번 · 누르면 기획전(유입 구좌 = 홈 팝업)
-function rnPopup(d) {
-  const L = (((d.slots || {}).popup || {}).items || []).slice(0, 3); if (!L.length || $('#rnPop')) return;
+async function rnDemoItems() { // 12/28 예시 — 유입 많은 개인 기획전으로 팝업 3장 · 탭마다 푸시 1개(이 브라우저 화면에만 · 기록 안 남김)
+  const M = await rnPromosGet().catch(() => ({ items: [] })); const V = M.vis || {}; const L = (M.items || []).filter(x => x.ready && x.img && x.img.top).sort((a, b) => (V[b.id] || 0) - (V[a.id] || 0));
+  const me = L.filter(x => x.kind !== 'team'); const push = {}; L.forEach(x => { if (!push[x.team]) push[x.team] = { promo: x, q: '🔔 ' + x.name + '\n' + (x.sub || '지금 기획전에서 확인하세요'), tab: x.team, demo: 1 }; });
+  return { popup: me.slice(0, 3).map(x => ({ promo: x, q: '', demo: 1 })), push: push };
+}
+async function rnPopup(d) {
+  let L = (((d.slots || {}).popup || {}).items || []).slice(0, 3); if (!L.length && ss.get('rndemo')) L = (await rnDemoItems()).popup; if (!L.length || $('#rnPop')) return;
   const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); let skip = ''; try { skip = localStorage.getItem('rnpop_day') || ''; } catch (e) {}
   if (skip === today || ss.get('rnpop')) return; ss.set('rnpop', 1);
   let i = 0; const el = document.createElement('div'); el.id = 'rnPop'; el.className = 'rnpop';
   const close = day => { if (day) { try { localStorage.setItem('rnpop_day', today); } catch (e) {} } el.remove(); };
-  const draw = () => { const x = L[i]; el.innerHTML = `<div class="rnpopb" role="dialog" aria-label="H-마켓 팝업"><a class="rnpopi" href="#/promo/${esc(x.promo.id)}/popup">${rnImg(x.promo.img.top, x.promo.name, '')}<span><b>${esc(x.promo.name)}</b>${x.promo.sub ? `<small>${esc(x.promo.sub)}</small>` : ''}</span></a>${L.length > 1 ? `<div class="rnpopn"><button data-pp="-1" aria-label="이전">‹</button><em>${i + 1} / ${L.length}</em><button data-pp="1" aria-label="다음">›</button></div>` : ''}<div class="rnpopf"><button data-pc="day">오늘 하루 보지 않기</button><button data-pc="x">닫기</button></div></div>`;
+  const draw = () => { const x = L[i]; el.innerHTML = `<div class="rnpopb" role="dialog" aria-label="H-마켓 팝업"><a class="rnpopi" href="#/promo/${esc(x.promo.id)}${x.demo ? '' : '/popup'}">${rnImg(x.promo.img.top, x.promo.name, '')}<span><b>${esc(x.promo.name)}</b>${x.promo.sub ? `<small>${esc(x.promo.sub)}</small>` : ''}</span></a>${L.length > 1 ? `<div class="rnpopn"><button data-pp="-1" aria-label="이전">‹</button><em>${i + 1} / ${L.length}</em><button data-pp="1" aria-label="다음">›</button></div>` : ''}<div class="rnpopf"><button data-pc="day">오늘 하루 보지 않기</button><button data-pc="x">닫기</button></div></div>`;
     $$('[data-pp]', el).forEach(b => b.onclick = () => { i = (i + +b.dataset.pp + L.length) % L.length; draw(); }); $$('[data-pc]', el).forEach(b => b.onclick = () => close(b.dataset.pc === 'day')); $('.rnpopi', el).onclick = () => close(false); };
   draw(); el.onclick = e => { if (e.target === el) close(false); }; document.body.appendChild(el);
-  api('rnImp', { ...feedArgs(), at: 'popup', ids: L.map(x => x.promo.id) }).catch(() => {});
+  if (!L[0].demo) api('rnImp', { ...feedArgs(), at: 'popup', ids: L.map(x => x.promo.id) }).catch(() => {});
 }
 // 12/28 푸시 알림(탭마다 1개) — 그 탭에 들어오면 위에서 내려옴 · 탭마다 세션에 한 번 · 7초 뒤 사라짐
-function rnPushCard(x, still) { const P = String(x.q || '').split('\n'); return `<${still ? 'div' : `a href="#/promo/${esc(x.promo.id)}/push"`} class="rnpush${still ? ' still' : ''}"><i>H</i><span><small>H-마켓 · 지금</small><b>${esc(P[0] || '')}</b><em>${esc(P[1] || '')}</em></span></${still ? 'div' : 'a'}>`; }
-function rnPush(d, n) {
+function rnPushCard(x, still) { const P = String(x.q || '').split('\n'); return `<${still ? 'div' : `a href="#/promo/${esc(x.promo.id)}${x.demo ? '' : '/push'}"`} class="rnpush${still ? ' still' : ''}"><i>H</i><span><small>H-마켓 · 지금</small><b>${esc(P[0] || '')}</b><em>${esc(P[1] || '')}</em></span></${still ? 'div' : 'a'}>`; }
+async function rnPush(d, n) {
   const old = $('#rnPush'); if (old) old.remove();
-  const x = (((d.slots || {}).push || {}).items || []).find(o => o.tab === n); if (!x || ss.get('rnpush' + n)) return; ss.set('rnpush' + n, 1);
+  let x = (((d.slots || {}).push || {}).items || []).find(o => o.tab === n); if (!x && ss.get('rndemo')) x = (await rnDemoItems()).push[n]; if (!x || ss.get('rnpush' + n)) return; ss.set('rnpush' + n, 1);
   const el = document.createElement('div'); el.id = 'rnPush'; el.className = 'rnpushw'; el.innerHTML = rnPushCard(x) + '<button aria-label="닫기">×</button>';
   $('button', el).onclick = () => el.remove(); $('a', el).onclick = () => el.remove(); document.body.appendChild(el); window.addEventListener('hashchange', () => el.remove(), { once: true }); // 다른 화면으로 가면 바로 사라짐 requestAnimationFrame(() => el.classList.add('on'));
   setTimeout(() => { el.classList.remove('on'); setTimeout(() => el.remove(), 400); }, 7000);
-  api('rnImp', { ...feedArgs(), at: 'push', ids: [x.promo.id] }).catch(() => {});
+  if (!x.demo) api('rnImp', { ...feedArgs(), at: 'push', ids: [x.promo.id] }).catch(() => {});
 }
 /* 매장 */
 const rnPop = o => (o.buy || 0) + (o.cart || 0) + (o.like || 0);
@@ -2732,6 +2737,7 @@ function route() {
   if (!h.length) return vHome();
   if (h[0] === 'h') return rnHomeView(true);
   if (h[0] === 'old') return vHomeOld();
+  if (h[0] === 'demo') { ss.set('rndemo', 1); ss.set('rnpop', ''); for (let k = 1; k <= 8; k++) ss.set('rnpush' + k, ''); return go('#/'); } // 12/28 수업 화면용 예시(이 브라우저에서만) — #/demo
   if (h[0] === 'shop') return rnShop(h[1]);
   if (h[0] === 'best') return h[1] === 'rank' ? rnRankView() : rnBest();
   if (h[0] === 'new') return rnNew();
