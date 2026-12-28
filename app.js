@@ -409,10 +409,32 @@ async function rnHomeView(force) {
   if (!force) rnFlag.set(!!d.on);
   if (!d.on && !force) return vHomeOld();
   view.innerHTML = rnBar('home', d) + rnHomeHtml(d) + rnFoot(); // 12/25 미리 보기 안내 칸 없앰
-  rnBindBar(d); rnCarousel(view); rnBandRoll();
+  rnBindBar(d); rnCarousel(view); rnBandRoll(); rnPopup(d);
   if (d.on && !ss.get('rnhome')) { ss.set('rnhome', 1); api('rnImp', { ...feedArgs(), at: 'home', ids: ['home'] }).catch(() => {}); }
 }
 function vHome() { return rnHomeView(false); }
+// 12/28 홈 팝업(투표로 3장) — 하루 안 보기 · 세션마다 한 번 · 누르면 기획전(유입 구좌 = 홈 팝업)
+function rnPopup(d) {
+  const L = (((d.slots || {}).popup || {}).items || []).slice(0, 3); if (!L.length || $('#rnPop')) return;
+  const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); let skip = ''; try { skip = localStorage.getItem('rnpop_day') || ''; } catch (e) {}
+  if (skip === today || ss.get('rnpop')) return; ss.set('rnpop', 1);
+  let i = 0; const el = document.createElement('div'); el.id = 'rnPop'; el.className = 'rnpop';
+  const close = day => { if (day) { try { localStorage.setItem('rnpop_day', today); } catch (e) {} } el.remove(); };
+  const draw = () => { const x = L[i]; el.innerHTML = `<div class="rnpopb" role="dialog" aria-label="H-마켓 팝업"><a class="rnpopi" href="#/promo/${esc(x.promo.id)}/popup">${rnImg(x.promo.img.top, x.promo.name, '')}<span><b>${esc(x.promo.name)}</b>${x.promo.sub ? `<small>${esc(x.promo.sub)}</small>` : ''}</span></a>${L.length > 1 ? `<div class="rnpopn"><button data-pp="-1" aria-label="이전">‹</button><em>${i + 1} / ${L.length}</em><button data-pp="1" aria-label="다음">›</button></div>` : ''}<div class="rnpopf"><button data-pc="day">오늘 하루 보지 않기</button><button data-pc="x">닫기</button></div></div>`;
+    $$('[data-pp]', el).forEach(b => b.onclick = () => { i = (i + +b.dataset.pp + L.length) % L.length; draw(); }); $$('[data-pc]', el).forEach(b => b.onclick = () => close(b.dataset.pc === 'day')); $('.rnpopi', el).onclick = () => close(false); };
+  draw(); el.onclick = e => { if (e.target === el) close(false); }; document.body.appendChild(el);
+  api('rnImp', { ...feedArgs(), at: 'popup', ids: L.map(x => x.promo.id) }).catch(() => {});
+}
+// 12/28 푸시 알림(탭마다 1개) — 그 탭에 들어오면 위에서 내려옴 · 탭마다 세션에 한 번 · 7초 뒤 사라짐
+function rnPushCard(x, still) { const P = String(x.q || '').split('\n'); return `<${still ? 'div' : `a href="#/promo/${esc(x.promo.id)}/push"`} class="rnpush${still ? ' still' : ''}"><i>H</i><span><small>H-마켓 · 지금</small><b>${esc(P[0] || '')}</b><em>${esc(P[1] || '')}</em></span></${still ? 'div' : 'a'}>`; }
+function rnPush(d, n) {
+  const old = $('#rnPush'); if (old) old.remove();
+  const x = (((d.slots || {}).push || {}).items || []).find(o => o.tab === n); if (!x || ss.get('rnpush' + n)) return; ss.set('rnpush' + n, 1);
+  const el = document.createElement('div'); el.id = 'rnPush'; el.className = 'rnpushw'; el.innerHTML = rnPushCard(x) + '<button aria-label="닫기">×</button>';
+  $('button', el).onclick = () => el.remove(); $('a', el).onclick = () => el.remove(); document.body.appendChild(el); window.addEventListener('hashchange', () => el.remove(), { once: true }); // 다른 화면으로 가면 바로 사라짐 requestAnimationFrame(() => el.classList.add('on'));
+  setTimeout(() => { el.classList.remove('on'); setTimeout(() => el.remove(), 400); }, 7000);
+  api('rnImp', { ...feedArgs(), at: 'push', ids: [x.promo.id] }).catch(() => {});
+}
 /* 매장 */
 const rnPop = o => (o.buy || 0) + (o.cart || 0) + (o.like || 0);
 const RN_SORT = [['disp', '추천순'], ['buy', '많이 산'], ['cart', '많이 담은'], ['low', '낮은 가격'], ['high', '높은 가격']];
@@ -428,7 +450,7 @@ async function rnShop(n) {
       + (sorted.length ? `<div class="rnmain r4"><div class="rncar">${sorted.map(p => `<a href="#/promo/${esc(p.id)}/shop">${rnImg(p.img.cat, p.name, '')}${rnTitle(p.name, p.sub)}${p.kind === 'team' ? '<em class="rntag">팀 기획전</em>' : ''}</a>`).join('')}</div>${sorted.length > 1 ? `<button class="rncv l" data-cv="-1" aria-label="이전">‹</button><button class="rncv r" data-cv="1" aria-label="다음">›</button>` : ''}<span class="rncnt">1 / ${sorted.length}</span></div>` : rnWaitBox('매장 기획전', '12/24 팀 기획전 · 개인 기획전을 만들면 여기에 걸려요'))
       + rnShortcuts(L0, scur, 'data-sc') + `<div class="sorttab rnsort">${RN_SORT.map(x => `<button class="${x[0] === mode ? 'on' : ''}" data-rs="${x[0]}">${x[1]}</button>`).join('')}</div>`
       + `<div class="rngrid">${L.map(o => rnPcard(o, o.url, `<div class="rnps">♥ ${o.like} · 담기 ${o.cart}${o.buy ? ' · 구매 ' + o.buy : ''}</div>`)).join('') || '<p class="meta">상품이 없어요</p>'}</div><p class="cap">※ 추천순 = 첫 진열 순서(12/17~23 방문 · 장바구니 · 찜) · 반복 접속은 공개 기준으로 자동 제외</p>` + rnFoot();
-    rnBindBar(d); rnCarousel(view); $$('[data-rs]').forEach(b => b.onclick = () => { ss.set('rnsort', b.dataset.rs); rnShop(n); }); $$('[data-sc]').forEach(b => b.onclick = () => { ss.set('rnsc' + n, b.dataset.sc); rnShop(n); });
+    rnBindBar(d); rnCarousel(view); rnPush(d, n); $$('[data-rs]').forEach(b => b.onclick = () => { ss.set('rnsort', b.dataset.rs); rnShop(n); }); $$('[data-sc]').forEach(b => b.onclick = () => { ss.set('rnsc' + n, b.dataset.sc); rnShop(n); });
   } catch (e) { view.innerHTML = errBox(e) + rnFoot(); }
 }
 async function rnRankView() {
@@ -537,7 +559,7 @@ async function rnCropUp(file, kind) {
   return { url: r.url, small: sw < R[0] * 0.6 };
 }
 const RN_IMG = { main: ['메인 배너', '3:1 · 1200×400', 'rnr3'], cat: ['기획전 배너', '4:1 · 1200×300 · 매장 · 기획전 탭', 'rnr4'], top: ['기획전 상단', '2:1 · 1200×600 · 띠배너는 이 사진으로 자동', 'rnr2'], icon: ['퀵메뉴 아이콘', '1:1 · 400×400', 'rnr1'] };
-const RN_SL = { tab: '상단 탭', main: '메인 배너', quick: '퀵메뉴', band: '띠배너', rec: '추천 검색어', theme1: '하단 테마 1', theme2: '하단 테마 2', theme3: '하단 테마 3' };
+const RN_SL = { tab: '상단 탭', main: '메인 배너', quick: '퀵메뉴', band: '띠배너', rec: '추천 검색어', theme1: '하단 테마 1', theme2: '하단 테마 2', theme3: '하단 테마 3', popup: '홈 팝업', push: '푸시 알림' };
 const rnBarMe = () => `<div class="siteBar"><a class="logo mk" href="#/"><b>H-</b>마켓</a><nav><a class="back" href="#/rn">운영MD 화면</a><a class="back" href="#/my">교육생 메뉴</a></nav></div>`;
 async function rnMy() {
   if (!auth.p) return loginPage('#/rn'); loading();
@@ -641,10 +663,14 @@ async function rnApplyView(pid) {
       + row('band', '➖', '띠배너', '구좌 사이 얇은 배너 4곳 × 3개 롤링 — 투표 상위 12개 · 내 기획전 상단 사진으로 자동', '')
       + row('rec', '🔍', '추천 검색어', '검색창 안에서 \'추천\'으로 돌아가는 검색어 3개 — 누르면 검색 결과 맨 위에 내 기획전', `<div class="f"><label>검색어 <small class="meta">(2~12자)</small></label><input data-q="rec" maxlength="12" value="${esc(A.rec ? A.rec.q : '')}" placeholder="예: 자취 겨울템"></div>`)
       + row(tA || 'theme1', '🛍️', '하단 테마', '기획전에 담은 상품 1개를 주제 하나에 — 주제별 투표 상위 10개 · 누르면 이 기획전(그 상품이 1번)', `<div class="rnchips">${['theme1', 'theme2', 'theme3'].map(k => `<label class="rnth"><input type="radio" name="rnT" value="${k}" ${(tA || 'theme1') === k ? 'checked' : ''}> ${esc((th[k] || [''])[0])}</label>`).join('')}</div><div class="f"><label>걸 상품 <small class="meta">이 기획전에 담은 상품</small></label><select id="rnTk">${mine.map(o => `<option value="${esc(o.k)}" ${tA && A[tA].k === o.k ? 'selected' : ''}>${esc(o.title)}</option>`).join('') || '<option value="">먼저 기획전에 상품을 담아 주세요</option>'}</select></div>`)
+      + row('popup', '🪟', '홈 팝업', '홈에 들어오면 가운데 뜨는 팝업 3장 — 투표 상위 3개 · 이미지 = 내 기획전 상단 사진(2:1) · \'오늘 하루 보지 않기\'가 있어요', '')
+      + row('push', '🔔', '푸시 알림', '고른 탭(매장)에 손님이 들어오면 화면 위에서 내려오는 알림 — 탭마다 투표 순위가 가장 높은 1개 · 누르면 내 기획전', (() => { const P0 = A.push ? String(A.push.q || '').split('\n') : ['', '']; const t0 = A.push ? +A.push.k : 0; return `<div class="f"><label>띄울 탭(매장)</label><select id="rnPt">${[1, 2, 3, 4, 5, 6, 7, 8].map(n => `<option value="${n}" ${t0 === n ? 'selected' : ''}>${esc(RNS[n] || '')}</option>`).join('')}</select></div><div class="f"><label>제목 <small class="meta">(2~20자)</small></label><input id="rnPh" maxlength="20" value="${esc(P0[0] || '')}" placeholder="예: 🔥 오늘만 저당 소스 30% 할인"></div><div class="f"><label>내용 <small class="meta">(2~40자)</small></label><input id="rnPb" maxlength="40" value="${esc(P0[1] || '')}" placeholder="예: 다이어트 중에도 맛있게! 지금 기획전에서 확인하세요"></div><div class="rnpushp" id="rnPprev"></div>`; })())
       + `<p class="cap" style="text-align:center"><a href="#/rn">← 운영MD 화면</a></p>`;
+    { const pv = () => { const B = $('#rnPprev'); if (B) B.innerHTML = rnPushCard({ q: ($('#rnPh').value || '제목') + '\n' + ($('#rnPb').value || '내용'), promo: { id: '' } }, true); }; ['#rnPh', '#rnPb'].forEach(q => { const el = $(q); if (el) el.oninput = pv; }); pv(); } // 12/28 푸시 미리 보기
     $$('[data-go]').forEach(b => b.onclick = async () => {
       const card = b.closest('.rnap'); let s = b.dataset.go; const why = $('[data-why]', card).value; const body = { token: auth.p, slot: s, why, pid: p ? p.id : '' };
       if (s === 'rec') body.q = $('[data-q="rec"]', card).value;
+      if (s === 'push') { body.tab = $('#rnPt').value; body.title = $('#rnPh').value; body.body = $('#rnPb').value; }
       if (s.indexOf('theme') === 0) { const c = $('input[name="rnT"]:checked'); s = body.slot = c ? c.value : 'theme1'; body.k = $('#rnTk').value; }
       b.disabled = true;
       try { await api('rnApply', body); toast('신청했어요'); rnApplyView(p ? p.id : ''); }
@@ -662,10 +688,10 @@ async function rnVoteView(slot) {
   try {
     const [r, M] = await Promise.all([api('rnVoteInfo', { token: auth.p, slot }), rnPromosGet(true)]); const by = {}; (M.items || []).forEach(p => { by[p.id] = p; });
     const pick = new Set(r.mine || []); const T = {}; ((r.tally || {}).rank || []).forEach(x => { T[x.id] = x.n; });
-    const face = c => { const p = by[c.pid] || {}; const I = p.img || {}; if (slot === 'tab') return `<div class="rnvface rnvt"><b>${esc(c.name)}</b><small>운영${c.team}팀</small></div>`; if (slot === 'main') return `<div class="rnvface">${rnImg(I.main, c.name, 'rnr3i')}<b>${esc(c.name)}</b><small>운영${c.team}팀 · ${esc(c.sub || '')}</small></div>`; if (slot === 'quick') return `<div class="rnvface q">${rnImg(I.icon, '', 'rnr1i')}<b>${esc(p.qname || c.name)}</b><small>${esc(c.name)}</small></div>`; if (slot === 'rec') return `<div class="rnvface"><b>🔍 ${esc(c.q)}</b><small>→ ${esc(c.name)} 기획전</small></div>`; if (slot === 'band') return `<div class="rnvface">${rnImg(I.top, c.name, 'rnbandi')}<b>${esc(c.name)}</b><small>${esc(c.sub || '')}</small></div>`; return `<div class="rnvface"><b>${esc(c.ptitle || '')}</b><small>→ ${esc(c.name)} 기획전</small></div>`; };
+    const face = c => { const p = by[c.pid] || {}; const I = p.img || {}; if (slot === 'tab') return `<div class="rnvface rnvt"><b>${esc(c.name)}</b><small>운영${c.team}팀</small></div>`; if (slot === 'main') return `<div class="rnvface">${rnImg(I.main, c.name, 'rnr3i')}<b>${esc(c.name)}</b><small>운영${c.team}팀 · ${esc(c.sub || '')}</small></div>`; if (slot === 'quick') return `<div class="rnvface q">${rnImg(I.icon, '', 'rnr1i')}<b>${esc(p.qname || c.name)}</b><small>${esc(c.name)}</small></div>`; if (slot === 'rec') return `<div class="rnvface"><b>🔍 ${esc(c.q)}</b><small>→ ${esc(c.name)} 기획전</small></div>`; if (slot === 'band') return `<div class="rnvface">${rnImg(I.top, c.name, 'rnbandi')}<b>${esc(c.name)}</b><small>${esc(c.sub || '')}</small></div>`; if (slot === 'popup') return `<div class="rnvface">${rnImg(I.top, c.name, 'rnbandi')}<b>${esc(c.name)}</b><small>${esc(c.sub || '')}</small></div>`; if (slot === 'push') return `<div class="rnvface"><small>🔔 ${esc(RNS[+c.k] || '')} 탭에서</small>${rnPushCard(c, true)}<small>→ ${esc(c.name)} 기획전</small></div>`; return `<div class="rnvface"><b>${esc(c.ptitle || '')}</b><small>→ ${esc(c.name)} 기획전</small></div>`; };
     const open = r.phase === 'open';
     const draw = () => { view.innerHTML = rnBarMe() + `<div class="lhead"><div><h1 style="font-size:22px">${esc(r.label)} 투표 ${r.r > 1 ? '(' + r.r + '회차)' : ''}</h1><div class="meta">${open ? `1인 ${r.votes}표 · ${slot === 'tab' || slot === 'main' ? '우리 팀(매장)' : '내가 신청한 것'}은 고를 수 없어요 · 마감 전까지 바꿀 수 있어요 · 지금 ${r.voters}명 투표` : r.phase === 'idle' ? '아직 투표가 열리지 않았어요 — 후보 미리 보기' : r.phase === 'closed' ? '마감했어요 — 강사가 순서를 확정하는 중' : '편성이 끝났어요'}</div></div></div>`
-        + (r.phase === 'done' || r.phase === 'closed' ? `<div class="hint">득표 순 — ${((r.tally || {}).rank || []).slice(0, r.n).map((x, i) => { const c = r.cands.find(y => y.id === x.id) || {}; return `${i + 1}. ${esc(slot === 'rec' ? c.q : slot === 'tab' ? c.name : (c.ptitle || c.name))}(${x.n}표)`; }).join(' · ')}</div>` : '')
+        + (r.phase === 'done' || r.phase === 'closed' ? `<div class="hint">득표 순 — ${((r.tally || {}).rank || []).slice(0, r.n).map((x, i) => { const c = r.cands.find(y => y.id === x.id) || {}; return `${i + 1}. ${esc(slot === 'rec' ? c.q : slot === 'tab' ? c.name : slot === 'push' ? String(c.q || '').split('\n')[0] : (c.ptitle || c.name))}(${x.n}표)`; }).join(' · ')}</div>` : '')
         + `<div class="rnvgrid">${r.cands.map(c => `<button class="rnv ${pick.has(c.id) ? 'on' : ''} ${c.off ? 'off' : ''}" data-v="${esc(c.id)}" ${!open || c.off ? 'disabled' : ''}>${face(c)}${c.why ? `<p class="rnwhy">“${esc(c.why)}”</p>` : ''}${c.off ? '<em class="rnoff">우리 것</em>' : ''}${T[c.id] != null ? `<em class="rnn">${T[c.id]}표</em>` : ''}</button>`).join('') || '<p class="meta">후보가 없어요</p>'}</div>`
         + (open ? `<div class="rnvbar"><span class="meta"><b id="rnPk">${pick.size}</b> / ${r.votes}개 고름${(r.mine || []).length ? ' · 투표함(바꿀 수 있어요)' : ''}</span><button class="btn btn-store" id="rnVgo" style="width:auto">${(r.mine || []).length ? '투표 바꾸기' : '투표하기'}</button></div>` : '') + `<p class="cap" style="text-align:center"><a href="#/rn/vote">← 투표 목록</a></p>`;
       $$('[data-v]').forEach(b => b.onclick = () => { const id = b.dataset.v; if (pick.has(id)) pick.delete(id); else { if (pick.size >= r.votes) { if (r.votes === 1) pick.clear(); else { toast(r.votes + '개까지 골라요'); return; } } pick.add(id); } draw(); });
@@ -799,7 +825,7 @@ const XLSXW = (() => {
     return new Blob(zip(files), { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }); } };
 })();
 /* 강사 — 리뉴얼 관리 · 무대(스크린) */
-const RN_DAY = ['tab', 'main', 'quick', 'rec', 'band', 'theme1', 'theme2', 'theme3'];
+const RN_DAY = ['tab', 'main', 'quick', 'rec', 'band', 'theme1', 'theme2', 'theme3', 'popup', 'push'];
 // 12/27 MD 어워즈(12/31) — 상장 그리기(캔버스) · PDF(jsPDF) · 시상식 화면
 const AW_FONT = 'Noto Serif KR';
 let awLibP = null;
@@ -938,9 +964,9 @@ async function vAdminRn() {
   if (!auth.a) return gate('a', vAdminRn); loading();
   try {
     const r = await admApi('rnAdmin'); const pv = {}; r.promos.forEach(p => { pv[p.id] = p; });
-    const cname = (s, c) => !c ? '' : s === 'tab' ? c.name : s === 'rec' ? '🔍 ' + c.q + ' → ' + c.name : s.indexOf('theme') === 0 ? (c.ptitle || '') + ' → ' + c.name : c.name + (c.team ? ' · 운영' + c.team + '팀' : '');
+    const cname = (s, c) => !c ? '' : s === 'tab' ? c.name : s === 'rec' ? '🔍 ' + c.q + ' → ' + c.name : s === 'push' ? '🔔 ' + (RNS[+c.k] || '') + ' 탭 · ' + String(c.q || '').split('\n')[0] + ' → ' + c.name : s.indexOf('theme') === 0 ? (c.ptitle || '') + ' → ' + c.name : c.name + (c.team ? ' · 운영' + c.team + '팀' : '');
     const phB = p => ({ idle: '<span class="pill p-gray">대기</span>', open: '<span class="pill p-ok">투표 중</span>', closed: '<span class="pill p-warn">마감 · 확정 전</span>', done: '<span class="pill p-fund">편성 완료</span>' })[p] || p;
-    const slotRow = s => { const x = r.slots[s]; const T = x.tally || { voters: 0, rank: [] }; return `<div class="card rnadm"><div class="rnah"><b>${esc(x.label)}</b> ${phB(x.phase)} <small class="meta">${x.r}회차 · 후보 ${x.cands.length}${RN_APPLY_S.indexOf(s) >= 0 ? ' (신청 ' + x.apps + ')' : ''} · 1인 ${x.votes}표 · 상위 ${x.n}개 · 투표 ${T.voters}명</small></div>
+    const slotRow = s => { const x = r.slots[s]; const T = x.tally || { voters: 0, rank: [] }; return `<div class="card rnadm"><div class="rnah"><b>${esc(x.label)}</b> ${phB(x.phase)} <small class="meta">${x.r}회차 · 후보 ${x.cands.length}${RN_APPLY_S.indexOf(s) >= 0 ? ' (신청 ' + x.apps + ')' : ''} · 1인 ${x.votes}표 · ${s === 'push' ? '탭마다 순위가 가장 높은 1개(최대 8)' : '상위 ' + x.n + '개'} · 투표 ${T.voters}명</small></div>
       <div class="rnab">${x.phase === 'idle' ? `<button class="btn btn-store" data-op="${s}|open">투표 열기</button>` : ''}${x.phase === 'open' ? `<button class="btn btn-store" data-op="${s}|close">투표 마감</button>` : ''}${x.phase === 'closed' ? `<button class="btn btn-line" data-op="${s}|reopen">다시 열기</button><button class="btn btn-store" data-adj="${s}">순서 조정 · 확정</button>` : ''}${x.phase === 'done' ? `<button class="btn btn-line" data-adj="${s}">순서 다시 조정</button><button class="btn btn-line" data-op="${s}|new">새 회차(12/28)</button>` : ''}</div>
       ${x.phase !== 'idle' ? `<div class="rnatl">${T.rank.map((y, i) => { const c = x.cands.find(z => z.id === y.id); const tie = T.rank.some((z, j) => j !== i && z.n === y.n); return `<span class="${i < x.n ? 'in' : ''}">${i + 1}. ${esc(cname(s, c))} <b>${y.n}표</b>${tie ? ' <em>공동</em>' : ''}</span>`; }).join('')}</div>` : `<div class="rnatl">${x.cands.map(c => `<span>${esc(cname(s, c))}</span>`).join('') || '<span class="meta">후보 없음</span>'}</div>`}
       ${x.phase === 'done' ? `<p class="cap">확정 순서: ${x.live.map((id, i) => (i + 1) + '. ' + esc(cname(s, x.cands.find(c => c.id === id)))).join(' · ')}${x.reason ? ' — 조정 이유: ' + esc(x.reason) : ''}</p>` : ''}<div id="adj_${s}"></div></div>`; };
@@ -974,7 +1000,7 @@ async function vAdminRn() {
     rnQStatMount($('#rnQSa'), auth.a, 0); // 12/26
   } catch (e) { view.innerHTML = adminBar('rn') + errBox(e); }
 }
-const RN_APPLY_S = ['quick', 'band', 'rec', 'theme1', 'theme2', 'theme3'];
+const RN_APPLY_S = ['quick', 'band', 'rec', 'theme1', 'theme2', 'theme3', 'popup', 'push'];
 let rnStageT = null, rnStageSig = {};
 async function vStage() {
   if (!auth.a) return gate('a', vStage); if (rnStageT) { clearTimeout(rnStageT); rnStageT = null; }

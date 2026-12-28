@@ -739,3 +739,16 @@ tr.adtop td{border-top:2px solid var(--line)}
 .awme{width:100%;max-width:620px;display:block;margin:0 auto;border:1px solid #e2e8f0;border-radius:6px}
 .awt input,.awt textarea{width:100%;font:inherit;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;box-sizing:border-box}
 table.awt td{vertical-align:top}
+
+/* 12/28 홈 팝업 · 푸시 알림 */
+.rnpop{position:fixed;inset:0;z-index:90;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:20px}
+.rnpopb{width:100%;max-width:400px;background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,.3)}
+.rnpopi{display:block;color:inherit;text-decoration:none}.rnpopi img,.rnpopi .rnimg0{width:100%;aspect-ratio:2/1;object-fit:cover;display:block}
+.rnpopi span{display:block;padding:14px 16px 6px}.rnpopi b{display:block;font-size:18px}.rnpopi small{display:block;color:#64748b;margin-top:2px}
+.rnpopn{display:flex;align-items:center;justify-content:center;gap:14px;padding:4px 0 8px}.rnpopn button{border:1px solid #e2e8f0;background:#fff;border-radius:999px;width:32px;height:32px;font-size:18px;cursor:pointer}.rnpopn em{font-style:normal;color:#64748b;font-size:13px}
+.rnpopf{display:flex;border-top:1px solid #e2e8f0}.rnpopf button{flex:1;border:0;background:#fff;padding:13px;font-size:14px;cursor:pointer;color:#334155}.rnpopf button+button{border-left:1px solid #e2e8f0;font-weight:700}
+.rnpushw{position:fixed;left:50%;top:10px;z-index:91;width:min(420px,calc(100% - 20px));transform:translate(-50%,-140%);transition:transform .35s ease;display:flex;align-items:flex-start}
+.rnpushw.on{transform:translate(-50%,0)}.rnpushw>button{position:absolute;right:6px;top:4px;border:0;background:none;font-size:18px;color:#94a3b8;cursor:pointer}
+.rnpush{display:flex;gap:10px;align-items:flex-start;width:100%;background:rgba(255,255,255,.97);border-radius:16px;padding:11px 30px 11px 12px;box-shadow:0 8px 24px rgba(15,23,42,.22);color:#0f172a;text-decoration:none;border:1px solid #e2e8f0}
+.rnpush.still{box-shadow:none;padding-right:12px;margin:6px 0}.rnpush i{flex:0 0 36px;height:36px;border-radius:9px;background:#5b21b6;color:#fff;font-style:normal;font-weight:900;display:flex;align-items:center;justify-content:center}
+.rnpush span{display:flex;flex-direction:column;min-width:0}.rnpush small{color:#64748b;font-size:12px}.rnpush b{font-size:15px;margin-top:1px}.rnpush em{font-style:normal;font-size:14px;color:#334155}
