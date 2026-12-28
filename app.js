@@ -413,7 +413,7 @@ async function rnHomeView(force) {
   if (d.on && !ss.get('rnhome')) { ss.set('rnhome', 1); api('rnImp', { ...feedArgs(), at: 'home', ids: ['home'] }).catch(() => {}); }
 }
 function vHome() { return rnHomeView(false); }
-// 12/28 홈 팝업(투표로 3장) — 하루 안 보기 · 세션마다 한 번 · 누르면 기획전(유입 구좌 = 홈 팝업)
+// 12/28 홈 팝업(투표로 3장) — 홈에 들어올 때마다 · '오늘 하루 보지 않기' · 누르면 기획전(유입 구좌 = 홈 팝업)
 async function rnDemoItems() { // 12/28 예시 — 유입 많은 개인 기획전으로 팝업 3장 · 탭마다 푸시 1개(이 브라우저 화면에만 · 기록 안 남김)
   const M = await rnPromosGet().catch(() => ({ items: [] })); const V = M.vis || {}; const L = (M.items || []).filter(x => x.ready && x.img && x.img.top).sort((a, b) => (V[b.id] || 0) - (V[a.id] || 0));
   const me = L.filter(x => x.kind !== 'team'); const push = {}; L.forEach(x => { if (!push[x.team]) push[x.team] = { promo: x, q: '🔔 ' + x.name + '\n' + (x.sub || '지금 기획전에서 확인하세요'), tab: x.team, demo: 1 }; });
@@ -422,7 +422,7 @@ async function rnDemoItems() { // 12/28 예시 — 유입 많은 개인 기획�
 async function rnPopup(d) {
   let L = (((d.slots || {}).popup || {}).items || []).slice(0, 3); if (!L.length && ss.get('rndemo')) L = (await rnDemoItems()).popup; if (!L.length || $('#rnPop')) return;
   const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); let skip = ''; try { skip = localStorage.getItem('rnpop_day') || ''; } catch (e) {}
-  if (skip === today || ss.get('rnpop')) return; ss.set('rnpop', 1);
+  if (skip === today) return; // 12/28 홈에 들어올 때마다 뜸 — '오늘 하루 보지 않기'만 그날 막음
   let i = 0; const el = document.createElement('div'); el.id = 'rnPop'; el.className = 'rnpop';
   const close = day => { if (day) { try { localStorage.setItem('rnpop_day', today); } catch (e) {} } el.remove(); };
   const draw = () => { const x = L[i]; el.innerHTML = `<div class="rnpopb" role="dialog" aria-label="H-마켓 팝업"><a class="rnpopi" href="#/promo/${esc(x.promo.id)}${x.demo ? '' : '/popup'}">${rnImg(x.promo.img.top, x.promo.name, '')}<span><b>${esc(x.promo.name)}</b>${x.promo.sub ? `<small>${esc(x.promo.sub)}</small>` : ''}</span></a>${L.length > 1 ? `<div class="rnpopn"><button data-pp="-1" aria-label="이전">‹</button><em>${i + 1} / ${L.length}</em><button data-pp="1" aria-label="다음">›</button></div>` : ''}<div class="rnpopf"><button data-pc="day">오늘 하루 보지 않기</button><button data-pc="x">닫기</button></div></div>`;
