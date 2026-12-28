@@ -1708,10 +1708,11 @@ function xlScore_(rows) { // 사람 → { 미션: { ok, tries, pt, at } } · 맞
   return P;
 }
 function xlTotal_(o) { let pt = 0, n = 0; Object.keys(o || {}).forEach(k => { if (o[k].ok) { pt += o[k].pt; n++; } }); return { pt: pt, n: n }; }
+function xlOpen_(m) { return cfg_('XL_EARLY') === 'Y' || today_() >= '2026-' + m.day.replace('/', '-'); } // 12/28 미션은 그 수업일(KST)부터 답 입력 — 설정 탭 XL_EARLY=Y면 모두 열림
 function rnXlInfo_(p) {
   const w = rnWho_(p.token); const P = xlScore_(xlRows_()); const mine = P[w.key] || {};
   const board = Object.keys(P).map(k => Object.assign({ name: k.split('|')[1] || k }, xlTotal_(P[k]))).filter(x => x.pt > 0).sort((a, b) => b.pt - a.pt || b.n - a.n).slice(0, 10);
-  return { ok: true, at: cfg_('XL_AT') || '', missions: XL_M.map(m => ({ id: m.id, day: m.day, lv: m.lv, sh: m.sh, q: m.q, hint: m.hint, unit: m.unit, pt: XL_PT[m.lv] })), mine: mine, total: xlTotal_(mine), board: board, me: w.name };
+  return { ok: true, at: cfg_('XL_AT') || '', missions: XL_M.map(m => ({ id: m.id, day: m.day, lv: m.lv, sh: m.sh, q: m.q, hint: m.hint, unit: m.unit, pt: XL_PT[m.lv], open: xlOpen_(m) })), mine: mine, total: xlTotal_(mine), board: board, me: w.name };
 }
 function rnXlData_(p) {
   let name = ''; const k = tok_(p.token); if (k !== 'a') name = rnWho_(p.token).name;
@@ -1720,6 +1721,7 @@ function rnXlData_(p) {
 }
 function rnXlAns_(p) {
   const w = rnWho_(p.token); const m = XL_M.find(x => x.id === String(p.id || '')); if (!m) throw new Error('없는 미션입니다');
+  if (!xlOpen_(m)) throw new Error(m.day + ' 수업일에 열리는 미션이에요');
   const s = xlSnap_(); if (!s) throw new Error('아직 미션 데이터가 고정되지 않았어요');
   const got = clip_(String(p.ans || '').trim(), 60); if (!got) throw new Error('답을 넣어 주세요');
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
