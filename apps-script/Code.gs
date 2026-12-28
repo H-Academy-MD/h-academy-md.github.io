@@ -1601,7 +1601,7 @@ const RN_RULES = [
   [3, /소스|칩|견과|넛츠|닭가슴살|닭안심|제육|돈까스|만두|소시지|라면|국수|콩담백면|두유|우유|요거트|젤리|초콜릿|쿠키|시리얼|그래놀라|단백질|프로틴|쌀|잡곡|한우|한돈|삼겹|과일|사과|귤|딸기|샐러드|떡|빵|간식|음료|주스|생수|차 세트|티백|꿀|잼|참기름|양념|시즈닝|스낵|햄|베이컨|육포|식품/],
   [4, /워머|보온|텀블러|보틀|도마|수저|칼 세트|식기|밀폐용기|주방|욕실|샤워|칫솔|매트/],
 ];
-const RN_SLOTS = { tab: { n: 8, votes: 3, label: '상단 탭' }, main: { n: 8, votes: 1, label: '메인 배너' }, quick: { n: 10, votes: 5, label: '퀵메뉴' }, band: { n: 12, votes: 3, label: '띠배너' }, rec: { n: 3, votes: 3, label: '추천 검색어' }, theme1: { n: 10, votes: 3, label: '하단 테마 1' }, theme2: { n: 10, votes: 3, label: '하단 테마 2' }, theme3: { n: 10, votes: 3, label: '하단 테마 3' }, popup: { n: 3, votes: 3, label: '홈 팝업' }, push: { n: 8, votes: 3, label: '푸시 알림' } }; // 12/28 홈 팝업(3장) · 푸시 알림(상단 탭마다 1개)
+const RN_SLOTS = { tab: { n: 8, votes: 3, label: '상단 탭' }, main: { n: 8, votes: 1, label: '메인 배너' }, quick: { n: 10, votes: 5, label: '퀵메뉴' }, band: { n: 12, votes: 3, label: '띠배너' }, rec: { n: 4, votes: 3, label: '추천 검색어' }, theme1: { n: 10, votes: 3, label: '하단 테마 1' }, theme2: { n: 10, votes: 3, label: '하단 테마 2' }, theme3: { n: 10, votes: 3, label: '하단 테마 3' }, popup: { n: 3, votes: 3, label: '홈 팝업' }, push: { n: 8, votes: 3, label: '푸시 알림' } }; // 12/28 홈 팝업(3장) · 푸시 알림(상단 탭마다 1개)
 const RN_APPLY = ['quick', 'band', 'rec', 'theme1', 'theme2', 'theme3', 'popup', 'push'];
 const RN_THEMES = { theme1: ['🎅 산타가 몰래 베껴 간 연말 선물 리스트', '고르기 어려운 선물, 여기서 끝내요'], theme2: ['🔥 작심삼일은 그만, 이번엔 작심 365일', '새해 결심, 도구부터 바꾸면 오래가요'], theme3: ['🧣 패딩 지퍼 끝까지 올린 날, 필요한 건 이거', '손끝 발끝까지 데워 줄 겨울템'] };
 const RN_DISP = ['2026-12-17', '2026-12-23']; // 첫 진열 순서 = 이 기간 실적(22일차 예고 그대로)
