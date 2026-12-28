@@ -2204,7 +2204,8 @@ function rnHomeData_() {
     slots[slot] = o;
   });
   const PF = rnFoldB_(P); // 12/28 묶음 — 묶인 상품은 대표 상품 하나로(숫자는 묶음 합계)
-  const top = (f, n) => PF.filter(o => o.store >= 1 && o.store <= 8 && f(o) > 0).sort((a, b) => f(b) - f(a) || b.cart - a.cart).slice(0, n || 10).map(o => Object.assign(prod(o), o.bid ? { bid: o.bid, bn: o.bn } : {}));
+  const used = {}; // 12/28 자동 영역 세 줄(많이 산 → 많이 담은 → 많이 찜한)에 같은 상품이 겹치지 않게 — 앞 줄에 나온 상품은 다음 줄에서 뺌
+  const top = (f, n) => PF.filter(o => o.store >= 1 && o.store <= 8 && f(o) > 0 && !used[o.bid || o.k]).sort((a, b) => f(b) - f(a) || b.cart - a.cart).slice(0, n || 10).map(o => { used[o.bid || o.k] = 1; return Object.assign(prod(o), o.bid ? { bid: o.bid, bn: o.bn } : {}); });
   const auto = S.auto || {};
   const now = Date.now();
   const pop = rnPop_(now - 864e5, now), prev = rnPop_(now - 864e5 - 36e5, now - 36e5);
