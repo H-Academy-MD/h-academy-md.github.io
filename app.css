@@ -608,7 +608,7 @@ tr.adtop td{border-top:2px solid var(--line)}
 .rnbi span{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:2px;padding:0 48px 0 16px;color:#fff;background:linear-gradient(90deg,rgba(0,0,0,.62) 0%,rgba(0,0,0,.3) 60%,rgba(0,0,0,0) 100%)}.rnbi b{font-size:16px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rnbi small{font-size:13px;opacity:.92;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} /* 12/28 이름 · 부제 각각 한 줄(넘치면 …) */
 .rnbdots{position:absolute;right:10px;bottom:6px;z-index:2;display:flex;gap:4px}.rnbdots em{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.5)}.rnbdots em.on{background:#fff}
 .rnsec h2{font-size:19px}.rnsub{margin:2px 0 8px;color:var(--sub);font-size:14px}
-.rnrow{display:flex;gap:10px;overflow-x:auto;padding:8px 0 6px;scroll-snap-type:x mandatory;scrollbar-width:none}.rnrow::-webkit-scrollbar{display:none} /* 12/28 상품 줄 아래 회색 스크롤 막대 숨김(밀어서 넘기기는 그대로) */.rnrow>.rnpc{flex:0 0 150px;scroll-snap-align:start}
+.rnrow{display:flex;gap:10px;overflow-x:auto;padding:8px 0 6px;scroll-snap-type:x mandatory;scrollbar-width:none}.rnrow::-webkit-scrollbar{display:none} /* 12/28 상품 줄 아래 회색 스크롤 막대 숨김(밀어서 넘기기는 그대로) */.rnrow>.rnpc{flex:0 0 150px;width:150px;min-width:0;scroll-snap-align:start} /* 12/28 긴 기획전 이름 칩 때문에 카드 폭 · 사진 크기가 제각각이던 것 고정 */
 .rnpc{display:flex;flex-direction:column;gap:4px;text-decoration:none;color:var(--body);font-size:13px;position:relative}
 .rnpi{width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:8px;background:var(--surface);border:1px solid var(--line)}
 .rnpc .rnnoimg.rnpi{aspect-ratio:1/1;height:auto}
@@ -619,7 +619,7 @@ tr.adtop td{border-top:2px solid var(--line)}
 .rnfoot{border-top:1px solid var(--line);margin-top:30px;padding-top:16px;font-size:13px;color:var(--sub)}.rnfoot nav{display:flex;flex-wrap:wrap;gap:6px 12px;margin:6px 0}.rnfoot a{color:var(--sub)}
 .rnshead{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:6px 0 12px}.rnshead h1{font-size:22px}
 .rnplist{display:flex;flex-direction:column;gap:10px;margin-bottom:14px}.rnplist.two{display:grid;grid-template-columns:1fr}
-@media(min-width:760px){.rnplist.two{grid-template-columns:1fr 1fr}.rnrow>.rnpc{flex-basis:170px}}
+@media(min-width:760px){.rnplist.two{grid-template-columns:1fr 1fr}.rnrow>.rnpc{flex-basis:170px;width:170px}}
 .rnpb{position:relative;display:block;aspect-ratio:4/1;border-radius:10px;overflow:hidden;background:#333;text-decoration:none}.rnpb .rnov{padding:10px 14px}.rnpb .rnov b{font-size:clamp(14px,2.4vw,20px)}
 .rnpb.rec{margin-bottom:10px;outline:3px solid var(--rn)}
 .rntag{position:absolute;top:8px;left:8px;background:rgba(0,0,0,.55);color:#fff;font-style:normal;font-size:11px;padding:2px 8px;border-radius:999px}.rntag.rec{background:var(--rn)}
