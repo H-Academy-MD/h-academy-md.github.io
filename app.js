@@ -386,7 +386,7 @@ function rnCarousel(root) {
 }
 function rnBandHtml(items, at) {
   if (!items.length) return rnWaitBox('띠배너', '개인 기획전 신청 → 투표로 정해요', 'thin');
-  return `<div class="rnband" data-band="${at}">${items.map((x, k) => `<a class="rnbi${k ? '' : ' on'}" href="#/promo/${esc(x.promo.id)}/band">${rnImg(x.promo.img.top, x.promo.name, '')}<span><b>${esc(x.promo.name)}</b>${x.promo.sub ? ' · ' + esc(x.promo.sub) : ''}</span></a>`).join('')}${items.length > 1 ? `<i class="rnbdots">${items.map((x, k) => `<em class="${k ? '' : 'on'}"></em>`).join('')}</i>` : ''}</div>`;
+  return `<div class="rnband" data-band="${at}">${items.map((x, k) => `<a class="rnbi${k ? '' : ' on'}" href="#/promo/${esc(x.promo.id)}/band">${rnImg(x.promo.img.top, x.promo.name, '')}<span><b>${esc(x.promo.name)}</b>${x.promo.sub ? `<small>${esc(x.promo.sub)}</small>` : ''}</span></a>`).join('')}${items.length > 1 ? `<i class="rnbdots">${items.map((x, k) => `<em class="${k ? '' : 'on'}"></em>`).join('')}</i>` : ''}</div>`;
 }
 function rnBandRoll() { $$('.rnband').forEach(b => { const L = $$('.rnbi', b), D = $$('.rnbdots em', b); if (L.length < 2) return; let i = 0; const t = setInterval(() => { if (!document.body.contains(b)) { clearInterval(t); return; } L[i].classList.remove('on'); if (D[i]) D[i].classList.remove('on'); i = (i + 1) % L.length; L[i].classList.add('on'); if (D[i]) D[i].classList.add('on'); }, 3500); }); }
 function rnHomeHtml(d) {
