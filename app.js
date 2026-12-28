@@ -420,7 +420,7 @@ async function rnDemoItems() { // 12/28 예시 — 유입 많은 개인 기획�
   return { popup: me.slice(0, 3).map(x => ({ promo: x, q: '', demo: 1 })), push: push };
 }
 async function rnPopup(d) {
-  let L = (((d.slots || {}).popup || {}).items || []).slice(0, 3); if (!L.length && ss.get('rndemo')) L = (await rnDemoItems()).popup; if (!L.length || $('#rnPop')) return;
+  let L = (((d.slots || {}).popup || {}).items || []).slice(0, 4); if (!L.length && ss.get('rndemo')) L = (await rnDemoItems()).popup; if (!L.length || $('#rnPop')) return;
   const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); let skip = ''; try { skip = localStorage.getItem('rnpop_day') || ''; } catch (e) {}
   if (skip === today) return; // 12/28 홈에 들어올 때마다 뜸 — '오늘 하루 보지 않기'만 그날 막음
   let i = 0; const el = document.createElement('div'); el.id = 'rnPop'; el.className = 'rnpop';
@@ -668,7 +668,7 @@ async function rnApplyView(pid) {
       + row('band', '➖', '띠배너', '구좌 사이 얇은 배너 4곳 × 3개 롤링 — 투표 상위 12개 · 내 기획전 상단 사진으로 자동', '')
       + row('rec', '🔍', '추천 검색어', '검색창 안에서 돌아가며 보이는 검색어 4개 — 누르면 검색 결과 맨 위에 내 기획전', `<div class="f"><label>검색어 <small class="meta">(2~12자)</small></label><input data-q="rec" maxlength="12" value="${esc(A.rec ? A.rec.q : '')}" placeholder="예: 자취 겨울템"></div>`)
       + row(tA || 'theme1', '🛍️', '하단 테마', '기획전에 담은 상품 1개를 주제 하나에 — 주제별 투표 상위 10개 · 누르면 이 기획전(그 상품이 1번)', `<div class="rnchips">${['theme1', 'theme2', 'theme3'].map(k => `<label class="rnth"><input type="radio" name="rnT" value="${k}" ${(tA || 'theme1') === k ? 'checked' : ''}> ${esc((th[k] || [''])[0])}</label>`).join('')}</div><div class="f"><label>걸 상품 <small class="meta">이 기획전에 담은 상품</small></label><select id="rnTk">${mine.map(o => `<option value="${esc(o.k)}" ${tA && A[tA].k === o.k ? 'selected' : ''}>${esc(o.title)}</option>`).join('') || '<option value="">먼저 기획전에 상품을 담아 주세요</option>'}</select></div>`)
-      + row('popup', '🪟', '홈 팝업', '홈에 들어오면 가운데 뜨는 팝업 3장 — 투표 상위 3개 · 이미지 = 내 기획전 상단 사진(2:1) · \'오늘 하루 보지 않기\'가 있어요', '')
+      + row('popup', '🪟', '홈 팝업', '홈에 들어오면 가운데 뜨는 팝업 4장 — 투표 상위 4개 · 이미지 = 내 기획전 상단 사진(2:1) · \'오늘 하루 보지 않기\'가 있어요', '')
       + row('push', '🔔', '푸시 알림', '고른 탭(매장)에 손님이 들어오면 화면 위에서 내려오는 알림 — 탭마다 투표 순위가 가장 높은 1개 · 누르면 내 기획전', (() => { const P0 = A.push ? String(A.push.q || '').split('\n') : ['', '']; const t0 = A.push ? +A.push.k : 0; return `<div class="f"><label>띄울 탭(매장)</label><select id="rnPt">${[1, 2, 3, 4, 5, 6, 7, 8].map(n => `<option value="${n}" ${t0 === n ? 'selected' : ''}>${esc(RNS[n] || '')}</option>`).join('')}</select></div><div class="f"><label>제목 <small class="meta">(2~20자)</small></label><input id="rnPh" maxlength="20" value="${esc(P0[0] || '')}" placeholder="예: 🔥 오늘만 저당 소스 30% 할인"></div><div class="f"><label>내용 <small class="meta">(2~40자)</small></label><input id="rnPb" maxlength="40" value="${esc(P0[1] || '')}" placeholder="예: 다이어트 중에도 맛있게! 지금 기획전에서 확인하세요"></div><div class="rnpushp" id="rnPprev"></div>`; })())
       + `<p class="cap" style="text-align:center"><a href="#/rn">← 운영MD 화면</a></p>`;
     { const pv = () => { const B = $('#rnPprev'); if (B) B.innerHTML = rnPushCard({ q: ($('#rnPh').value || '제목') + '\n' + ($('#rnPb').value || '내용'), promo: { id: '' } }, true); }; ['#rnPh', '#rnPb'].forEach(q => { const el = $(q); if (el) el.oninput = pv; }); pv(); } // 12/28 푸시 미리 보기
