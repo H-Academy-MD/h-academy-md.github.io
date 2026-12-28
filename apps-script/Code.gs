@@ -2267,7 +2267,7 @@ function rnExport_(p) {
   const ok = d => /^\d{4}-\d\d-\d\d$/.test(String(d || ''));
   const from = ok(p.from) ? String(p.from) : '2026-12-28', to = ok(p.to) ? String(p.to) : '9999-12-31';
   const inR = v => { const d = day_(v); return d >= from && d <= to; };
-  const SRC = { main: '메인 배너', quick: '퀵메뉴', band: '띠배너', t1: '하단 테마1', t2: '하단 테마2', t3: '하단 테마3', rec: '추천 검색어', search: '검색', shop: '매장', tab: '기획전 탭', best: '베스트', new: 'NEW 탭', rel: '함께 볼 기획전', rank: '기획전 순위', popup: '홈 팝업', push: '푸시 알림', direct: '직접(링크)' };
+  const SRC = { main: '메인 배너', quick: '퀵메뉴', band: '띠배너', t1: '하단 테마1', t2: '하단 테마2', t3: '하단 테마3', rec: '추천 검색어', search: '검색', shop: '매장', tab: '기획전 탭', best: '베스트', new: 'NEW 탭', rel: '함께 볼 기획전', rank: '기획전 순위', popup: '홈 팝업', push: '푸시 알림', share: '공유 링크', direct: '직접(링크)' };
   const DEV = {}; let dn = 0; const vid = w => { if (!DEV[w]) DEV[w] = '방문자' + ('000' + (++dn)).slice(-3); return DEV[w]; };
   const promos = rnPromoRows_(); const byId = {}; promos.forEach(x => { byId[x.id] = x; });
   const owner = x => x.kind === 'team' ? '운영' + x.team + '팀' : String(x.own).split('|')[1] || '';

@@ -529,11 +529,15 @@ async function rnPromoPage(id, src) {
   loading();
   try {
     const [d, r] = await Promise.all([rnData().catch(() => null), api('rnPromo', { id, token: viewTok() })]); const p = r.promo;
-    view.innerHTML = rnBar('', d) + `<div class="rnptop">${rnImg(p.img.top, p.name, '')}${rnTitle(p.name, p.sub)}</div><div class="rnshead"><span class="meta">${p.kind === 'team' ? '팀 기획전' : '개인 기획전'} · ${esc(RNS[p.team] || '')} · ${esc(p.owner || '')}${rnInside() ? ' · 유입 ' + r.visitors : ''}</span></div>`
+    view.innerHTML = rnBar('', d) + `<div class="rnptop">${rnImg(p.img.top, p.name, '')}${rnTitle(p.name, p.sub)}</div><div class="rnshead"><span class="meta">${p.kind === 'team' ? '팀 기획전' : '개인 기획전'} · ${esc(RNS[p.team] || '')} · ${esc(p.owner || '')}${rnInside() ? ' · 유입 ' + r.visitors : ''}</span><button class="rnshare" id="rnShare" aria-label="공유하기" title="공유하기"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg><span>공유</span></button></div>`
       + (p.ready ? '' : `<div class="hint">아직 준비 중 — 완성하면 손님에게 보여요</div>`)
       + `<div class="rngrid" id="rnPG">${r.items.map((o, i) => rnPcard(o, o.url, i === 0 ? '<div class="rnchip">⭐ 대표 상품</div>' : '')).join('')}</div>`
       + (r.rel && (r.rel.items || []).length ? `<section class="rnsec rnrel"><h2>함께 보면 좋은 기획전</h2>${r.rel.msg ? `<p class="rnsub">${esc(r.rel.msg)}</p>` : ''}<div class="rnplist two">${r.rel.items.map(x => `<a class="rnpb" href="#/promo/${esc(x.id)}/rel">${rnImg(x.img.cat, x.name, '')}${rnTitle(x.name, x.sub)}<em class="rntag">${x.kind === 'team' ? '팀' : '개인'}</em></a>`).join('')}</div></section>` : '') + rnFoot();
     if (d) rnBindBar(d);
+    // 12/29 기획전 공유하기 — 휴대폰은 공유 창(카톡 등), PC는 링크 복사 · 공유 링크로 들어온 손님은 유입 구좌 '공유 링크'
+    { const sb = $('#rnShare'); if (sb) sb.onclick = async () => { const url = location.origin + '/?s=' + Date.now().toString(36) + '#/promo/' + encodeURIComponent(p.id) + '/share'; const data = { title: p.name + ' | H-마켓', text: (p.sub || p.name) + ' — H-마켓 기획전', url };
+      try { if (navigator.share) { await navigator.share(data); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+      try { await navigator.clipboard.writeText(url); toast('링크를 복사했어요 — 카톡 · 메시지에 붙여 넣으세요'); } catch (e) { prompt('아래 링크를 복사하세요', url); } }; }
     // 12/25 기획전 순위 — 이 기획전에서 상품을 누른 사람(상품 클릭률)
     $$('#rnPG > a').forEach((a, i) => a.addEventListener('click', () => { const o = r.items[i]; if (!o || !p.ready) return; const kk = 'rpc_' + id + '|' + o.k; if (ss.get(kk)) return; ss.set(kk, 1); api('rnPc', { ...feedArgs(), id, k: o.k, ch: CH, dk: devKind() }).catch(() => {}); }));
     const k = 'rpv_' + id; if (!ss.get(k) && p.ready) { ss.set(k, 1); api('rnPv', { ...feedArgs(), id, src: String(src || 'direct'), ch: CH, dk: devKind() }).catch(() => {}); }

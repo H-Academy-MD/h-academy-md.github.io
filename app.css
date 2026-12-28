@@ -617,7 +617,7 @@ tr.adtop td{border-top:2px solid var(--line)}
 .rnchip{display:inline-block;font-size:11px;color:var(--rn);background:var(--rn-soft);border-radius:4px;padding:2px 6px;width:max-content;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rngrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:16px 12px;margin:10px 0}
 .rnfoot{border-top:1px solid var(--line);margin-top:30px;padding-top:16px;font-size:13px;color:var(--sub)}.rnfoot nav{display:flex;flex-wrap:wrap;gap:6px 12px;margin:6px 0}.rnfoot a{color:var(--sub)}
-.rnshead{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:6px 0 12px}.rnshead h1{font-size:22px}
+.rnshead{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:6px 0 12px}.rnshare{margin-left:auto;display:inline-flex;align-items:center;gap:4px;border:1px solid #e2e8f0;background:#fff;color:#334155;border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer;align-self:center}.rnshare:hover{border-color:#5b21b6;color:#5b21b6} /* 12/29 공유 */.rnshead h1{font-size:22px}
 .rnplist{display:flex;flex-direction:column;gap:10px;margin-bottom:14px}.rnplist.two{display:grid;grid-template-columns:1fr}
 @media(min-width:760px){.rnplist.two{grid-template-columns:1fr 1fr}.rnrow>.rnpc{flex-basis:170px;width:170px}}
 .rnpb{position:relative;display:block;aspect-ratio:4/1;border-radius:10px;overflow:hidden;background:#333;text-decoration:none}.rnpb .rnov{padding:10px 14px}.rnpb .rnov b{font-size:clamp(14px,2.4vw,20px)}
