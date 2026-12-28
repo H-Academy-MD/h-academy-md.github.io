@@ -430,11 +430,11 @@ async function rnPopup(d) {
   draw(); el.onclick = e => { if (e.target === el) close(false); }; document.body.appendChild(el);
   if (!L[0].demo) api('rnImp', { ...feedArgs(), at: 'popup', ids: L.map(x => x.promo.id) }).catch(() => {});
 }
-// 12/28 푸시 알림(탭마다 1개) — 그 탭에 들어오면 위에서 내려옴 · 탭마다 세션에 한 번 · 7초 뒤 사라짐
+// 12/28 푸시 알림(탭마다 1개) — 그 탭에 들어올 때마다 위에서 내려옴 · 7초 뒤 사라짐
 function rnPushCard(x, still) { const P = String(x.q || '').split('\n'); return `<${still ? 'div' : `a href="#/promo/${esc(x.promo.id)}${x.demo ? '' : '/push'}"`} class="rnpush${still ? ' still' : ''}"><i>H</i><span><small>H-마켓 · 지금</small><b>${esc(P[0] || '')}</b><em>${esc(P[1] || '')}</em></span></${still ? 'div' : 'a'}>`; }
 async function rnPush(d, n) {
   const old = $('#rnPush'); if (old) old.remove();
-  let x = (((d.slots || {}).push || {}).items || []).find(o => o.tab === n); if (!x && ss.get('rndemo')) x = (await rnDemoItems()).push[n]; if (!x || ss.get('rnpush' + n)) return; ss.set('rnpush' + n, 1);
+  let x = (((d.slots || {}).push || {}).items || []).find(o => o.tab === n); if (!x && ss.get('rndemo')) x = (await rnDemoItems()).push[n]; RN.pushAt = RN.pushAt || {}; if (!x || Date.now() - (RN.pushAt[n] || 0) < 15000) return; RN.pushAt[n] = Date.now(); // 12/28 탭에 들어올 때마다(같은 탭 15초 안 다시 그리기는 한 번만)
   const el = document.createElement('div'); el.id = 'rnPush'; el.className = 'rnpushw'; el.innerHTML = rnPushCard(x) + '<button aria-label="닫기">×</button>';
   $('button', el).onclick = () => el.remove(); $('a', el).onclick = () => el.remove(); document.body.appendChild(el); window.addEventListener('hashchange', () => el.remove(), { once: true }); // 다른 화면으로 가면 바로 사라짐 requestAnimationFrame(() => el.classList.add('on'));
   setTimeout(() => { el.classList.remove('on'); setTimeout(() => el.remove(), 400); }, 7000);
