@@ -410,14 +410,15 @@ function rnHomeHtml(d) {
   const theme = k => { const T = (d.themes || {})[k] || ['', '']; const L = (S[k] || {}).items || []; return `<section class="rnsec"><h2>${esc(T[0])}</h2><p class="rnsub">${esc(T[1])}</p>${L.length ? `<div class="rnrow">${L.filter(x => x.prod).map(x => rnPcard(x.prod, '#/promo/' + x.promo.id + '/' + k.replace('theme', 't'), `<div class="rnchip">${esc(x.promo.name)} 기획전 →</div>`)).join('')}</div>` : rnWaitBox((S[k] || {}).label || '하단 테마', '내 상품 신청 → 투표로 상위 10개 · 순서')}</section>`; };
   return `<div class="rnhome">${mainH}${quickH}${rnBandHtml(band.slice(0, 3), 'a')}${autoH}${rnBandHtml(band.slice(3, 6), 'b')}${theme('theme1')}${rnBandHtml(band.slice(6, 9), 'c')}${theme('theme2')}${rnBandHtml(band.slice(9, 12), 'd')}${theme('theme3')}</div>`;
 }
-const rnFlag = { get: () => { try { return localStorage.getItem('rnon') === '1'; } catch (e) { return false; } }, set: v => { try { localStorage.setItem('rnon', v ? '1' : '0'); } catch (e) {} } };
+const rnFlag = { get: () => { try { return localStorage.getItem('rnon2') !== '0'; } catch (e) { return true; } }, // 12/28 리뉴얼을 켰으므로 처음 오는 브라우저(카톡 등)도 리뉴얼 홈부터 — 예전 홈이 잠깐 뜨지 않게(꺼져 있으면 서버 답을 보고 '0'으로 바꿈)
+  set: v => { try { localStorage.setItem('rnon2', v ? '1' : '0'); } catch (e) {} } }; // 키를 새로 — 켜기 전에 저장된 '0'(예전 홈)은 무시
 const rnLive = () => rnFlag.get() || Date.now() >= Date.parse('2026-12-24T00:00:00+09:00'); // 교육생 화면의 리뉴얼 메뉴 · 점검 메모는 12/24부터(또는 리뉴얼 홈을 켠 뒤)
 async function rnHomeView(force) {
   const stu = !force && !rnFlag.get() && rnLive() && !!(auth.p || auth.t); // 12/24 교육생 입장 중이면 리뉴얼 홈을 미리 보기로(손님은 강사가 켤 때까지 지금 홈)
   if (stu) force = 'stu';
   if (!force && !rnFlag.get()) { vHomeOld(); rnData(true).then(d => { if (d && d.on) { rnFlag.set(true); if ((location.hash || '#/') === '#/' || location.hash === '') rnHomeView(false); } }).catch(() => {}); return; } // 켜기 전에는 지금 홈을 바로 보여 주고 뒤에서만 확인
   loading();
-  let d; try { d = await rnWait(force ? 45000 : 6000, rnData('swr')); } catch (e) { if (force) { view.innerHTML = errBox(e); return; } return vHomeOld(); }
+  let d; try { d = await rnWait(force ? 45000 : 30000, rnData('swr')); } catch (e) { view.innerHTML = errBox(e); return; } // 12/28 느릴 때 예전 홈 대신 기다림 · 실패하면 다시 시도 안내
   if (!force) rnFlag.set(!!d.on);
   if (!d.on && !force) return vHomeOld();
   view.innerHTML = rnBar('home', d) + rnHomeHtml(d) + rnFoot(); // 12/25 미리 보기 안내 칸 없앰
