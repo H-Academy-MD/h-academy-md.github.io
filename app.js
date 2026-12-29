@@ -456,6 +456,8 @@ function rnPushCard(x, still) { const P = String(x.q || '').split('\n'); return 
 async function rnPush(d, n) {
   const old = $('#rnPush'); if (old) old.remove();
   let x = (((d.slots || {}).push || {}).items || []).find(o => o.tab === n); if (!x && ss.get('rndemo')) x = (await rnDemoItems()).push[n]; RN.pushAt = RN.pushAt || {}; if (!x || Date.now() - (RN.pushAt[n] || 0) < 15000) return; RN.pushAt[n] = Date.now(); // 12/28 탭에 들어올 때마다(같은 탭 15초 안 다시 그리기는 한 번만)
+  // 12/29 탭 화면이 열리고 1.5초 뒤에 내려옴 — 그사이 다른 화면으로 가면 띄우지 않음
+  const at = location.hash; await new Promise(r => setTimeout(r, 1500)); if (location.hash !== at || $('#rnPush')) return;
   const el = document.createElement('div'); el.id = 'rnPush'; el.className = 'rnpushw'; el.innerHTML = rnPushCard(x) + '<button aria-label="닫기">×</button>';
   $('button', el).onclick = () => el.remove(); $('a', el).onclick = () => el.remove(); document.body.appendChild(el); window.addEventListener('hashchange', () => el.remove(), { once: true }); requestAnimationFrame(() => el.classList.add('on')); // 다른 화면으로 가면 바로 사라짐
   setTimeout(() => { el.classList.remove('on'); setTimeout(() => el.remove(), 400); }, 7000);
