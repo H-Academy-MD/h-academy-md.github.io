@@ -1716,8 +1716,8 @@ function xlEnd_(m) { const d = m.day.replace('/', ''), v = cfg_('XL_END_' + d).t
 function xlNow_() { return Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm'); }
 function xlOpen_(m) { return (cfg_('XL_EARLY') === 'Y' || today_() >= '2026-' + m.day.replace('/', '-')) && xlNow_() < xlEnd_(m); } // 12/28 그 수업일(KST)부터 점심 마감 전까지 답 입력 — XL_EARLY=Y면 시작일만 앞당김
 function xlClosed_(m) { return xlNow_() >= xlEnd_(m); }
-function rnXlInfo_(p) {
-  const w = rnWho_(p.token); const P = xlScore_(xlRows_()); const mine = P[w.key] || {};
+function rnXlInfo_(p) { // 12/29 강사는 교육생 화면을 미리 보기(답 제출은 안 됨)
+  const w = tok_(p.token) === 'a' ? { key: '강사', name: '강사(미리 보기)' } : rnWho_(p.token); const P = xlScore_(xlRows_()); const mine = P[w.key] || {};
   const board = Object.keys(P).map(k => Object.assign({ name: k.split('|')[1] || k }, xlTotal_(P[k]))).filter(x => x.pt > 0).sort((a, b) => b.pt - a.pt || b.n - a.n).slice(0, 10);
   return { ok: true, at: cfg_('XL_AT') || '', missions: XL_M.map(m => ({ id: m.id, day: m.day, lv: m.lv, sh: m.sh, q: m.q, hint: m.hint, unit: m.unit, pt: XL_PT[m.lv], open: xlOpen_(m), closed: xlClosed_(m), end: xlEnd_(m).slice(11) })), mine: mine, total: xlTotal_(mine), board: board, me: w.name };
 }
@@ -1753,8 +1753,8 @@ const XL_TUTOR_SYS = [
   '답 형식: 3~6줄, 쉬운 말, 존댓말. 첫 줄 = 무엇이 문제인지 한 줄. 다음 = 해 볼 것(번호 1 · 2 · 3). 마지막 줄 = 확인하는 방법 한 줄. 마크다운 표 · 제목은 쓰지 않는다.',
 ].join('\n');
 function xlCol_(i) { let s = ''; i++; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; }
-function rnXlTutor_(p) {
-  const w = rnWho_(p.token); const m = XL_M.find(x => x.id === String(p.id || '')); if (!m) throw new Error('없는 미션입니다');
+function rnXlTutor_(p) { // 강사도 미리 물어볼 수 있음
+  const w = tok_(p.token) === 'a' ? { key: '강사', name: '강사' } : rnWho_(p.token); const m = XL_M.find(x => x.id === String(p.id || '')); if (!m) throw new Error('없는 미션입니다');
   const txt = String(p.txt || '').replace(/\r/g, '').trim().slice(0, 800); if (txt.replace(/\s/g, '').length < 4) throw new Error('쓴 식이나 해 본 방법을 조금 적어 주세요(예: =COUNTIF(F:F,"실패*") → 0이 나와요)');
   const key = cfg_('GEMINI_KEY').trim(); if (!key) return { ok: true, nokey: true };
   const cache = CacheService.getScriptCache(); const rk = 'xlt:' + w.key; if (cache.get(rk)) throw new Error('잠깐만요 — 4초 뒤에 다시 물어봐 주세요'); cache.put(rk, '1', 4);
