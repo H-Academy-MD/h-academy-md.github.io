@@ -316,6 +316,19 @@ const rnEv = o => { const e = o && o.ev; if (!e || !e.n) return null; const d = 
 const rnOffTxt = o => { if (!(o.list > o.price)) return ''; const r = Math.round((1 - o.price / o.list) * 100); return r >= 1 ? r + '%' : (o.list - o.price).toLocaleString('ko-KR') + '원↓'; };
 const rnMd = x => x ? +x.slice(5, 7) + '/' + +x.slice(8, 10) : '';
 const rnPcard = (o, href, extra) => { const ev = rnEv(o), off = rnOffTxt(o); const b = o.bid ? { id: o.bid, n: o.bn } : null; if (b && (!href || href === o.url)) href = '#/b/' + b.id; return `<a class="rnpc" href="${esc(href || o.url)}">${off ? `<span class="rnemb">${esc(off)}</span>` : ''}${rnImg(o.thumb, o.title, 'rnpi')}<div class="rnpt">${esc(o.title)}</div><div class="rnpp num">${rnPrice(o)}</div>${ev ? `<div class="rnsc">${esc(ev.n)}${ev.t ? ' ~' + rnMd(ev.t) : ''}</div>` : ''}${b ? `<div class="rnbx">묶음 · 외 ${b.n - 1}개</div>` : ''}${extra || ''}</a>`; };
+// 12/30 묶음 전시 — 매장 탭 맨 위 '우리 매장 묶음' · 홈 중단 '묶음 모아 보기'(묶음 이름 · 대표 사진 · 최저가~ · 상품 N개 → 묶음 페이지)
+function rnBundCard(b, byK) {
+  const r = byK[b.rep] || byK[b.items[0]]; if (!r) return '';
+  const ps = b.items.map(k => byK[k]).filter(Boolean).map(o => +o.price || 0).filter(v => v > 0); const lo = ps.length ? Math.min.apply(null, ps) : 0;
+  return `<a class="rnpc" href="#/b/${esc(b.id)}">${rnImg(r.thumb, b.name, 'rnpi')}<div class="rnpt">${esc(b.name)}</div><div class="rnpp num">${lo ? lo.toLocaleString() + '원~' : ''}</div><div class="rnbx">묶음 · 상품 ${b.items.length}개</div></a>`;
+}
+function rnBundRowHtml(B, title, sub) {
+  const byK = {}; (RN.prods || []).forEach(o => { byK[o.k] = o; }); const cards = B.map(b => rnBundCard(b, byK)).filter(Boolean);
+  return cards.length ? `<section class="rnsec"><h2>${title}</h2>${sub ? `<p class="rnsub">${sub}</p>` : ''}<div class="rnrow">${cards.join('')}</div></section>` : '';
+}
+function rnBundHomeFill() {
+  rnProdsGet().then(() => { const el = $('#rnBundRow'); if (!el) return; const B = (RN.bund || []).slice().sort((a, b) => (a.team || 9) - (b.team || 9)); el.innerHTML = rnBundRowHtml(B, '🧺 묶음 모아 보기', '매장마다 비슷한 상품을 하나로 묶었어요 — 누르면 골라 보기'); }).catch(() => {});
+}
 // 숏컷필터 줄 — 지금 진행 중인 행사명 + 할인 상품 · 누르면 그것만
 function rnShortcuts(L, cur, attr) { const M = {}; L.forEach(o => { const e = rnEv(o); if (e) M[e.n] = (M[e.n] || 0) + 1; }); const dn = L.filter(o => o.list > o.price).length; const ks = Object.keys(M); if (!ks.length && !dn) return ''; return `<div class="rnchips rnscs">${ks.map(n => `<button class="${cur === 'e:' + n ? 'on' : ''}" ${attr}="e:${esc(n)}">${esc(n)} <small>${M[n]}</small></button>`).join('')}${dn ? `<button class="${cur === 'd' ? 'on' : ''}" ${attr}="d">할인 상품 <small>${dn}</small></button>` : ''}${cur ? `<button ${attr}="">✕ 풀기</button>` : ''}</div>`; }
 const rnScF = cur => !cur ? () => true : cur === 'd' ? o => o.list > o.price : o => { const e = rnEv(o); return !!e && 'e:' + e.n === cur; };
@@ -408,7 +421,7 @@ function rnHomeHtml(d) {
   const A = d.auto || {}; const row = (t, L, f) => `<section class="rnsec"><h2>${t}</h2>${L.length ? `<div class="rnrow">${L.map(o => rnPcard(o, o.url, `<div class="rnps">${f(o)}</div>`)).join('')}</div>` : '<p class="meta">아직 기록이 없어요</p>'}</section>`;
   const autoH = A.on ? row('💳 지금 가장 많이 산 상품', A.buy || [], o => '구매 ' + o.buy) + row('🛒 지금 가장 많이 담은 상품', A.cart || [], o => '장바구니 ' + o.cart) + row('♥ 지금 가장 많이 찜한 상품', A.like || [], o => '찜 ' + o.like) : rnWaitBox('중단 자동 구좌 3단', '구매 · 장바구니 · 찜 실적으로 자동 정렬 — 편성 회의 때 공개');
   const theme = k => { const T = (d.themes || {})[k] || ['', '']; const L = (S[k] || {}).items || []; return `<section class="rnsec"><h2>${esc(T[0])}</h2><p class="rnsub">${esc(T[1])}</p>${L.length ? `<div class="rnrow">${L.filter(x => x.prod).map(x => rnPcard(x.prod, '#/promo/' + x.promo.id + '/' + k.replace('theme', 't'), `<div class="rnchip">${esc(x.promo.name)} 기획전 →</div>`)).join('')}</div>` : rnWaitBox((S[k] || {}).label || '하단 테마', '내 상품 신청 → 투표로 상위 10개 · 순서')}</section>`; };
-  return `<div class="rnhome">${mainH}${quickH}${rnBandHtml(band.slice(0, 3), 'a')}${autoH}${rnBandHtml(band.slice(3, 6), 'b')}${theme('theme1')}${rnBandHtml(band.slice(6, 9), 'c')}${theme('theme2')}${rnBandHtml(band.slice(9, 12), 'd')}${theme('theme3')}</div>`;
+  return `<div class="rnhome">${mainH}${quickH}${rnBandHtml(band.slice(0, 3), 'a')}${autoH}<div id="rnBundRow"></div>${rnBandHtml(band.slice(3, 6), 'b')}${theme('theme1')}${rnBandHtml(band.slice(6, 9), 'c')}${theme('theme2')}${rnBandHtml(band.slice(9, 12), 'd')}${theme('theme3')}</div>`;
 }
 const rnFlag = { get: () => { try { return localStorage.getItem('rnon2') !== '0'; } catch (e) { return true; } }, // 12/28 리뉴얼을 켰으므로 처음 오는 브라우저(카톡 등)도 리뉴얼 홈부터 — 예전 홈이 잠깐 뜨지 않게(꺼져 있으면 서버 답을 보고 '0'으로 바꿈)
   set: v => { try { localStorage.setItem('rnon2', v ? '1' : '0'); } catch (e) {} } }; // 키를 새로 — 켜기 전에 저장된 '0'(예전 홈)은 무시
@@ -422,7 +435,7 @@ async function rnHomeView(force) {
   if (!force) rnFlag.set(!!d.on);
   if (!d.on && !force) return vHomeOld();
   view.innerHTML = rnBar('home', d) + rnHomeHtml(d) + rnFoot(); // 12/25 미리 보기 안내 칸 없앰
-  rnBindBar(d); rnCarousel(view); rnBandRoll(); rnPopup(d);
+  rnBindBar(d); rnCarousel(view); rnBandRoll(); rnPopup(d); rnBundHomeFill();
   if (d.on && !ss.get('rnhome')) { ss.set('rnhome', 1); api('rnImp', { ...feedArgs(), at: 'home', ids: ['home'] }).catch(() => {}); }
 }
 function vHome() { return rnHomeView(false); }
@@ -486,6 +499,7 @@ async function rnShop(n) {
     const sorted = ord.length ? ord.map(id => mine.find(p => p.id === id)).filter(Boolean).concat(mine.filter(p => ord.indexOf(p.id) < 0)) : team.concat(me);
     view.innerHTML = rnBar('s' + n, d) + `<div class="rnshead"><h1>${esc(RNS[n])}</h1><span class="meta">운영${n}팀이 운영하는 매장 · 상품 ${L.length}개</span></div>`
       + (sorted.length ? `<div class="rnmain r4"><div class="rncar">${sorted.map(p => `<a href="#/promo/${esc(p.id)}/shop">${rnImg(p.img.cat, p.name, '')}${rnTitle(p.name, p.sub)}${p.kind === 'team' ? '<em class="rntag">팀 기획전</em>' : ''}</a>`).join('')}</div>${sorted.length > 1 ? `<button class="rncv l" data-cv="-1" aria-label="이전">‹</button><button class="rncv r" data-cv="1" aria-label="다음">›</button>` : ''}<span class="rncnt">1 / ${sorted.length}</span></div>` : rnWaitBox('매장 기획전', '12/24 팀 기획전 · 개인 기획전을 만들면 여기에 걸려요'))
+      + (rnBundRowHtml((RN.bund || []).filter(b => b.team === n), '🧺 우리 매장 묶음', '') || '<p class="cap">🧺 묶음을 만들면 여기 맨 위에 나와요</p>')
       + rnShortcuts(L0, scur, 'data-sc') + `<div class="sorttab rnsort">${RN_SORT.map(x => `<button class="${x[0] === mode ? 'on' : ''}" data-rs="${x[0]}">${x[1]}</button>`).join('')}</div>`
       + `<div class="rngrid">${L.map(o => rnPcard(o, o.url, `<div class="rnps">♥ ${o.like} · 담기 ${o.cart}${o.buy ? ' · 구매 ' + o.buy : ''}</div>`)).join('') || '<p class="meta">상품이 없어요</p>'}</div><p class="cap">※ 추천순 = 첫 진열 순서(12/17~23 방문 · 장바구니 · 찜) · 반복 접속은 공개 기준으로 자동 제외</p>` + rnFoot();
     rnBindBar(d); rnCarousel(view); rnPush(d, n); $$('[data-rs]').forEach(b => b.onclick = () => { ss.set('rnsort', b.dataset.rs); rnShop(n); }); $$('[data-sc]').forEach(b => b.onclick = () => { ss.set('rnsc' + n, b.dataset.sc); rnShop(n); });
@@ -1089,7 +1103,7 @@ async function vStage() {
       const strip = open.length ? open.map(s => `🗳️ 지금 투표 — <b>${esc(a.slots[s].label)}</b> · ${(a.slots[s].tally || {}).voters || 0}명 참여`).join(' · ') : '편성 회의 — 구좌가 하나씩 채워져요';
       const sig = {}; RN_DAY.forEach(s => { sig[s] = JSON.stringify(((d.slots || {})[s] || {}).items || []); }); sig.auto = String((d.auto || {}).on);
       view.innerHTML = `<div class="rnstage"><div class="rnstrip">${strip}<span><button class="btn btn-line" id="rnLad">🪜 사다리타기</button> <a href="#/admin/rn">관리</a></span></div>${rnBar('home', d)}${rnHomeHtml(d)}</div>`;
-      rnCarousel(view); rnBandRoll();
+      rnCarousel(view); rnBandRoll(); rnBundHomeFill();
       if (!first) { const map = { main: '.rnmain', quick: '.rnquick', auto: '.rnsec' }; Object.keys(sig).forEach(s => { if (rnStageSig[s] !== undefined && rnStageSig[s] !== sig[s]) { const el = $(map[s] || '.rnhome'); if (el) el.classList.add('rnflash'); toast('✨ 편성 완료 — ' + (RN_SL[s] || '중단 자동 구좌')); } }); }
       rnStageSig = sig;
       $('#rnLad').onclick = () => rnLadderShow();
