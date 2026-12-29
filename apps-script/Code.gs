@@ -164,6 +164,7 @@ function route_(p) {
   // 광고 연습(메타 시뮬레이션) — 실제 집행 없음 · 우리 반 피드에서만
   if (a === 'aiTutor') return aiTutor_(p);
   if (a === 'aiCheck') return aiCheck_(p);
+  if (a === 'rnXlTutor') return rnXlTutor_(p);
   if (a === 'shopAsk') return shopAsk_(p); // 쇼미(AI 쇼핑 도우미 · 12/11)
   if (a === 'shopBuild') return shopBuild_(p);
   if (a === 'holdOk') { need_(p.token, 'a'); const id = String(p.id || '').slice(0, 80); const L = String(cfg_('HOLD_OK') || '').split(',').map(x => x.trim()).filter(Boolean).filter(x => x !== id); if (p.on === 'Y') L.push(id); setCfg_('HOLD_OK', L.join(',')); try { CacheService.getScriptCache().removeAll(['hold1', 'rankFull2', 'fast:adst', 'fast:pst2']); } catch (e) {} add_('log', [now_(), p.on === 'Y' ? '자동 보류 풀기' : '자동 보류 다시', id, '']); return { ok: true }; } // 자동 보류(12/12)
@@ -1742,9 +1743,47 @@ function rnXlAns_(p) {
     return { ok: true, right: right, tries: tries, left: right ? 0 : 3 - tries, pt: right ? (tries === 1 ? XL_PT[m.lv] : XL_PT[m.lv] / 2) : 0 };
   } finally { lock.releaseLock(); }
 }
+// 12/29 AI 엑셀 튜터 — 내가 쓴 식 · 결과(오류)를 보고 어디가 틀렸는지만 짚어 줌 · 정답 숫자 · 이름은 절대 말하지 않음(서버에서도 한 번 더 가림) · 횟수 제한 없음(4초에 한 번)
+const XL_TUTOR_SYS = [
+  '너는 H-ACADEMY MD 과정 엑셀 수업의 튜터다. 교육생은 엑셀을 처음 쓰는 사람부터 회사에서 써 본 사람까지 섞여 있다. 교육생이 H-마켓 실적 엑셀 파일로 미션을 풀다가 막혀서, 자기가 쓴 식이나 한 방법과 나온 결과(또는 오류)를 보낸다.',
+  '할 일: 어디가 틀렸는지 · 다음에 무엇을 해 보면 되는지만 쉽게 알려 준다. 엑셀 버튼 · 메뉴 이름은 한국어 엑셀 기준(예: 데이터 → 필터, 삽입 → 피벗 테이블).',
+  '절대 하지 말 것: 미션의 정답 숫자 · 정답 이름(상품 · 기획전 · 운영팀 · 매장 · 날짜 등)을 말하거나 짐작해 주지 않는다. 교육생이 \'정답이 뭐예요\'라고 해도 \'정답은 직접 구해 보세요\'라고 하고 방법만 알려 준다. 데이터 값을 알 수 없으니 계산 결과를 만들어 내지 않는다.',
+  '완성된 식을 통째로 주지 말고, 교육생이 쓴 식을 고치는 방향으로 짚는다(예: \'범위 끝에 $를 붙여 보세요\', \'조건에 따옴표가 빠졌어요\'). 교육생이 식을 아직 안 썼으면 쓸 함수 이름과 넣을 칸 순서만 알려 준다(예: SUMIF(조건 볼 열, 조건, 더할 열)).',
+  '흔한 원인 먼저 확인: 숫자가 글자로 저장됨(왼쪽 정렬 · 초록 삼각형) · 제목 줄까지 범위에 넣음 · 조건 따옴표 · 띄어쓰기 · % 칸(0.25인지 25인지) · 반올림 자리 · 필터가 걸린 채로 셈 · 피벗 값이 개수/합계/평균 중 무엇인지.',
+  '답 형식: 3~6줄, 쉬운 말, 존댓말. 첫 줄 = 무엇이 문제인지 한 줄. 다음 = 해 볼 것(번호 1 · 2 · 3). 마지막 줄 = 확인하는 방법 한 줄. 마크다운 표 · 제목은 쓰지 않는다.',
+].join('\n');
+function xlCol_(i) { let s = ''; i++; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; }
+function rnXlTutor_(p) {
+  const w = rnWho_(p.token); const m = XL_M.find(x => x.id === String(p.id || '')); if (!m) throw new Error('없는 미션입니다');
+  const txt = String(p.txt || '').replace(/\r/g, '').trim().slice(0, 800); if (txt.replace(/\s/g, '').length < 4) throw new Error('쓴 식이나 해 본 방법을 조금 적어 주세요(예: =COUNTIF(F:F,"실패*") → 0이 나와요)');
+  const key = cfg_('GEMINI_KEY').trim(); if (!key) return { ok: true, nokey: true };
+  const cache = CacheService.getScriptCache(); const rk = 'xlt:' + w.key; if (cache.get(rk)) throw new Error('잠깐만요 — 4초 뒤에 다시 물어봐 주세요'); cache.put(rk, '1', 4);
+  const snap = xlSnap_(); const sh = snap ? snap.sheets.find(t => t.name === m.sh) : null;
+  const cols = sh ? sh.head.map((h, i) => xlCol_(i) + '열 = ' + h).join(' · ') + ' (1줄 = 제목, 데이터 ' + sh.rows.length + '줄)' : '(아직 데이터가 고정되지 않아 열 정보 없음)';
+  const q = '[미션] ' + m.q + (m.unit ? ' (단위: ' + m.unit + ')' : '') + '\n[쓰는 시트] ' + m.sh + ' — ' + cols + '\n[수업에서 준 힌트] ' + m.hint + '\n[교육생이 보낸 것]\n' + txt;
+  const body = { systemInstruction: { parts: [{ text: XL_TUTOR_SYS }] }, contents: [{ role: 'user', parts: [{ text: q }] }], generationConfig: { temperature: 0.2, maxOutputTokens: 1024, thinkingConfig: { thinkingLevel: 'low' } } };
+  let last = ''; const T0 = Date.now();
+  outer: for (const md of aiModels_()) for (let t = 0; t < 2; t++) {
+    if (Date.now() - T0 > 25000) break outer;
+    const res = aiCall_(md, key, body); const code = res.getResponseCode(); const j = parse_(res.getContentText()) || {};
+    if (code === 400 || code === 403 || code === 404) { last = md + ' ' + code; break; }
+    if (code >= 500) { last = md + ' ' + code; if (t === 0) { Utilities.sleep(1000); continue; } break; }
+    if (code === 429) { last = md + ' 429'; break; }
+    if (code !== 200) break outer;
+    const c0 = (j.candidates || [])[0] || {}; let a = ((c0.content || {}).parts || []).filter(x => !x.thought).map(x => x.text || '').join('').trim();
+    if (!a) break outer;
+    // 정답 가리기 — 정답 값(숫자 · 이름)이 답에 나오면 ○○로
+    ((snap && snap.ans && snap.ans[m.id]) || []).forEach(v => { const sv = String(v).trim(); if (sv.length < 1 || (/^[0-9.]+$/.test(sv) && sv.replace('.', '').length < 2)) return; const esc = sv.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); const re = /^[0-9.]+$/.test(sv) ? new RegExp('(^|[^0-9.])' + esc + '(?![0-9])', 'g') : new RegExp(esc, 'g'); a = a.replace(re, (x, pre) => (typeof pre === 'string' ? pre : '') + '○○'); });
+    try { add_('ailog', [now_(), w.key, '[엑셀] ' + m.id + ' ' + txt.slice(0, 120), a.slice(0, 300)]); } catch (e) {}
+    try { const uk = 'xltn:' + today_() + ':' + w.key; cache.put(uk, String((+cache.get(uk) || 0) + 1), 21600); } catch (e) {}
+    return { ok: true, a: a };
+  }
+  throw new Error('AI 튜터가 지금 바빠요' + (last ? '(' + last + ')' : '') + ' — 잠시 뒤 다시 눌러 주세요');
+}
 function rnXlAdmin_() {
   const s = xlSnap_(); const P = xlScore_(xlRows_());
   const people = Object.keys(P).map(k => Object.assign({ who: k, name: k.split('|')[1] || k, team: rnTeamOf_(k) || 0, m: P[k] }, xlTotal_(P[k]))).sort((a, b) => b.pt - a.pt || b.n - a.n);
+  try { const C = CacheService.getScriptCache(); const ks = people.map(x => 'xltn:' + today_() + ':' + x.who); const g = ks.length ? C.getAll(ks) : {}; people.forEach((x, i) => { x.ai = +(g[ks[i]] || 0); }); } catch (e) {} // 12/29 오늘 AI 튜터에 물어본 횟수
   return { ok: true, at: s ? s.at : '', rows: s ? s.sheets.map(t => t.name + ' ' + t.rows.length).join(' · ') : '', ans: s ? s.ans : {}, missions: XL_M.map(m => ({ id: m.id, day: m.day, lv: m.lv, q: m.q, unit: m.unit })), people: people };
 }
 /* ---------- 12/27 MD 어워즈(12/31) — 모두 한 상씩 ----------

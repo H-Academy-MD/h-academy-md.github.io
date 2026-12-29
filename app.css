@@ -752,3 +752,9 @@ table.awt td{vertical-align:top}
 .rnpush{display:flex;gap:10px;align-items:flex-start;width:100%;background:rgba(255,255,255,.97);border-radius:16px;padding:11px 30px 11px 12px;box-shadow:0 8px 24px rgba(15,23,42,.22);color:#0f172a;text-decoration:none;border:1px solid #e2e8f0}
 .rnpush.still{box-shadow:none;padding-right:12px;margin:6px 0}.rnpush i{flex:0 0 36px;height:36px;border-radius:9px;background:#5b21b6;color:#fff;font-style:normal;font-weight:900;display:flex;align-items:center;justify-content:center}
 .rnpush span{display:flex;flex-direction:column;min-width:0}.rnpush small{color:#64748b;font-size:12px}.rnpush b{font-size:15px;margin-top:1px}.rnpush em{font-style:normal;font-size:14px;color:#334155}
+
+/* 12/29 엑셀 셀프 스터디 — AI 튜터 · 함수 사전 */
+.xltu summary,.xldict summary,.xld summary{cursor:pointer}.xltu textarea{width:100%;box-sizing:border-box;margin:6px 0;padding:8px;border:1px solid #cbd5e1;border-radius:8px;font:inherit;font-size:14px}
+.xltub{background:#f5f3ff;border:1px solid #ddd6fe;border-radius:8px;padding:10px 12px;margin-top:8px;font-size:14px;line-height:1.6}
+.xld{border-top:1px solid #e2e8f0;padding:8px 0}.xld summary{font-weight:600}.xld .rntbl th{width:90px;white-space:nowrap;text-align:left;color:#475569;font-weight:600;vertical-align:top}.xld .rntbl{width:100%;table-layout:fixed}.xld .rntbl td{line-height:1.55;white-space:normal;word-break:keep-all;overflow-wrap:anywhere}.xld code{font-size:13px;background:#f1f5f9;padding:1px 5px;border-radius:4px;white-space:normal;word-break:break-all}
+.xlstuck{background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;padding:8px 12px;margin:8px 0}
