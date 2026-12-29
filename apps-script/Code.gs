@@ -1677,6 +1677,10 @@ const XL_M = [
   { id: 'a7', day: '12/30', lv: 3, sh: '기획전 성과', q: '운영팀별로 기획전 유입을 더했을 때 가장 큰 운영팀은? (예: 운영3팀)', hint: '운영팀 이름 8개를 따로 쓰고 SUMIF(운영팀 열, 운영팀, 유입 열)', unit: '', txt: 1, f: S => xlTop_(xlSum_(xlT_(S, '기획전 성과'), '운영팀', '유입(일 단위 순방문)')) },
   { id: 'a8', day: '12/30', lv: 3, sh: '상품', q: '매장별로 장바구니와 찜을 모두 더했을 때 가장 큰 매장은? (예: 식품)', hint: '도움 열 = 장바구니 + 찜 → SUMIF(매장 열, 매장, 도움 열)', unit: '', txt: 1, f: S => { const m = {}; xlT_(S, '상품').forEach(o => { const k = String(o['매장']); m[k] = (m[k] || 0) + (+o['장바구니(누적)'] || 0) + (+o['찜(누적)'] || 0); }); return xlTop_(m); } },
   { id: 'a9', day: '12/30', lv: 3, sh: '기획전 유입 기록', q: "기획전 유입 기록에서 '메인 배너'로 들어온 유입은 전체의 몇 %인가요? (소수 첫째 자리까지)", hint: 'COUNTIF(유입 구좌 열, "메인 배너") ÷ COUNTA(유입 구좌 열) × 100', unit: '%', dec: 1, f: S => { const L = xlT_(S, '기획전 유입 기록'); return [L.length ? xlR1_(L.filter(o => o['유입 구좌'] === '메인 배너').length / L.length * 100) : 0]; } },
+  // 12/29 도전(빠른 교육생용 · ★★★ 3문제를 다 낸 뒤 열림 · 문제당 10점 보너스) — 사용자 12/29 '보너스 10점 · ★★★ 다 낸 뒤 · 12/30 · 31 둘 다'
+  { id: 'c1', day: '12/30', lv: 4, sh: '상품', q: '할인 중이면서(할인율이 0보다 큼) 찜이 1개 이상인 상품은 몇 개인가요?', hint: 'COUNTIFS(할인율 열, ">0", 찜 열, ">=1") — 조건 두 개를 함께 세기', unit: '개', f: S => [xlT_(S, '상품').filter(o => +o['할인율(%)'] > 0 && +o['찜(누적)'] >= 1).length] },
+  { id: 'c2', day: '12/30', lv: 4, sh: '상품', q: '할인 중인 상품(할인율이 0보다 큼) 가운데 판매가가 3만 원 이상인 상품의 장바구니를 모두 더하면 몇인가요?', hint: 'SUMIFS(장바구니 열, 할인율 열, ">0", 판매가 열, ">=30000") — 더할 범위가 맨 앞', unit: '', f: S => [xlT_(S, '상품').filter(o => +o['할인율(%)'] > 0 && +o['판매가'] >= 30000).reduce((a, o) => a + (+o['장바구니(누적)'] || 0), 0)] },
+  { id: 'c3', day: '12/30', lv: 4, sh: '상품', q: '찜이 가장 많은 상품의 판매가는 얼마인가요? (1위가 여럿이면 그중 하나)', hint: 'XLOOKUP(MAX(찜 열), 찜 열, 판매가 열) 또는 찜 내림차순 정렬 → 맨 위 판매가', unit: '원', f: S => { const L = xlT_(S, '상품'); if (!L.length) return []; const mx = Math.max.apply(null, L.map(o => +o['찜(누적)'] || 0)); return L.filter(o => (+o['찜(누적)'] || 0) === mx).map(o => +o['판매가'] || 0).filter((v, i, A) => A.indexOf(v) === i); } },
   { id: 'b1', day: '12/31', lv: 1, sh: '기획전 유입 기록', q: '피벗테이블로 날짜별 유입 수를 세면, 유입이 가장 많은 날짜는? (답은 \'월/일\' 형식, 예: 1/5)', hint: '행 = 날짜, 값 = 기획전 개수', unit: '', date: 1, f: S => xlTop_(xlSum_(xlT_(S, '기획전 유입 기록'), '날짜')) },
   { id: 'b2', day: '12/31', lv: 1, sh: '상품', q: '피벗테이블로 매장별 상품 수를 세면, 상품이 가장 많은 매장은?', hint: '행 = 매장, 값 = 상품 개수', unit: '', txt: 1, f: S => xlTop_(xlSum_(xlT_(S, '상품'), '매장')) },
   { id: 'b3', day: '12/31', lv: 1, sh: '검색어(일별)', q: '피벗테이블로 카테고리별 검색 횟수를 더하면, 가장 큰 카테고리는? (미분류 빼고)', hint: '행 = 카테고리, 값 = 검색 횟수 합계 → 미분류 빼고 1위', unit: '', txt: 1, f: S => { const m = xlSum_(xlT_(S, '검색어(일별)'), '카테고리', '검색 횟수'); delete m['미분류']; return xlTop_(m); } },
@@ -1685,9 +1689,17 @@ const XL_M = [
   { id: 'b6', day: '12/31', lv: 2, sh: '상품', q: '피벗테이블로 매장별 평균 판매가를 보면, 평균 판매가가 가장 높은 매장은?', hint: '행 = 매장, 값 = 판매가 → 값 필드 설정을 평균으로', unit: '', txt: 1, f: S => { const s = xlSum_(xlT_(S, '상품'), '매장', '판매가'), n = xlSum_(xlT_(S, '상품'), '매장'); const m = {}; Object.keys(s).forEach(k => { m[k] = s[k] / n[k]; }); return xlTop_(m); } },
   { id: 'b7', day: '12/31', lv: 3, sh: '기획전 유입 기록', q: '기획전 유입 기록에 나오는 서로 다른 방문자는 모두 몇 명인가요?', hint: '방문자 번호 열 — 데이터 → 중복된 항목 제거 뒤 개수(또는 피벗 행 = 방문자 번호)', unit: '명', f: S => [Object.keys(xlSum_(xlT_(S, '기획전 유입 기록'), '방문자 번호')).length] },
   { id: 'b8', day: '12/31', lv: 3, sh: '기획전 성과', q: '팀 기획전 1개당 평균 유입에서 개인 기획전 1개당 평균 유입을 빼면? (소수 첫째 자리까지 · 음수면 -)', hint: '피벗 행 = 종류, 값 = 유입 평균 → 팀 − 개인', unit: '', dec: 1, f: S => { const L = xlT_(S, '기획전 성과'); const av = k => { const x = L.filter(o => o['종류'] === k); return x.length ? x.reduce((a, o) => a + (+o['유입(일 단위 순방문)'] || 0), 0) / x.length : 0; }; return [xlR1_(av('팀') - av('개인'))]; } },
-  { id: 'b9', day: '12/31', lv: 3, sh: '상품', q: 'AI에게 상품 시트를 주고 할인율이 가장 높은 상품을 물어보세요 — 그 상품의 할인율은 몇 %인가요? (AI 답은 엑셀로 꼭 확인)', hint: 'AI 답을 그대로 믿지 말고 할인율 열 내림차순으로 확인 · 개인정보 · 회사 자료는 AI에 넣지 않기', unit: '%', f: S => [Math.max.apply(null, xlT_(S, '상품').map(o => +o['할인율(%)'] || 0))] }
+  { id: 'b9', day: '12/31', lv: 3, sh: '상품', q: 'AI에게 상품 시트를 주고 할인율이 가장 높은 상품을 물어보세요 — 그 상품의 할인율은 몇 %인가요? (AI 답은 엑셀로 꼭 확인)', hint: 'AI 답을 그대로 믿지 말고 할인율 열 내림차순으로 확인 · 개인정보 · 회사 자료는 AI에 넣지 않기', unit: '%', f: S => [Math.max.apply(null, xlT_(S, '상품').map(o => +o['할인율(%)'] || 0))] },
+  // 12/29 도전 — 피벗 두 칸(행 + 열 · 필터)
+  { id: 'd1', day: '12/31', lv: 4, sh: '기획전 성과', q: '피벗 행 = 매장, 열 = 종류(팀 · 개인), 값 = 유입 합계로 놓으면, 개인 기획전 유입이 가장 큰 매장은?', hint: '행 = 매장, 열 = 종류, 값 = 유입(일 단위 순방문) 합계 → 개인 열에서 1위', unit: '', txt: 1, f: S => xlTop_(xlSum_(xlT_(S, '기획전 성과').filter(o => o['종류'] === '개인'), '매장', '유입(일 단위 순방문)')) },
+  { id: 'd2', day: '12/31', lv: 4, sh: '기획전 유입 기록', q: '피벗 필터 = 날짜(12/30만), 행 = 유입 구좌, 값 = 개수로 놓으면, 12/30에 유입이 가장 많은 구좌는?', hint: '필터 칸에 날짜 → 12/30만 체크 · 행 = 유입 구좌 · 값 = 개수 → 내림차순 1위', unit: '', txt: 1, f: S => xlTop_(xlSum_(xlT_(S, '기획전 유입 기록').filter(o => String(o['날짜']).slice(0, 10) === '2026-12-30'), '유입 구좌')) },
+  { id: 'd3', day: '12/31', lv: 4, sh: '기획전 유입 기록', q: "피벗 행 = 운영팀, 열 = 유입 구좌, 값 = 개수로 놓으면, '띠배너'로 들어온 유입이 가장 많은 운영팀은? (예: 운영3팀)", hint: '행 = 운영팀 · 열 = 유입 구좌 · 값 = 개수 → 띠배너 열에서 1위', unit: '', txt: 1, f: S => xlTop_(xlSum_(xlT_(S, '기획전 유입 기록').filter(o => o['유입 구좌'] === '띠배너'), '운영팀')) }
 ];
-const XL_PT = { 1: 10, 2: 20, 3: 30 };
+const XL_PT = { 1: 10, 2: 20, 3: 30, 4: 10 }; // 4 = 도전(보너스)
+// 12/29 도전은 그날 ★★★ 미션을 모두 낸 뒤(맞힘 또는 3번 다 씀) 열림
+function xlUnlock_(mine, day) { return XL_M.filter(x => x.day === day && x.lv === 3).every(x => { const o = (mine || {})[x.id]; return !!o && (o.ok || o.tries >= 3); }); }
+// 고정본에 정답이 없는 미션(고정 뒤에 더한 미션)은 고정본 데이터로 바로 계산
+function xlAns_(s, m) { if (!s) return []; if (s.ans && s.ans[m.id]) return s.ans[m.id]; try { return m.f(s.sheets).map(v => String(v)); } catch (e) { return []; } }
 function xlSnap_() { const id = cfg_('XL_SNAP'); if (!id) return null; return cbig_('xl:snap:' + id, 21600, () => JSON.parse(DriveApp.getFileById(id).getBlob().getDataAsString())); }
 function rnXlFreeze_() {
   const x = rnExport_({ from: '2026-12-24' });
@@ -1719,7 +1731,7 @@ function xlClosed_(m) { return xlNow_() >= xlEnd_(m); }
 function rnXlInfo_(p) { // 12/29 강사는 교육생 화면을 미리 보기(답 제출은 안 됨)
   const w = tok_(p.token) === 'a' ? { key: '강사', name: '강사(미리 보기)' } : rnWho_(p.token); const P = xlScore_(xlRows_()); const mine = P[w.key] || {};
   const board = Object.keys(P).map(k => Object.assign({ name: k.split('|')[1] || k }, xlTotal_(P[k]))).filter(x => x.pt > 0).sort((a, b) => b.pt - a.pt || b.n - a.n).slice(0, 10);
-  return { ok: true, at: cfg_('XL_AT') || '', missions: XL_M.map(m => ({ id: m.id, day: m.day, lv: m.lv, sh: m.sh, q: m.q, hint: m.hint, unit: m.unit, pt: XL_PT[m.lv], open: xlOpen_(m), closed: xlClosed_(m), end: xlEnd_(m).slice(11) })), mine: mine, total: xlTotal_(mine), board: board, me: w.name };
+  return { ok: true, at: cfg_('XL_AT') || '', missions: XL_M.map(m => { const lk = m.lv === 4 && w.key !== '강사' && !xlUnlock_(mine, m.day); return { id: m.id, day: m.day, lv: m.lv, sh: lk ? '' : m.sh, q: lk ? '' : m.q, hint: lk ? '' : m.hint, unit: m.unit, pt: XL_PT[m.lv], locked: lk, open: xlOpen_(m), closed: xlClosed_(m), end: xlEnd_(m).slice(11) }; }), mine: mine, total: xlTotal_(mine), board: board, me: w.name };
 }
 function rnXlData_(p) {
   let name = ''; const k = tok_(p.token); if (k !== 'a') name = rnWho_(p.token).name;
@@ -1734,10 +1746,11 @@ function rnXlAns_(p) {
   const got = clip_(String(p.ans || '').trim(), 60); if (!got) throw new Error('답을 넣어 주세요');
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
-    const cur = (xlScore_(xlRows_())[w.key] || {})[m.id] || { ok: false, tries: 0 };
+    const myAll = xlScore_(xlRows_())[w.key] || {}; const cur = myAll[m.id] || { ok: false, tries: 0 };
+    if (m.lv === 4 && !xlUnlock_(myAll, m.day)) throw new Error('도전 문제는 ★★★ 3문제를 다 낸 뒤에 열려요');
     if (cur.ok) return { ok: true, right: true, done: true, pt: cur.pt };
     if (cur.tries >= 3) return { ok: true, right: false, locked: true };
-    const right = xlCheck_(m, got, s.ans[m.id]);
+    const right = xlCheck_(m, got, xlAns_(s, m));
     add_('rxl', [now_(), w.key, m.id, got, right ? 'O' : 'X', s.at]);
     const tries = cur.tries + 1;
     return { ok: true, right: right, tries: tries, left: right ? 0 : 3 - tries, pt: right ? (tries === 1 ? XL_PT[m.lv] : XL_PT[m.lv] / 2) : 0 };
@@ -1755,6 +1768,7 @@ const XL_TUTOR_SYS = [
 function xlCol_(i) { let s = ''; i++; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; }
 function rnXlTutor_(p) { // 강사도 미리 물어볼 수 있음
   const w = tok_(p.token) === 'a' ? { key: '강사', name: '강사' } : rnWho_(p.token); const m = XL_M.find(x => x.id === String(p.id || '')); if (!m) throw new Error('없는 미션입니다');
+  if (m.lv === 4 && w.key !== '강사' && !xlUnlock_(xlScore_(xlRows_())[w.key] || {}, m.day)) throw new Error('도전 문제는 ★★★ 3문제를 다 낸 뒤에 열려요');
   const txt = String(p.txt || '').replace(/\r/g, '').trim().slice(0, 800); if (txt.replace(/\s/g, '').length < 4) throw new Error('쓴 식이나 해 본 방법을 조금 적어 주세요(예: =COUNTIF(F:F,"실패*") → 0이 나와요)');
   const key = cfg_('GEMINI_KEY').trim(); if (!key) return { ok: true, nokey: true };
   const cache = CacheService.getScriptCache(); const rk = 'xlt:' + w.key; if (cache.get(rk)) throw new Error('잠깐만요 — 4초 뒤에 다시 물어봐 주세요'); cache.put(rk, '1', 4);
@@ -1773,7 +1787,7 @@ function rnXlTutor_(p) { // 강사도 미리 물어볼 수 있음
     const c0 = (j.candidates || [])[0] || {}; let a = ((c0.content || {}).parts || []).filter(x => !x.thought).map(x => x.text || '').join('').trim();
     if (!a) break outer;
     // 정답 가리기 — 정답 값(숫자 · 이름)이 답에 나오면 ○○로
-    ((snap && snap.ans && snap.ans[m.id]) || []).forEach(v => { const sv = String(v).trim(); if (sv.length < 1 || (/^[0-9.]+$/.test(sv) && sv.replace('.', '').length < 2)) return; const esc = sv.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); const re = /^[0-9.]+$/.test(sv) ? new RegExp('(^|[^0-9.])' + esc + '(?![0-9])', 'g') : new RegExp(esc, 'g'); a = a.replace(re, (x, pre) => (typeof pre === 'string' ? pre : '') + '○○'); });
+    xlAns_(snap, m).forEach(v => { const sv = String(v).trim(); if (sv.length < 1 || (/^[0-9.]+$/.test(sv) && sv.replace('.', '').length < 2)) return; const esc = sv.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); const re = /^[0-9.]+$/.test(sv) ? new RegExp('(^|[^0-9.])' + esc + '(?![0-9])', 'g') : new RegExp(esc, 'g'); a = a.replace(re, (x, pre) => (typeof pre === 'string' ? pre : '') + '○○'); });
     try { add_('ailog', [now_(), w.key, '[엑셀] ' + m.id + ' ' + txt.slice(0, 120), a.slice(0, 300)]); } catch (e) {}
     try { const uk = 'xltn:' + today_() + ':' + w.key; cache.put(uk, String((+cache.get(uk) || 0) + 1), 21600); } catch (e) {}
     return { ok: true, a: a };
@@ -1784,7 +1798,7 @@ function rnXlAdmin_() {
   const s = xlSnap_(); const P = xlScore_(xlRows_());
   const people = Object.keys(P).map(k => Object.assign({ who: k, name: k.split('|')[1] || k, team: rnTeamOf_(k) || 0, m: P[k] }, xlTotal_(P[k]))).sort((a, b) => b.pt - a.pt || b.n - a.n);
   try { const C = CacheService.getScriptCache(); const ks = people.map(x => 'xltn:' + today_() + ':' + x.who); const g = ks.length ? C.getAll(ks) : {}; people.forEach((x, i) => { x.ai = +(g[ks[i]] || 0); }); } catch (e) {} // 12/29 오늘 AI 튜터에 물어본 횟수
-  return { ok: true, at: s ? s.at : '', rows: s ? s.sheets.map(t => t.name + ' ' + t.rows.length).join(' · ') : '', ans: s ? s.ans : {}, missions: XL_M.map(m => ({ id: m.id, day: m.day, lv: m.lv, q: m.q, unit: m.unit })), people: people };
+  return { ok: true, at: s ? s.at : '', rows: s ? s.sheets.map(t => t.name + ' ' + t.rows.length).join(' · ') : '', ans: s ? (() => { const A = {}; XL_M.forEach(m => { A[m.id] = xlAns_(s, m); }); return A; })() : {}, missions: XL_M.map(m => ({ id: m.id, day: m.day, lv: m.lv, q: m.q, unit: m.unit })), people: people };
 }
 /* ---------- 12/27 MD 어워즈(12/31) — 모두 한 상씩 ----------
    사이트 기록으로 자동 선정(위 상부터 차례로 · 이미 받은 사람은 건너뜀) → 남은 사람은 노력상(그 사람이 가장 잘한 숫자를 문구에)

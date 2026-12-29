@@ -619,7 +619,7 @@ async function rnMy() {
   } catch (e) { view.innerHTML = rnBarMe() + errBox(e); }
 }
 // 12/27 엑셀 미션(12/30 · 31) — 고정된 반 전체 데이터로 · 수준별 ★~★★★ · 3번까지 · 첫 번째 만점 · 다시 맞히면 절반
-const XL_LV = { 1: ['★', '처음 써 봐요'], 2: ['★★', '조금 써 봤어요'], 3: ['★★★', '자신 있어요'] };
+const XL_LV = { 1: ['★', '처음 써 봐요'], 2: ['★★', '조금 써 봤어요'], 3: ['★★★', '자신 있어요'], 4: ['도전', '★★★까지 다 냈다면'] }; // 12/29 도전 = 보너스 10점
 // 12/29 함수 사전 — [이름, 뜻, 식 모양 · 하는 법, 예, 흔한 실수] · 한국어 엑셀 메뉴 기준(구글 시트도 함수는 같음)
 const XL_DICT = {
   '12/30': [
@@ -635,12 +635,15 @@ const XL_DICT = {
     ['필터', '원하는 줄만 보이게', '제목 줄 클릭 → 데이터 → 필터 → 제목 칸 ▼ 눌러 고르기', '실패 열 ▼ → 빈 칸 빼고 보기 → 아래 상태 표시줄의 \'개수\' 확인', '필터를 건 채로 COUNTA를 쓰면 숨긴 줄도 세요 — 끝나면 필터 해제'],
     ['도움 열', '계산을 한 번 더 하려고 옆에 새 열을 만드는 것', '빈 열 제목 쓰기 → 첫 줄에 식 → 오른쪽 아래 점(채우기 핸들) 두 번 클릭', '=H2+I2 (장바구니 + 찜) → 아래로 채우기 → 그 열로 SUMIF', '채우기 전에 식이 맞는지 첫 줄 숫자로 확인'],
     ['INDEX + MATCH (도전)', '가장 큰 값이 있는 줄의 이름 찾기', '=INDEX(이름 범위, MATCH(MAX(값 범위), 값 범위, 0))', '=INDEX(A2:A60,MATCH(MAX(G2:G60),G2:G60,0))', '어렵다면 정렬로 맨 위 이름을 봐도 똑같아요'],
+    ['COUNTIFS · SUMIFS (도전)', '조건 두 개를 함께 만족하는 줄만 세기 · 더하기', '=COUNTIFS(조건 범위1, 조건1, 조건 범위2, 조건2) · =SUMIFS(더할 범위, 조건 범위1, 조건1, 조건 범위2, 조건2)', '=COUNTIFS(G2:G500,">0",K2:K500,">=1") → 할인 중이면서 찜이 1개 이상인 상품 수', 'SUMIF는 더할 범위가 맨 뒤, SUMIFS는 맨 앞이에요 · 범위들의 줄 수가 같아야 해요'],
+    ['XLOOKUP (도전)', '찾을 값이 있는 줄에서 다른 칸을 꺼내 오기', '=XLOOKUP(찾을 값, 찾을 범위, 가져올 범위)', '=XLOOKUP(MAX(K2:K500),K2:K500,F2:F500) → 찜이 가장 많은 상품의 판매가', '엑셀 2021 · 365 · 구글 시트에서 돼요 · 안 되면 INDEX + MATCH나 정렬로'],
   ],
   '12/31': [
     ['피벗 테이블 만들기', '표를 기준별로 묶어서 세거나 더해 주는 표', '표 아무 칸 클릭 → 삽입 → 피벗 테이블 → 새 워크시트 → 오른쪽 목록에서 끌어 넣기', '행 = 매장, 값 = 상품명 → 매장별 상품 수', '표 중간에 빈 줄 · 빈 제목이 있으면 범위가 잘려요'],
     ['값 요약 기준 — 개수 · 합계 · 평균', '값 칸에 넣은 열을 어떻게 계산할지', '값 칸의 항목 ▼ → 값 필드 설정 → 개수 · 합계 · 평균 고르기', '판매가를 값에 넣고 \'평균\' → 매장별 평균 판매가', '글자 열은 자동으로 개수, 숫자 열은 자동으로 합계 — 문제에 맞게 바꾸기'],
     ['피벗 정렬 · 순위', '피벗 결과를 큰 순으로', '값 칸 숫자 하나 오른쪽 클릭 → 정렬 → 숫자 내림차순', '내림차순 → 맨 위 1위, 그다음 2위', '총합계 줄은 순위에서 빼고 보기'],
     ['피벗 필터 · 빼고 보기', '특정 항목을 빼고 보기', '행 레이블 ▼ → 빼고 싶은 항목 체크 해제', '카테고리에서 \'미분류\' 체크 해제', '빼기 전에 총합계가 얼마였는지 한 번 봐 두면 확인이 쉬워요'],
+    ['피벗 열 · 필터 (도전)', '행 하나로 부족할 때 — 열로 한 번 더 나누거나, 필터로 일부만 보기', '오른쪽 목록에서 항목을 \'열\' 칸 또는 \'필터\' 칸으로 끌어 넣기', '행 = 매장 · 열 = 종류 → 매장마다 팀 · 개인이 따로 / 필터 = 날짜 → 12/30만 체크', '필터를 건 채로 보고 있다는 걸 잊기 쉬워요 — 표 위 필터 칸을 꼭 확인'],
     ['중복된 항목 제거', '같은 값이 여러 번 나오면 하나만 남기기', '열 고르기 → 데이터 → 중복된 항목 제거 → 남은 개수 확인', '방문자 번호 열 → 중복 제거 → 서로 다른 방문자 수', '원본이 지워지니 시트를 복사해서 하세요'],
     ['AI에게 물어볼 때', 'AI는 빠르지만 틀릴 수 있어요', '필요한 열만 복사 → 질문 → AI 답을 엑셀(정렬 · 피벗)로 확인', '"할인율이 가장 높은 상품은?" → 할인율 내림차순으로 맞는지 확인', '방문자 번호 · 이름 같은 개인정보, 회사 자료는 빼고 붙여 넣기'],
   ],
@@ -663,10 +666,10 @@ async function rnXlView(day) {
       <div class="card xlc"><div class="rnah"><b>1. 데이터 받기</b> <small class="meta">${r.at ? '고정본 ' + esc(String(r.at).slice(5, 16)) + ' · 반 전체가 같은 파일' : '아직 강사가 데이터를 고정하지 않았어요'}</small></div>
         <div class="rnab"><button class="btn btn-store" id="xlAll"${r.at ? '' : ' disabled'}>📥 미션 데이터 받기(반 전체)</button> <button class="btn btn-line" id="xlMe"${r.at ? '' : ' disabled'}>📥 내 실적만 받기</button></div>
         <p class="cap">미션은 '반 전체' 파일로 풀어요 · '내 실적만'은 내 기획전 · 유입 기록 · 내 상품 — 오후 내 MD 성적표용</p></div>
-      <div class="card xlc"><div class="rnah"><b>2. 나에게 맞는 단계부터</b></div><p class="cap" style="margin:0">${[1, 2, 3].map(v => `<b>${XL_LV[v][0]}</b> ${XL_LV[v][1]} (${v * 10}점)`).join(' · ')} — 아무 단계나 골라 풀어도 돼요 · 한 미션 3번까지 · 답은 그날 점심(12:00) 전까지 · 첫 번째에 맞히면 만점, 두 · 세 번째에 맞히면 절반 · 점수는 12/31 MD 어워즈에 들어가요</p></div>
+      <div class="card xlc"><div class="rnah"><b>2. 나에게 맞는 단계부터</b></div><p class="cap" style="margin:0">${[1, 2, 3].map(v => `<b>${XL_LV[v][0]}</b> ${XL_LV[v][1]} (${v * 10}점)`).join(' · ')} · <b>도전</b> 3문제(★★★ 3문제를 다 내면 열림 · 각 10점 보너스) — 아무 단계나 골라 풀어도 돼요 · 한 미션 3번까지 · 답은 ${L.length ? esc(L[0].end) : ''} 마감 전까지 · 첫 번째에 맞히면 만점, 두 · 세 번째에 맞히면 절반 · 점수는 12/31 MD 어워즈에 들어가요</p></div>
       <div class="rnchips rnmyp">${days.map(d => `<a class="${d === dd ? 'on' : ''}" href="#/rn/xl/${d.replace('/', '-')}">${d === '12/30' ? '12/30 함수' : '12/31 피벗 · AI'}</a>`).join('')}</div>
       <details class="card xlc xldict"><summary><b>📖 함수 사전 — ${dd === '12/30' ? '12/30 함수' : '12/31 피벗 · AI'}</b> <small class="meta">막히면 여기부터 · 식 모양과 흔한 실수</small></summary>${(XL_DICT[dd] || []).map(x => `<details class="xld"><summary>${esc(x[0])}</summary><table class="rntbl"><tr><th>뜻</th><td>${esc(x[1])}</td></tr><tr><th>식 · 하는 법</th><td><code>${esc(x[2])}</code></td></tr><tr><th>예</th><td>${esc(x[3])}</td></tr><tr><th>흔한 실수</th><td>${esc(x[4])}</td></tr></table></details>`).join('')}<p class="cap">열 글자(A · B · C…)는 받은 파일에서 확인하세요 · 구글 시트도 함수는 같아요</p></details>
-      ${[1, 2, 3].map(v => `<h2 class="rnh2">${XL_LV[v][0]} ${XL_LV[v][1]}</h2><div class="xlgrid">${L.filter(m => m.lv === v).map(mcard).join('')}</div>`).join('')}
+      ${[1, 2, 3, 4].map(v => { const G = L.filter(m => m.lv === v); if (!G.length) return ''; const lk = G.every(m => m.locked); return `<h2 class="rnh2">${XL_LV[v][0]} ${XL_LV[v][1]}${v === 4 ? ' <small class="meta">각 10점 보너스</small>' : ''}</h2>${lk ? `<div class="card xlc"><p class="cap" style="margin:0">🔒 ★★★ 3문제를 다 내면(맞히거나 3번 다 쓰면) 도전 ${G.length}문제가 열려요</p></div>` : `<div class="xlgrid">${G.map(mcard).join('')}</div>`}`; }).join('')}
       ${r.board.length ? `<h2 class="rnh2">🏅 엑셀 점수 TOP ${r.board.length}</h2><div class="card xlc"><table class="rntbl">${r.board.map((x, i) => `<tr class="${x.name === r.me ? 'mine' : ''}"><td>${i + 1}</td><td>${esc(x.name)}</td><td><b>${x.pt}점</b></td><td class="meta">${x.n}개</td></tr>`).join('')}</table></div>` : ''}
       <p class="cap" style="text-align:center"><a href="#/rn">← 운영MD 화면</a></p>`;
     let X = null; const get = async () => X || (X = await api('rnXlData', { token: T }));
@@ -1006,7 +1009,7 @@ async function rnAwardAdminMount() {
 async function rnXlAdminMount() {
   const box = $('#rnXlA'); if (!box) return; box.innerHTML = '<div class="rnah"><b>🧮 엑셀 미션(12/30 · 31)</b> <small class="meta">불러오는 중…</small></div>';
   let d; try { d = await api('rnXlAdmin', { token: auth.a }); } catch (e) { if (box.isConnected) box.innerHTML = `<div class="rnah"><b>🧮 엑셀 미션</b> <small class="meta">${esc(e.message)}</small></div>`; return; }
-  if (!box.isConnected) return; const lv = v => '★'.repeat(v);
+  if (!box.isConnected) return; const lv = v => v === 4 ? '도전' : '★'.repeat(v);
   box.innerHTML = `<div class="rnah"><b>🧮 엑셀 미션(12/30 · 31)</b> ${d.at ? `<span class="pill p-fund">고정본 ${esc(String(d.at).slice(5, 16))}</span>` : '<span class="pill p-gray">아직 고정 안 함</span>'} <small class="meta">${esc(d.rows)}</small></div>
     <div class="rnab"><button class="btn btn-store" id="xlFz">미션 데이터 고정(지금 숫자로)</button> <button class="btn btn-line" id="xlDl"${d.at ? '' : ' disabled'}>📥 미션 데이터 받기</button> <a class="btn btn-line" href="#/rn/xl">교육생 화면 보기(강사 미리 보기)</a></div>
     <p class="cap">수업 시작 전에 한 번 고정 — 고정한 순간의 12/24~ 실적으로 반 전체가 같은 파일을 받고, 정답도 그 파일로 자동 계산돼요 · 수업 중에 다시 고정하면 정답이 바뀌니 하루 한 번만 · 이미 맞힌 점수는 그대로</p>
