@@ -1668,6 +1668,19 @@ function xlTop_(m) { const ks = Object.keys(m); if (!ks.length) return []; const
 function xlSum_(L, key, val) { const m = {}; L.forEach(o => { const k = String(o[key]); if (!k) return; m[k] = (m[k] || 0) + (val ? (+o[val] || 0) : 1); }); return m; }
 function xlR1_(v) { return Math.round(v * 10) / 10; }
 const XL_M = [
+  // 12/30 15:00 하루온 손풀기를 사이트에서 답 맞춰 보기(사용자 '배점 없이' · 파일과 사이트를 오가며 헷갈려서) — lv 0 · 점수 없음 · 횟수 제한 없음 · 하루온 실습 파일 기준(고정본과 무관한 고정 답)
+  { id: 'h1', day: '12/30', lv: 0, sh: '하루온 정제본', q: '[4교시 첫걸음] 현대H몰 주문은 몇 건인가요?', hint: '채널 필터 → 현대H몰 → 매출액 드래그 → 오른쪽 아래 개수', unit: '건', f: S => [101] },
+  { id: 'h2', day: '12/30', lv: 0, sh: '하루온 정제본', q: '[4교시 첫걸음] 현대H몰 매출 합계는 얼마인가요?', hint: '같은 필터 그대로 → 오른쪽 아래 합계', unit: '원', f: S => [3472100] },
+  { id: 'h3', day: '12/30', lv: 0, sh: '하루온 정제본', q: '[4교시 첫걸음] 11월 주문은 몇 건인가요?', hint: '채널 필터 해제 → 월 필터 → 11 → 개수', unit: '건', f: S => [207] },
+  { id: 'h4', day: '12/30', lv: 0, sh: '하루온 정제본', q: '[5교시 ★★] 도시락 카테고리 매출 합계는?', hint: '마우스: 카테고리 필터 → 합계 / 함수: SUMIF(카테고리 열, "도시락", 매출액 열)', unit: '원', f: S => [2547700] },
+  { id: 'h5', day: '12/30', lv: 0, sh: '하루온 정제본', q: '[5교시 ★★] 쿠팡 주문의 평균 금액은? (소수 첫째 자리)', hint: '마우스: 채널 필터 → 평균 / 함수: AVERAGEIF → ROUND(…, 1)', unit: '원', dec: 1, f: S => [35427.3] },
+  { id: 'h6', day: '12/30', lv: 0, sh: '하루온 정제본', q: '[5교시 ★★] 2개 이상 산 주문의 평균 금액은? (소수 첫째 자리)', hint: '마우스: 수량 필터(1 빼기) → 평균 / 함수: AVERAGEIF(수량 열, ">=2", 매출액 열)', unit: '원', dec: 1, f: S => [55708.8] },
+  { id: 'h7', day: '12/30', lv: 0, sh: '하루온 정제본', q: '[6교시 ★★★] 카테고리별 매출 2위는?', hint: '이름 목록(카테고리 5개) + SUMIF → 내림차순', unit: '', txt: 1, f: S => ['도시락'] },
+  { id: 'h8', day: '12/30', lv: 0, sh: '하루온 정제본', q: '[6교시 ★★★] 현대H몰 주문 비율은? (%, 소수 첫째 자리)', hint: 'COUNTIF ÷ COUNTA × 100 → ROUND(…, 1)', unit: '%', dec: 1, f: S => [18.7] },
+  { id: 'h9', day: '12/30', lv: 0, sh: '하루온 정제본', q: '[6교시 ★★★ · 도전] 11월 쿠팡 매출 합계는?', hint: 'SUMIFS(매출액, 월, 11, 채널, "쿠팡") — 덱 부록 참고', unit: '원', f: S => [2206000] },
+  { id: 'h10', day: '12/30', lv: 0, sh: '하루온 VLOOKUP', q: '[7교시 VLOOKUP] HK-06은 무슨 상품인가요?', hint: 'VLOOKUP 시트 H6 = HK-06 → I6 =VLOOKUP(H6, $B$6:$F$13, 2, 0)', unit: '', txt: 1, f: S => ['하루온 선물 세트(텀블러+머그)', '하루온 선물 세트', '선물 세트(텀블러+머그)', '선물 세트'] },
+  { id: 'h11', day: '12/30', lv: 0, sh: '하루온 VLOOKUP', q: '[7교시 VLOOKUP] HK-06의 판매가는?', hint: 'J6 — 같은 식에서 열 번호만 4', unit: '원', f: S => [42900] },
+  { id: 'h12', day: '12/30', lv: 0, sh: '하루온 VLOOKUP', q: '[7교시 VLOOKUP] 발주서 4줄의 발주 금액 합계는?', hint: 'J11 원가 VLOOKUP(5번째 열) → K11 = 수량 × 원가 → 채우기 → K15 합계', unit: '원', f: S => [302500] },
   { id: 'a1', day: '12/30', lv: 1, sh: '상품', q: '상품 시트에 상품은 모두 몇 개인가요?', hint: 'COUNTA — 상품 이름 칸 개수(제목 줄 빼고)', unit: '개', f: S => [xlT_(S, '상품').length] },
   { id: 'a2', day: '12/30', lv: 1, sh: '상품', q: '판매가가 가장 비싼 상품의 판매가는 얼마인가요?', hint: 'MAX(판매가 열) 또는 판매가 내림차순 정렬', unit: '원', f: S => [Math.max.apply(null, xlT_(S, '상품').map(o => +o['판매가'] || 0))] },
   { id: 'a3', day: '12/30', lv: 1, sh: '검색어', q: '검색어 시트에서 결과가 0개였던 실패 검색어는 몇 개인가요?', hint: "필터로 '실패' 열만 보기 또는 COUNTIF(실패 열, \"실패*\")", unit: '개', f: S => [xlT_(S, '검색어').filter(o => String(o['실패'])).length] },
@@ -1700,7 +1713,7 @@ const XL_M = [
   { id: 'd2', day: '12/31', lv: 4, sh: '기획전 유입 기록', q: '피벗 필터 = 날짜(12/30만), 행 = 유입 구좌, 값 = 개수로 놓으면, 12/30에 유입이 가장 많은 구좌는?', hint: '필터 칸에 날짜 → 12/30만 체크 · 행 = 유입 구좌 · 값 = 개수 → 내림차순 1위', unit: '', txt: 1, f: S => xlTop_(xlSum_(xlT_(S, '기획전 유입 기록').filter(o => String(o['날짜']).slice(0, 10) === '2026-12-30'), '유입 구좌')) },
   { id: 'd3', day: '12/31', lv: 4, sh: '기획전 유입 기록', q: "피벗 행 = 운영팀, 열 = 유입 구좌, 값 = 개수로 놓으면, '띠배너'로 들어온 유입이 가장 많은 운영팀은? (예: 운영3팀)", hint: '행 = 운영팀 · 열 = 유입 구좌 · 값 = 개수 → 띠배너 열에서 1위', unit: '', txt: 1, f: S => xlTop_(xlSum_(xlT_(S, '기획전 유입 기록').filter(o => o['유입 구좌'] === '띠배너'), '운영팀')) }
 ];
-const XL_PT = { 1: 10, 2: 20, 3: 30, 4: 10 }; // 4 = 도전(보너스)
+const XL_PT = { 0: 0, 1: 10, 2: 20, 3: 30, 4: 10 }; // 4 = 도전(보너스) · 0 = 하루온 연습(12/30 · 점수 없음 · 횟수 제한 없음)
 // 12/29 도전은 그날 ★★★ 미션을 모두 낸 뒤(맞힘 또는 3번 다 씀) 열림
 function xlUnlock_(mine, day) { return XL_M.filter(x => x.day === day && x.lv === 3).every(x => { const o = (mine || {})[x.id]; return !!o && (o.ok || o.tries >= 3); }); }
 // 고정본에 정답이 없는 미션(고정 뒤에 더한 미션)은 고정본 데이터로 바로 계산
@@ -1725,10 +1738,10 @@ function xlCheck_(m, got, ans) {
 }
 function xlRows_() { return vals_('rxl').slice(1).map(r => ({ at: r[0], who: String(r[1]), id: String(r[2]), got: String(r[3]), ok: String(r[4]) === 'O', snap: String(r[5]) })); }
 function xlScore_(rows) { // 사람 → { 미션: { ok, tries, pt, at } } · 맞힌 뒤의 답은 셈하지 않음
-  const P = {}; rows.forEach(r => { const o = (P[r.who] = P[r.who] || {}); const m = (o[r.id] = o[r.id] || { ok: false, tries: 0, pt: 0, at: '' }); if (m.ok) return; m.tries++; if (r.ok) { m.ok = true; const lv = (XL_M.find(x => x.id === r.id) || {}).lv || 1; m.pt = m.tries === 1 ? XL_PT[lv] : XL_PT[lv] / 2; m.at = fmtT_(r.at); } });
+  const P = {}; rows.forEach(r => { const o = (P[r.who] = P[r.who] || {}); const m = (o[r.id] = o[r.id] || { ok: false, tries: 0, pt: 0, at: '' }); if (m.ok) return; m.tries++; if (r.ok) { m.ok = true; const mm = XL_M.find(x => x.id === r.id); const lv = mm ? mm.lv : 1; m.pt = m.tries === 1 ? XL_PT[lv] : XL_PT[lv] / 2; m.at = fmtT_(r.at); } });
   return P;
 }
-function xlTotal_(o) { let pt = 0, n = 0; Object.keys(o || {}).forEach(k => { if (o[k].ok) { pt += o[k].pt; n++; } }); return { pt: pt, n: n }; }
+function xlTotal_(o) { let pt = 0, n = 0; Object.keys(o || {}).forEach(k => { const mm = XL_M.find(x => x.id === k); if (o[k].ok && !(mm && mm.lv === 0)) { pt += o[k].pt; n++; } }); return { pt: pt, n: n }; } // 하루온 연습은 셈하지 않음
 function xlEnd_(m) { const d = m.day.replace('/', ''), v = cfg_('XL_END_' + d).trim(); return /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(v) ? v : '2026-' + m.day.replace('/', '-') + ' 12:00'; } // 12/28 미션 마감 = 그날 점심(12:00) — 설정 탭 XL_END_1230 / XL_END_1231에 'yyyy-MM-dd HH:mm'으로 바꿀 수 있음
 function xlNow_() { return Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm'); }
 function xlOpen_(m) { return (cfg_('XL_EARLY') === 'Y' || today_() >= '2026-' + m.day.replace('/', '-')) && xlNow_() < xlEnd_(m); } // 12/28 그 수업일(KST)부터 점심 마감 전까지 답 입력 — XL_EARLY=Y면 시작일만 앞당김
@@ -1754,11 +1767,11 @@ function rnXlAns_(p) {
     const myAll = xlScore_(xlRows_())[w.key] || {}; const cur = myAll[m.id] || { ok: false, tries: 0 };
     if (m.lv === 4 && !xlUnlock_(myAll, m.day)) throw new Error('도전 문제는 ★★★ 3문제를 다 낸 뒤에 열려요');
     if (cur.ok) return { ok: true, right: true, done: true, pt: cur.pt };
-    if (cur.tries >= 3) return { ok: true, right: false, locked: true };
+    if (m.lv && cur.tries >= 3) return { ok: true, right: false, locked: true };
     const right = xlCheck_(m, got, xlAns_(s, m));
     add_('rxl', [now_(), w.key, m.id, got, right ? 'O' : 'X', s.at]);
     const tries = cur.tries + 1;
-    return { ok: true, right: right, tries: tries, left: right ? 0 : 3 - tries, pt: right ? (tries === 1 ? XL_PT[m.lv] : XL_PT[m.lv] / 2) : 0 };
+    return { ok: true, right: right, tries: tries, left: right ? 0 : (m.lv ? 3 - tries : 99), pt: right ? (tries === 1 ? XL_PT[m.lv] : XL_PT[m.lv] / 2) : 0 };
   } finally { lock.releaseLock(); }
 }
 // 12/29 AI 엑셀 튜터 — 내가 쓴 식 · 결과(오류)를 보고 어디가 틀렸는지만 짚어 줌 · 정답 숫자 · 이름은 절대 말하지 않음(서버에서도 한 번 더 가림) · 횟수 제한 없음(4초에 한 번)
