@@ -281,7 +281,7 @@ function rnRerender(h) {
   }, 120);
 }
 function rnBg(key, f, apply) { if (rnBgOn[key]) return; rnBgOn[key] = 1; const h = location.hash || '#/'; f().then(r => { if (!r || r.ok === false) return; rnLS.set(key, r); if (apply(r)) rnRerender(h); }).catch(() => {}).finally(() => { rnBgOn[key] = 0; }); }
-function rnSetProds(r) { RN.prods = r.items || []; RN.bund = r.bundles || []; RN.bm = {}; RN.bund.forEach(b => b.items.forEach(k => { RN.bm[k] = b; })); RN.pt = Date.now(); RN.psig = rnSig(r); }
+function rnSetProds(r) { RN.prods = r.items || []; RN.bund = r.bundles || []; RN.bm = {}; RN.bund.forEach(b => b.items.forEach(k => { if (!RN.bm[k]) RN.bm[k] = b; })); RN.bund.forEach(b => { if (b.rep) RN.bm[b.rep] = b; }); RN.pt = Date.now(); RN.psig = rnSig(r); }
 async function rnData(fresh) {
   const age = Date.now() - RN.t;
   if (fresh !== true) {
@@ -322,12 +322,13 @@ function rnBundCard(b, byK) {
   const ps = b.items.map(k => byK[k]).filter(Boolean).map(o => +o.price || 0).filter(v => v > 0); const lo = ps.length ? Math.min.apply(null, ps) : 0;
   return `<a class="rnpc" href="#/b/${esc(b.id)}">${rnImg(r.thumb, b.name, 'rnpi')}<div class="rnpt">${esc(b.name)}</div><div class="rnpp num">${lo ? lo.toLocaleString() + '원~' : ''}</div><div class="rnbx">묶음 · 상품 ${b.items.length}개</div></a>`;
 }
-function rnBundRowHtml(B, title, sub) {
+function rnBundRowHtml(B, title, sub, max) {
   const byK = {}; (RN.prods || []).forEach(o => { byK[o.k] = o; }); const cards = B.map(b => rnBundCard(b, byK)).filter(Boolean);
-  return cards.length ? `<section class="rnsec"><h2>${title}</h2>${sub ? `<p class="rnsub">${sub}</p>` : ''}<div class="rnrow">${cards.join('')}</div></section>` : '';
+  const n = max || cards.length; // 12/30 홈은 순서대로 10개 · 나머지는 '더 보기'
+  return cards.length ? `<section class="rnsec"><h2>${title} <small class="meta">${cards.length}개</small></h2>${sub ? `<p class="rnsub">${sub}</p>` : ''}<div class="rnrow">${cards.slice(0, n).join('')}</div>${cards.length > n ? `<details class="rnprmore"><summary>나머지 ${cards.length - n}개 더 보기</summary><div class="rngrid">${cards.slice(n).join('')}</div></details>` : ''}</section>` : '';
 }
 function rnBundHomeFill() {
-  rnProdsGet().then(() => { const el = $('#rnBundRow'); if (!el) return; const B = (RN.bund || []).slice().sort((a, b) => (a.team || 9) - (b.team || 9)); el.innerHTML = rnBundRowHtml(B, '🧺 묶음 모아 보기', '매장마다 비슷한 상품을 하나로 묶었어요 — 누르면 골라 보기'); }).catch(() => {});
+  rnProdsGet().then(() => { const el = $('#rnBundRow'); if (!el) return; const B = (RN.bund || []).slice().sort((a, b) => (a.team || 9) - (b.team || 9)); el.innerHTML = rnBundRowHtml(B, '🧺 묶음 모아 보기', '매장마다 비슷한 상품을 하나로 묶었어요 — 누르면 골라 보기', 10); }).catch(() => {});
 }
 // 숏컷필터 줄 — 지금 진행 중인 행사명 + 할인 상품 · 누르면 그것만
 function rnShortcuts(L, cur, attr) { const M = {}; L.forEach(o => { const e = rnEv(o); if (e) M[e.n] = (M[e.n] || 0) + 1; }); const dn = L.filter(o => o.list > o.price).length; const ks = Object.keys(M); if (!ks.length && !dn) return ''; return `<div class="rnchips rnscs">${ks.map(n => `<button class="${cur === 'e:' + n ? 'on' : ''}" ${attr}="e:${esc(n)}">${esc(n)} <small>${M[n]}</small></button>`).join('')}${dn ? `<button class="${cur === 'd' ? 'on' : ''}" ${attr}="d">할인 상품 <small>${dn}</small></button>` : ''}${cur ? `<button ${attr}="">✕ 풀기</button>` : ''}</div>`; }
@@ -860,7 +861,7 @@ async function rnBundleView(id, k) {
     const kv = 'rbv_' + id; if (!ss.get(kv)) { ss.set(kv, 1); api('rnBv', { ...feedArgs(), id, k: '' }).catch(() => {}); }
   } catch (e) { view.innerHTML = errBox(e) + rnFoot(); }
 }
-/* 12/28 묶음 만들기 · 고치기(운영팀 누구나 · 다른 매장 상품도 · 개수 제한 없음 · 한 상품은 묶음 하나에만) */
+/* 12/28 묶음 만들기 · 고치기(운영팀 누구나 · 다른 매장 상품도 · 개수 제한 없음 · 한 상품을 여러 묶음에 넣을 수 있음 — 12/30) */
 async function rnBundleEdit(id) {
   if (!auth.p) return loginPage('#/rn'); loading();
   try {
@@ -871,11 +872,11 @@ async function rnBundleEdit(id) {
     const draw = () => {
       const q = st.q.trim().toLowerCase(); const pool = P.filter(o => !q || (o.title + ' ' + o.brand + ' ' + (o.tags || '')).toLowerCase().includes(q)).sort((a, b) => (b.store === r.team) - (a.store === r.team) || (a.store - b.store)).slice(0, 40);
       if (st.items.indexOf(st.rep) < 0) st.rep = st.items[0] || '';
-      view.innerHTML = rnBarMe() + `<div class="lhead"><div><h1 style="font-size:22px">${cur ? '묶음 고치기' : '묶음 만들기'} — ${esc(r.store)} (운영${r.team}팀)</h1><div class="meta">목록엔 대표 상품 하나만 · 누르면 묶음 페이지에서 옵션처럼 고름 · 다른 매장 상품도 넣을 수 있음 · 한 상품은 묶음 하나에만</div></div></div>
+      view.innerHTML = rnBarMe() + `<div class="lhead"><div><h1 style="font-size:22px">${cur ? '묶음 고치기' : '묶음 만들기'} — ${esc(r.store)} (운영${r.team}팀)</h1><div class="meta">목록엔 대표 상품 하나만 · 누르면 묶음 페이지에서 묶인 상품 중에서 고름 · 다른 매장 상품도 · 한 상품을 여러 묶음에 넣어도 됨</div></div></div>
         <div class="card rnform"><div class="f"><label>묶음 이름 <small class="meta">20자까지 · 예: 겨울 보습 바디케어</small></label><input id="bnN" maxlength="20" value="${esc(st.name)}"></div>
         <div class="f"><label>묶은 상품 ${st.items.length}개 <small class="meta">2개 이상 · ● = 대표 상품(목록에 보이는 상품)</small></label>${st.items.length ? `<ol class="rnsel">${st.items.map(k => { const o = byK[k]; return `<li>${rnImg(o.thumb, '', 'rnth')}<span>${esc(o.title)} <small class="meta">${esc(RNS[o.store] || '매장 미배정')} · ${won(o.price)}</small></span><label class="rnrep"><input type="radio" name="bnRep" value="${esc(k)}" ${k === st.rep ? 'checked' : ''}><span>대표</span></label><button class="rnbxb" data-bx="${esc(k)}">빼기</button></li>`; }).join('')}</ol>` : '<p class="meta">아래에서 상품을 골라 담으세요</p>'}</div>
         <div class="f"><label>상품 찾기 <small class="meta">H-마켓 전체 상품 · 우리 매장 먼저</small></label><input id="bnQ" placeholder="상품명 · 브랜드 · 태그" value="${esc(st.q)}"></div>
-        <div class="rnpick">${pool.map(o => { const on = st.items.indexOf(o.k) >= 0, ob = other[o.k]; return `<button class="${on ? 'on' : ''}" data-ba="${esc(o.k)}" ${ob ? 'disabled' : ''}>${rnImg(o.thumb, '', 'rnth')}<span>${esc(o.title)}<br><small class="meta">${esc(RNS[o.store] || '매장 미배정')} · ${won(o.price)}${ob ? ' · 다른 묶음(' + esc(ob.name) + ')' : ''}</small></span><b>${on ? '✓' : '＋'}</b></button>`; }).join('')}</div>
+        <div class="rnpick">${pool.map(o => { const on = st.items.indexOf(o.k) >= 0, ob = other[o.k]; return `<button class="${on ? 'on' : ''}" data-ba="${esc(o.k)}">${rnImg(o.thumb, '', 'rnth')}<span>${esc(o.title)}<br><small class="meta">${esc(RNS[o.store] || '매장 미배정')} · ${won(o.price)}${ob ? ' · 다른 묶음에도(' + esc(ob.name) + ')' : ''}</small></span><b>${on ? '✓' : '＋'}</b></button>`; }).join('')}</div>
         <div class="row" style="gap:8px;margin-top:12px"><button class="btn btn-store" id="bnSave">저장</button>${cur ? '<button class="btn btn-line" id="bnDel">묶음 풀기(지우기)</button>' : ''}${cur ? `<a class="btn btn-line" href="#/b/${esc(cur.id)}">묶음 페이지 보기</a>` : ''}</div></div>
         <p class="cap" style="text-align:center"><a href="#/rn/shop">← 매장 관리</a></p>`;
       $('#bnN').oninput = e => { st.name = e.target.value; };
