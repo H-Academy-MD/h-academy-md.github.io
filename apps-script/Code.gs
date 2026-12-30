@@ -1849,6 +1849,8 @@ function rnAwardData_() {
     promos.forEach(x => { if (x.kind === 'team') return; const a = rk(base, x.id), b = rk(now, x.id); if (a && b && a > b) mx(x.own, 'rise', a - b); inc(x.own, 'promos'); });
     // 상품 — 내 상품 장바구니 + 찜 · 12/24부터 새로 올린 상품
     rnProdsAll_().forEach(o => { const k = String(o.own || ''); if (!M[k]) return; inc(k, 'react', (+o.cart || 0) + (+o.like || 0)); if (String(o.nt || '') >= '2026-12-24') inc(k, 'newp'); });
+    // 12/30 밤 사용자 — 지인에게 내 링크를 보내 데려온 사람(서로 다른 외부 브라우저 · 확인된 의심 기기 빼고 · 개인 링크만)
+    { const fr = {}; vals_('adlog').slice(1).forEach(r => { const w = String(r[3]); if (w.indexOf('f:') !== 0 || !r[4] || blocked_(w)) return; let b = String(r[4]); try { b = decodeURIComponent(b); } catch (e) {} const i = b.indexOf('|'); if (i < 0) return; const k = b.slice(0, i).replace(/[ab]$/, '') + '|' + b.slice(i + 1); if (!M[k]) return; (fr[k] = fr[k] || {})[w] = 1; }); Object.keys(fr).forEach(k => inc(k, 'friend', Object.keys(fr[k]).length)); }
     rnBundleRows_().forEach(b => inc(b.by, 'bund'));
     rnMemoRows_().forEach(m => { inc(m.who, 'memo'); if (m.done && m.doneBy) inc(m.doneBy, 'memo'); });
     const vs = {}; vals_('rvote').slice(1).forEach(r => { const k = String(r[2]); (vs[k] = vs[k] || {})[String(r[1])] = 1; }); Object.keys(vs).forEach(k => inc(k, 'vote', Object.keys(vs[k]).length));
@@ -1866,6 +1868,7 @@ const AW_LIST = [ // [키, 상 이름, 기준, 문구] — 우수상은 전원, 
   ['inflow', '유입왕', '개인 기획전 유입(본인 방문 빼고)', '위 사람은 개인 기획전으로 H-마켓에 가장 많은 고객을 모았기에'],
   ['react', '반응왕', '내 상품 장바구니 + 찜', '위 사람은 등록한 상품으로 고객의 장바구니 · 찜을 가장 많이 받았기에'],
   ['xl', '엑셀왕', '엑셀 미션 점수', '위 사람은 엑셀 미션에서 가장 높은 점수를 얻었기에'],
+  ['friend', '초대왕', '내 링크로 데려온 지인(서로 다른 사람)', '위 사람은 지인에게 H-마켓을 가장 많이 알리고 직접 데려왔기에'],
   ['rise', '급상승상', '12/28 마감 대비 기획전 순위 상승', '위 사람은 기획전 순위를 가장 크게 끌어올렸기에'],
   ['promos', '부지런상', '완성한 개인 기획전 수', '위 사람은 개인 기획전을 가장 많이 완성해 매장을 부지런히 채웠기에'],
   ['newp', '입점왕', '12/24부터 새로 올린 내 상품 수', '위 사람은 고객과 부문장의 요청에 맞는 상품을 가장 많이 새로 들였기에'],
