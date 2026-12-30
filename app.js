@@ -939,7 +939,7 @@ function awDraw(a, date) { // a = { no, name, team, title, text } → 캔버스(
   x.fillStyle = '#fffcf2'; x.fillRect(0, 0, W, H);
   x.save(); x.globalAlpha = 0.05; x.fillStyle = '#1e3a8a'; x.beginPath(); x.arc(W / 2, 1020, 360, 0, Math.PI * 2); x.fill(); x.restore(); // 은은한 바탕 무늬
   awFrame(x, W, H);
-  x.textBaseline = 'alphabetic'; x.fillStyle = '#8a6d2b'; x.font = F(700, 28); x.textAlign = 'center'; x.fillText('H-ACADEMY MD 과정 2기 · H-마켓 MD 어워즈', W / 2, 205);
+  x.textBaseline = 'alphabetic'; x.fillStyle = '#8a6d2b'; x.font = F(700, 28); x.textAlign = 'center'; x.fillText(a.head || 'H-ACADEMY MD 과정 2기 · H-마켓 MD 어워즈', W / 2, 205); // 12/30 지난 심사 상장은 머리 줄 'H-ACADEMY MD 과정 2기' · 조 표시 없음
   x.fillStyle = '#1f2937'; x.textAlign = 'left'; x.font = F(400, 32); if (a.no) x.fillText(a.no, L, 290);
   x.textAlign = 'center'; x.font = F(900, 150); x.fillText('상     장', W / 2, 480);
   x.textAlign = 'left'; x.font = F(700, 54); x.fillText(a.title, L, 650);
@@ -992,7 +992,7 @@ function awShow(list, date) { // 시상식 — 한 사람마다 두 단계: 상 
   ov.onclick = e => { const b = e.target.closest('[data-aw]'); if (!b) { if (e.target.closest('.awcard,.awimg')) next(); return; } const k = b.dataset.aw; if (k === 'x') close(); else if (k === 'n') next(); else prev(); };
   document.addEventListener('keydown', key); awLib().then(draw, draw); draw();
 }
-function awCerts(p) { const g = { no: p.good.no, name: p.name, team: p.team, title: p.good.title, text: p.good.text }; return p.special ? [g, { no: p.special.no, name: p.name, team: p.team, title: p.special.title, text: p.special.text }] : [g]; } // 우수상(전원) + 특별상(선정)
+function awCerts(p) { const g = { no: p.good.no, name: p.name, team: p.team, title: p.good.title, text: p.good.text }; return (p.special ? [g, { no: p.special.no, name: p.name, team: p.team, title: p.special.title, text: p.special.text }] : [g]).concat((p.extra || []).map(e => ({ no: e.no, name: p.name, team: 0, head: e.head, title: e.title, text: e.text }))); } // 우수상(전원) + 특별상(선정)
 async function rnAwardView() {
   if (!auth.p) return loginPage('#/rn/award'); loading();
   try {

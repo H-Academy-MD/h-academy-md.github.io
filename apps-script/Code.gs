@@ -1903,10 +1903,21 @@ function rnAwardSet_(p) {
   try { CacheService.getScriptCache().remove('rn:award'); } catch (e) {}
   return { ok: true };
 }
+// 12/30 사용자 — 지난 심사 상장도 '내 상장'에서 받게(선발 심사 12/15 1위 1조 · 개별 심사 12/16 1~3위) · 문구는 사용자가 고친 PPT 그대로 · 번호는 MD 어워즈와 겹치지 않게 101~
+const AW_HEAD2 = 'H-ACADEMY MD 과정 2기';
+const AW_EXTRA = [
+  ['1', '엄민경', '제 2026-101호', '최우수 팀·1조', "위 사람은 팀원들과 '경량 다운 후디드 재킷'을 기획 · 등록하여 9개 조 가운데 1위를 하였기에"],
+  ['1', '김한성', '제 2026-102호', '최우수 팀·1조', "위 사람은 팀원들과 '경량 다운 후디드 재킷'을 기획 · 등록하여 9개 조 가운데 1위를 하였기에"],
+  ['1', '남윤진', '제 2026-103호', '최우수 팀·1조', "위 사람은 팀원들과 '경량 다운 후디드 재킷'을 기획 · 등록하여 9개 조 가운데 1위를 하였기에"],
+  ['1', '강준호', '제 2026-104호', '최우수 팀·1조', "위 사람은 팀원들과 '경량 다운 후디드 재킷'을 기획 · 등록하여 9개 조 가운데 1위를 하였기에"],
+  ['2', '안보림', '제 2026-105호', '금상 · 개별 1위', "위 사람은 'OREN Glossy Leather Phone Case'를 기획 · 등록하여 1위를 하였기에"],
+  ['6', '김효주', '제 2026-106호', '은상 · 개별 2위', "위 사람은 '화목순대국 순대국밥 밀키트'를 기획 · 등록하여 2위를 하였기에"],
+  ['1', '엄민경', '제 2026-107호', '동상 · 개별 3위', "위 사람은 '밀로아카이브 오프너 링크 체인 브레이슬릿'을 기획 · 등록하여 3위를 하였기에"]];
+function awExtra_(key) { const t = String(key).split('|')[0], n = awName_(key); return AW_EXTRA.filter(e => e[0] === t && e[1] === n).map(e => ({ no: e[2], title: e[3], text: e[4], head: AW_HEAD2 })); }
 function rnAwardMe_(p) {
   const w = rnWho_(p.token); if (cfg_('AWARD_OPEN') !== 'Y') return { ok: true, open: false };
   const me = rnAwardList_().list.find(x => x.who === w.key);
-  return { ok: true, open: true, date: '2026. 12. 31.', me: me ? { name: me.name, team: me.team, good: me.good, special: me.special ? { no: me.special.no, title: me.special.title, text: me.special.text } : null } : null };
+  return { ok: true, open: true, date: '2026. 12. 31.', me: me ? { name: me.name, team: me.team, good: me.good, special: me.special ? { no: me.special.no, title: me.special.title, text: me.special.text } : null, extra: awExtra_(w.key) } : null };
 }
 // 12/27 강사 보안 — 등록 기기 · 최근 강사 기록(입장 · 실패 · 거부 · 작업)
 function rnAdmSec_(p) {
