@@ -1862,23 +1862,22 @@ function rnAwardData_() {
     return { roster: roster, team: roster.reduce((o, k) => { o[k] = rnTeamOf_(k, tm); return o; }, {}), M: M, split: split, at: now_() };
   });
 }
-const AW_LIST = [ // [키, 상 이름, 기준, 문구(숫자 {n})] — 우수상은 전원, 아래 상은 선정된 사람만(한 사람 한 상)
-  ['inflow', '유입왕', '개인 기획전 유입(본인 방문 빼고)', '위 사람은 개인 기획전으로 고객 {n}명을 모아\nH-마켓에서 가장 많은 유입을 만들었기에'],
-  ['react', '반응왕', '내 상품 장바구니 + 찜', '위 사람은 고객의 마음을 가장 많이 움직였기에'],
-  ['xl', '엑셀왕', '엑셀 미션 점수', '위 사람은 엑셀 미션에서 {n}점을 얻어\n숫자로 매장을 읽는 힘을 가장 잘 보여 주었기에'],
-  ['rise', '급상승상', '12/28 마감 대비 기획전 순위 상승', '위 사람은 기획전 순위를 {n}계단 끌어올려\n가장 큰 성장을 보여 주었기에'],
-  ['promos', '부지런상', '완성한 개인 기획전 수', '위 사람은 개인 기획전 {n}개를 완성하며\n매장을 가장 부지런히 채웠기에'],
-  ['newp', '입점왕', '12/24부터 새로 올린 내 상품 수', '위 사람은 고객과 부문장의 요청에 맞는 상품 {n}개를 새로 들여\n매장의 빈칸을 채웠기에'],
-  ['bund', '묶음 장인상', '만든 묶음 수', '위 사람은 묶음 상품 {n}개를 만들어\n고객이 고르기 쉬운 매장을 만들었기에'],
-  ['memo', '꼼꼼상', '점검 메모 남김 · 고침', '위 사람은 상품 점검 메모 {n}건으로\n매장의 작은 실수까지 꼼꼼히 챙겼기에'],
-  ['shop', '단골손님상', '기획전 상품 눌러 보기 · 바로구매', '위 사람은 다른 매장을 {n}번 둘러보며\n손님의 눈으로 H-마켓을 살폈기에'],
-  ['vote', '한 표의 힘상', '편성 투표 참여 수', '위 사람은 편성 투표에 {n}번 참여하며\nH-마켓 홈을 함께 만들었기에'],
-  ['search', '검색 탐험가상', '서로 다른 검색어 수', '위 사람은 검색어 {n}개를 직접 찾아보며\n고객의 말에 가장 귀 기울였기에'],
-  ['hm', '큰손상', '12/16 H-머니 구매 금액', '위 사람은 H-머니 {n}원으로\n반 친구들의 상품을 가장 통 크게 응원했기에'],
-  ['owl', '올빼미 MD상', '가장 늦은 밤 작업', '위 사람은 늦은 밤({t})까지 매장을 손보며\nMD의 열정을 보여 주었기에']
+const AW_LIST = [ // [키, 상 이름, 기준, 문구] — 우수상은 전원, 아래 상은 선정된 사람만(한 사람 한 상) · 12/30 밤 사용자 '심플하게 · 실제 숫자는 빼고'(숫자는 강사 화면 기준 칸에만)
+  ['inflow', '유입왕', '개인 기획전 유입(본인 방문 빼고)', '위 사람은 개인 기획전으로 H-마켓에 가장 많은 고객을 모았기에'],
+  ['react', '반응왕', '내 상품 장바구니 + 찜', '위 사람은 등록한 상품으로 고객의 장바구니 · 찜을 가장 많이 받았기에'],
+  ['xl', '엑셀왕', '엑셀 미션 점수', '위 사람은 엑셀 미션에서 가장 높은 점수를 얻었기에'],
+  ['rise', '급상승상', '12/28 마감 대비 기획전 순위 상승', '위 사람은 기획전 순위를 가장 크게 끌어올렸기에'],
+  ['promos', '부지런상', '완성한 개인 기획전 수', '위 사람은 개인 기획전을 가장 많이 완성해 매장을 부지런히 채웠기에'],
+  ['newp', '입점왕', '12/24부터 새로 올린 내 상품 수', '위 사람은 고객과 부문장의 요청에 맞는 상품을 가장 많이 새로 들였기에'],
+  ['bund', '묶음 장인상', '만든 묶음 수', '위 사람은 묶음 상품을 만들어 고객이 고르기 쉬운 매장을 만들었기에'],
+  ['memo', '꼼꼼상', '점검 메모 남김 · 고침', '위 사람은 상품 점검 메모로 매장의 작은 실수까지 꼼꼼히 챙겼기에'],
+  ['shop', '단골손님상', '기획전 상품 눌러 보기 · 바로구매', '위 사람은 손님의 눈으로 다른 매장을 가장 많이 둘러보았기에'],
+  ['vote', '한 표의 힘상', '편성 투표 참여 수', '위 사람은 편성 투표에 가장 많이 참여해 H-마켓 홈을 함께 만들었기에'],
+  ['search', '검색 탐험가상', '서로 다른 검색어 수', '위 사람은 가장 많은 검색어를 직접 찾아보며 고객의 말에 귀 기울였기에'],
+  ['hm', '큰손상', '12/16 H-머니 구매 금액', '위 사람은 H-머니로 반 친구들의 상품을 가장 통 크게 응원했기에'],
+  ['owl', '올빼미 MD상', '가장 늦은 밤 작업', '위 사람은 늦은 밤까지 매장을 손보며 MD의 열정을 보여 주었기에']
 ];
 const AW_RUN = ['inflow', 'react', 'xl']; // 아차상 — 이 부문 2위
-const AW_RUNTXT = { inflow: '개인 기획전으로 고객 {n}명을 모으며', react: '등록한 상품이 장바구니 · 찜 {n}건을 받으며', xl: '엑셀 미션에서 {n}점을 얻으며' };
 const AW_GOOD = { title: '우수상', text: '위 사람은 2026년 11월 1일부터 12월 31일까지\nH-마켓 매장을 함께 만들어 가며 성실하게 참여했기에' }; // 12/27 사용자 문구 · 전원
 function awName_(k) { return String(k.split('|')[1] || k).replace(/^\s*\d+\s*조[\s·.]*/, '').trim(); } // '2조 김명준' 같은 이름 앞 조 표시 빼기
 function rnAwardList_() {
@@ -1887,7 +1886,7 @@ function rnAwardList_() {
   const fmt = (t, n, o) => t.replace('{n}', Number(n).toLocaleString('ko-KR')).replace('{t}', (o && o.owlT) || '');
   const rankOf = f => left.filter(k => (D.M[k][f] || 0) > 0).sort((a, b) => (D.M[b][f] || 0) - (D.M[a][f] || 0));
   AW_LIST.forEach(([f, title, crit, txt]) => { const L = rankOf(f); if (!L.length) return; const top = D.M[L[0]][f]; L.filter(k => D.M[k][f] === top).forEach(k => { if (sp[k]) return; sp[k] = { key: f, title: title, crit: crit + ' 1위 · ' + Number(top).toLocaleString('ko-KR'), text: fmt(txt, top, D.M[k]) }; }); });
-  AW_RUN.forEach(f => { const L = rankOf(f); const top = L.length ? D.M[L[0]][f] : 0; const sec = L.filter(k => D.M[k][f] < top); if (!sec.length) return; const v = D.M[sec[0]][f]; const AL = AW_LIST.find(x => x[0] === f); sec.filter(k => D.M[k][f] === v).forEach(k => { if (sp[k]) return; sp[k] = { key: 'runner', title: '아차상', crit: AL[1] + ' 2위 · ' + Number(v).toLocaleString('ko-KR'), text: '위 사람은 아깝게 ' + AL[1] + '을 놓쳤지만 ' + fmt(AW_RUNTXT[f], v) + '\n끝까지 최선을 다했기에' }; }); });
+  AW_RUN.forEach(f => { const L = rankOf(f); const top = L.length ? D.M[L[0]][f] : 0; const sec = L.filter(k => D.M[k][f] < top); if (!sec.length) return; const v = D.M[sec[0]][f]; const AL = AW_LIST.find(x => x[0] === f); sec.filter(k => D.M[k][f] === v).forEach(k => { if (sp[k]) return; sp[k] = { key: 'runner', title: '아차상', crit: AL[1] + ' 2위 · ' + Number(v).toLocaleString('ko-KR'), text: '위 사람은 아깝게 ' + AL[1] + '을 놓쳤지만 끝까지 최선을 다했기에' }; }); });
   const out = left.map(k => { const s0 = sp[k] || null; const v = ov[k]; let s = s0 ? Object.assign({ auto: { title: s0.title, text: s0.text } }, s0) : null;
     if (v && v.title === '없음') s = null; else if (v && v.title) s = Object.assign(s || { key: 'manual', crit: '강사 지정', auto: { title: '', text: '' } }, { title: v.title, text: v.text || (s ? s.text : '') });
     else if (v && v.text && s) s = Object.assign(s, { text: v.text });
