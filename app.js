@@ -1077,6 +1077,7 @@ async function vAdminRn() {
       ${x.phase === 'done' ? `<p class="cap">확정 순서: ${x.live.map((id, i) => (i + 1) + '. ' + esc(cname(s, x.cands.find(c => c.id === id)))).join(' · ')}${x.reason ? ' — 조정 이유: ' + esc(x.reason) : ''}</p>` : ''}<div id="adj_${s}"></div></div>`; };
     const un = r.prods.filter(o => !o.store);
     view.innerHTML = adminBar('rn') + (un.length ? `<div class="hint">⚠️ 매장 미배정 상품 ${un.length}개 — 검색으로만 찾을 수 있고 매장 · 자동 구좌에는 안 보여요 · 아래 '매장 배정'에서 골라 주세요: ${un.map(o => esc(o.title)).join(' · ')}</div>` : '') + `<div class="card rnadm"><div class="rnah"><b>리뉴얼 홈</b> ${r.on ? '<span class="pill p-ok">켜짐 — 손님에게 새 홈</span>' : '<span class="pill p-gray">꺼짐 — 지금 홈 그대로</span>'}</div><div class="rnab"><button class="btn ${r.on ? 'btn-line' : 'btn-store'}" id="rnOnB">${r.on ? '끄기' : '켜기(12/24 아침)'}</button><a class="btn btn-line" href="#/h">미리 보기</a><a class="btn btn-line" href="#/stage">🖥️ 무대 화면(스크린)</a><a class="btn btn-line" href="#/review">📊 H-머니 리뷰</a></div><p class="cap">켜기 전에도 미리 보기 · 무대 화면 · 교육생 운영MD 화면은 쓸 수 있어요</p></div>
+      <div class="card rnadm" id="nyA"><div class="rnah"><b>💌 새해 답장</b> <button class="btn btn-line sm" id="nyLoad">불러오기</button></div></div>
       <div class="card rnadm" id="rnAwA"><div class="rnah"><b>🏆 MD 어워즈(12/31)</b> <button class="btn btn-line sm" id="awLoad">불러오기</button></div></div>
       <div class="card rnadm" id="rnXlA"><div class="rnah"><b>🧮 엑셀 미션(12/30 · 31)</b> <button class="btn btn-line sm" id="xlLoad">불러오기</button></div></div>
       <div class="card rnadm" id="rnSec"><div class="rnah"><b>🔐 강사 보안</b> <small class="meta">불러오는 중…</small></div></div>
@@ -1089,7 +1090,7 @@ async function vAdminRn() {
       <h2 class="rnh2">🔎 검색어 분석 <small class="meta">H-마켓 전체 · 8개 카테고리 · 기간 · 일별 — 운영MD 매장 관리에도 같은 화면</small></h2><div class="card" id="rnQSa"></div>
       <h2 class="rnh2">운영팀 배정 <small class="meta">${r.people.filter(x => !x.team).length}명 못 맞춤 · 확인 필요 ${r.people.filter(x => /확인/.test(x.how)).length}명</small></h2><div class="card"><div class="tblw"><table class="rntbl"><tr><th>H-마켓 이름(옛 조)</th><th>운영팀</th><th>맞춘 방법</th></tr>${r.people.sort((a, b) => (a.team || 99) - (b.team || 99)).map(x => `<tr class="${!x.team ? 'rnbad' : /확인/.test(x.how) ? 'rnchk2' : ''}"><td>${esc(x.key.replace('|', '조 '))}</td><td><select data-tm="${esc(x.key)}"><option value="">—</option>${[1, 2, 3, 4, 5, 6, 7, 8].map(n => `<option value="${n}" ${x.team === n ? 'selected' : ''}>운영${n}팀</option>`).join('')}</select></td><td><small>${esc(x.how)}${x.guess ? ' (' + esc(x.guess) + ')' : ''}</small></td></tr>`).join('')}</table></div></div>
       <h2 class="rnh2">매장 배정 <small class="meta">${r.prods.length}개 · 미배정 ${r.prods.filter(o => !o.store).length}</small></h2><div class="card"><div class="tblw"><table class="rntbl"><tr><th>상품</th><th>주인</th><th>매장</th><th>진열 점수</th></tr>${r.prods.sort((a, b) => a.store - b.store).map(o => `<tr class="${!o.store ? 'rnbad' : ''}"><td><a href="${esc(o.url)}">${esc(o.title)}</a></td><td><small>${esc(o.own ? o.own.replace('|', '조 ') : o.old + '조')}</small></td><td><select data-sh="${esc(o.k)}">${RNS.map((n, i) => `<option value="${i}" ${o.store === i ? 'selected' : ''}>${i ? esc(n) : '미배정'}</option>`).join('')}</select>${o.auto ? ' <small class="meta">자동</small>' : ''}</td><td class="num">${o.disp}</td></tr>`).join('')}</table></div></div>`;
-    rnSecMount(); $('#xlLoad').onclick = rnXlAdminMount; $('#awLoad').onclick = rnAwardAdminMount;
+    rnSecMount(); $('#nyLoad').onclick = nyAdminMount; $('#xlLoad').onclick = rnXlAdminMount; $('#awLoad').onclick = rnAwardAdminMount;
     $('#rnXb').onclick = async () => { const b = $('#rnXb'); b.disabled = true; b.textContent = '만드는 중…'; try { const x = await api('rnExport', { token: auth.a, from: $('#rnXf').value, to: $('#rnXt').value }); const blob = XLSXW.build(x.sheets); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'H-market_' + x.from.slice(5).replace('-', '') + (x.to ? '-' + x.to.slice(5).replace('-', '') : '') + '.xlsx'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); toast('받았어요 — ' + x.sheets.map(t => t.name + ' ' + t.rows.length).join(' · ')); } catch (err) { toast(err.message); } b.disabled = false; b.textContent = '엑셀 받기'; };
     $('#rnOnB').onclick = async () => { if (!confirm(r.on ? '리뉴얼 홈을 끌까요? 손님은 지금 홈을 봐요.' : '리뉴얼 홈을 켤까요? 손님이 H-마켓에 들어오면 새 홈이 보여요.')) return; await api('rnOn', { token: auth.a, on: r.on ? 'N' : 'Y' }); RN.d = null; vAdminRn(); };
     $('#rnAutoB').onclick = async () => { await api('rnAuto', { token: auth.a, on: r.auto.on ? 'N' : 'Y' }); RN.d = null; vAdminRn(); };
@@ -1495,7 +1496,7 @@ function loginPage(next) {
   };
   if ($('#gp')) $('#gp').onsubmit = async e => {
     e.preventDefault(); const b = $('#gp button'), m = $('#gpMsg'); b.disabled = true; b.textContent = '확인 중…'; m.textContent = '';
-    try { const r = await api('meLogin', { team: $('#pTeam').value, name: $('#pName').value, pin: $('#pPin').value, pw: $('#pPw').value }); ss.set('tok_p', r.token); ss.set('me', JSON.stringify({ team: r.team, name: r.name })); if (r.isNew) toast('개인 칸을 만들었어요 — 본인 번호를 꼭 기억하세요'); if (location.hash === next) route(); else go(next); }
+    try { const r = await api('meLogin', { team: $('#pTeam').value, name: $('#pName').value, pin: $('#pPin').value, pw: $('#pPw').value }); ss.set('tok_p', r.token); ss.set('me', JSON.stringify({ team: r.team, name: r.name })); if (r.isNew) toast('개인 칸을 만들었어요 — 본인 번호를 꼭 기억하세요'); if (location.hash === next) route(); else go(next); setTimeout(nyCheck, 600); }
     catch (err) { m.textContent = '⚠️ ' + err.message; b.disabled = false; b.textContent = '입장'; }
   };
 }
@@ -2864,7 +2865,51 @@ function route() {
   if (h[0] === 'gallery') { const gs = h[1] === 'fund' ? 'fund' : 'store'; return h[2] && h[3] ? vGalItem(gs, h[2], decodeURIComponent(h[3])) : h[2] ? vGalItem(gs, decodeURIComponent(h[2])) : vGallery(gs); }
   vHome();
 }
+// 2027-01 새해 인사 팝업 — 입장한 교육생에게만 · 1인 1회(서버 기록) · 답장은 강사만 봄
+let nyBusy = false;
+async function nyCheck() {
+  if (DEMO || nyBusy || !auth.p || ss.get('nyDone') === auth.p || $('#nyPop')) return; nyBusy = true;
+  try {
+    const tk = auth.p; const r = await api('nyGet', { token: tk }); ss.set('nyDone', tk);
+    if (r && r.show && r.img) nyShow(r);
+  } catch (e) { ss.set('nyDone', auth.p); } finally { nyBusy = false; } // 실패해도 이번 접속에서는 다시 묻지 않음
+}
+function nyShow(r) {
+  const el = document.createElement('div'); el.id = 'nyPop'; el.className = 'nyd'; const nm = `<span class="nynm">${esc(r.first)}</span>`;
+  el.innerHTML = `<div class="nyp" role="dialog" aria-modal="true" aria-label="새해 인사"><div class="nyph"><img alt="2026. 12. 31. 마지막 수업 사진"><span class="nyyr">2027 HAPPY NEW YEAR</span><span class="nycap">2026. 12. 31. 마지막 수업</span></div>
+    <div class="nytx"><p class="nyk">H-ACADEMY MD 과정 2기</p><h2>새해 복 많이 받으세요</h2>
+    <div class="nyfull"><p>${nm}님, 11월부터 12월 31일까지 함께해 주셔서 고맙습니다^^</p><p>수업 시간에 우리가 함께했던 것들이 기반이 되어, 2027년은 ${nm}님의 해가 될 수 있기를 응원합니다.</p><p>화이팅!!!</p><p class="nysg">위성신 드림</p></div>
+    <p class="nyshort" hidden>${nm}님, 11월부터 12월 31일까지 함께해 주셔서 고맙습니다^^ …</p></div>
+    <div class="nyrp" hidden><label for="nyTa">위성신 강사님께 답장</label><textarea id="nyTa" maxlength="500" rows="4" placeholder="하고 싶은 말을 자유롭게 써 주세요"></textarea><p class="nycnt"><span id="nyN">0</span> / 500자</p><p class="nyerr" role="status" aria-live="polite"></p></div>
+    <div class="nyok" hidden>답장을 보냈어요. 고맙습니다!<small>강사님만 볼 수 있어요.</small></div>
+    <div class="nybt"></div></div>`;
+  $('img', el).src = r.img; document.body.appendChild(el); document.body.classList.add('nyopen');
+  api('nySeen', { token: auth.p }).catch(() => {});
+  const bt = $('.nybt', el), full = $('.nyfull', el), short = $('.nyshort', el), rp = $('.nyrp', el), ok = $('.nyok', el), ph = $('.nyph', el), ta = $('#nyTa', el), er = $('.nyerr', el);
+  const close = () => { el.remove(); document.body.classList.remove('nyopen'); };
+  const btns = (L) => { bt.innerHTML = L.map((b, i) => `<button type="button" class="${b[2] ? 'pri' : ''}" data-i="${i}">${b[0]}</button>`).join(''); $$('button', bt).forEach(b => b.onclick = () => L[+b.dataset.i][1](b)); };
+  const compact = on => { full.hidden = on; short.hidden = !on; ph.classList.toggle('sm', on); };
+  const first = () => { compact(false); rp.hidden = true; btns([['닫기', close], ['답장하기', write, 1]]); };
+  const write = () => { compact(true); rp.hidden = false; er.textContent = ''; btns([['취소', first], ['보내기', send, 1]]); setTimeout(() => ta.focus(), 50); };
+  const send = async b => {
+    const t = ta.value.trim(); if (!t) { er.textContent = '답장을 써 주세요'; return; }
+    b.disabled = true; b.textContent = '보내는 중…'; er.textContent = '';
+    try { await api('nyReply', { token: auth.p, text: t }); rp.hidden = true; ok.hidden = false; btns([['닫기', close, 1]]); }
+    catch (e) { er.textContent = '⚠️ ' + e.message; b.disabled = false; b.textContent = '보내기'; }
+  };
+  ta.oninput = () => { $('#nyN', el).textContent = ta.value.length; };
+  first();
+}
+async function nyAdminMount() {
+  const box = $('#nyA'); if (!box) return; box.innerHTML = '<div class="rnah"><b>💌 새해 답장</b> <small class="meta">불러오는 중…</small></div>';
+  let d; try { d = await api('nyAdmin', { token: auth.a }); } catch (e) { if (box.isConnected) box.innerHTML = `<div class="rnah"><b>💌 새해 답장</b> <small class="meta">${esc(e.message)}</small></div>`; return; }
+  if (!box.isConnected) return;
+  box.innerHTML = `<div class="rnah"><b>💌 새해 답장</b> <small class="meta">팝업 본 사람 ${d.seen}명 · 답장 ${d.rows.length}건 · 최신순</small> <button class="btn btn-line sm" id="nyLoad">새로고침</button></div>
+    ${d.rows.length ? `<div class="tblw"><table class="rntbl"><tr><th>보낸 때</th><th>이름</th><th>답장</th></tr>${d.rows.map(x => `<tr><td style="white-space:nowrap">${esc(x.at)}</td><td style="white-space:nowrap"><b>${x.team ? '운영' + x.team + '팀 ' : ''}${esc(x.name)}</b></td><td style="white-space:pre-wrap;text-align:left">${esc(x.text)}</td></tr>`).join('')}</table></div>` : '<p class="cap">아직 답장이 없어요</p>'}`;
+  $('#nyLoad', box).onclick = nyAdminMount;
+}
 if (DEMO) $('#demo').hidden = false;
 addEventListener('hashchange', route);
 route();
+addEventListener('hashchange', () => setTimeout(nyCheck, 300)); setTimeout(nyCheck, 800); // 2027-01 새해 인사
 })();

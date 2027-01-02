@@ -759,3 +759,25 @@ table.awt td{vertical-align:top}
 .xltub{background:#f5f3ff;border:1px solid #ddd6fe;border-radius:8px;padding:10px 12px;margin-top:8px;font-size:14px;line-height:1.6}
 .xld{border-top:1px solid #e2e8f0;padding:8px 0}.xld summary{font-weight:600}.xld .rntbl th{width:90px;white-space:nowrap;text-align:left;color:#475569;font-weight:600;vertical-align:top}.xld .rntbl{width:100%;table-layout:fixed}.xld .rntbl td{line-height:1.55;white-space:normal;word-break:keep-all;overflow-wrap:anywhere}.xld code{font-size:13px;background:#f1f5f9;padding:1px 5px;border-radius:4px;white-space:normal;word-break:break-all}
 .xlstuck{background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;padding:8px 12px;margin:8px 0}
+
+/* 2027-01 새해 인사 팝업 */
+.nyd{position:fixed;inset:0;z-index:9999;background:rgba(17,24,39,.55);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}
+body.nyopen{overflow:hidden}
+.nyp{width:100%;max-width:520px;background:#fff;color:#1F2A37;border-radius:16px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.35);margin:auto;text-align:left}
+.nyph{position:relative}.nyph img{display:block;width:100%;height:300px;object-fit:cover;object-position:50% 40%;background:#E7EEF9}
+.nyph.sm img{height:150px}.nyph.sm .nycap{display:none}
+.nyyr{position:absolute;left:20px;top:18px;background:rgba(255,255,255,.92);color:#1D5BB8;font-weight:700;font-size:13px;padding:5px 12px;border-radius:999px}
+.nycap{position:absolute;left:0;right:0;bottom:0;padding:22px 16px 10px;text-align:right;color:#fff;font-size:12px;background:linear-gradient(transparent,rgba(0,0,0,.45))}
+.nytx{padding:24px 32px 4px}.nyk{font-size:13px;font-weight:700;color:#1D5BB8;margin:0}
+.nytx h2{font-size:27px;line-height:1.3;margin:6px 0 14px;font-weight:700;color:#1F2A37}
+.nytx p{word-break:keep-all;font-size:15.5px;line-height:1.7;color:#374151;margin:0}.nyfull p+p{margin-top:6px}
+.nynm{color:#1D5BB8;font-weight:700}.nytx .nysg{margin-top:12px;font-size:14.5px;color:#5A6472;text-align:right}
+.nyrp{margin:16px 32px 0;border-top:1px dashed #DDE1E7;padding-top:14px}.nyrp label{font-size:14px;font-weight:700;color:#1F2A37}
+.nyrp textarea{display:block;width:100%;box-sizing:border-box;margin-top:8px;border:1.5px solid #1D5BB8;border-radius:10px;padding:12px 14px;font:inherit;font-size:15px;line-height:1.6;color:#374151;background:#fff;resize:vertical;min-height:110px}
+.nycnt{text-align:right;font-size:12px;color:#8A939F;margin:4px 0 0}.nyerr{font-size:13px;color:#B42318;margin:4px 0 0}
+.nyok{margin:16px 32px 0;background:#E7EEF9;border-radius:10px;padding:14px 16px;font-size:15px;color:#1D5BB8;font-weight:700;line-height:1.5}
+.nyok small{display:block;font-weight:400;color:#5A6472;font-size:13.5px;margin-top:4px}
+.nybt{display:flex;border-top:1px solid #DDE1E7;margin-top:18px}
+.nybt button{flex:1;background:none;border:0;padding:15px 0;font:inherit;font-size:14.5px;color:#5A6472;cursor:pointer}
+.nybt button+button{border-left:1px solid #DDE1E7}.nybt button.pri{color:#1D5BB8;font-weight:700}.nybt button:disabled{opacity:.6}
+@media (max-width:560px){.nyph img{height:230px}.nytx{padding:20px 22px 4px}.nytx h2{font-size:23px}.nytx p{font-size:14.5px}.nyrp,.nyok{margin-left:22px;margin-right:22px}}
